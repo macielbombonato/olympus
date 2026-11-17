@@ -1,0 +1,94 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: olympus
+
+# No in-cluster Postgres: services connect to an external managed Postgres (see db-urls.yaml).
+resources:
+  - namespace.yaml
+  - ../../base
+
+# Both files are git-ignored (k8s/overlays/*/secrets.env, *.pem):
+#   cp secrets.env.example secrets.env && edit
+#   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private-key.pem   (PKCS#8 PEM)
+# The JWT key is mandatory in prod: every auth-service replica must sign with the same key.
+secretGenerator:
+  - name: olympus-secrets
+    envs:
+      - secrets.env
+    files:
+      - OLYMPUS_JWT_PRIVATE_KEY=jwt-private-key.pem
+
+configMapGenerator:
+  - name: olympus-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - OLYMPUS_PUBLIC_URL=https://olympus.example.com
+      - OLYMPUS_CORS_ORIGINS=https://olympus.example.com
+
+# Pin immutable tags in prod.
+images:
+  - name: olympus/auth-service
+    newName: registry.example.com/olympus/auth-service
+    newTag: 1.0.0
+  - name: olympus/registry-service
+    newName: registry.example.com/olympus/registry-service
+    newTag: 1.0.0
+  - name: olympus/core-service
+    newName: registry.example.com/olympus/core-service
+    newTag: 1.0.0
+  - name: olympus/gateway
+    newName: registry.example.com/olympus/gateway
+    newTag: 1.0.0
+  - name: olympus/frontend
+    newName: registry.example.com/olympus/frontend
+    newTag: 1.0.0
+
+# core-service stays at 1 (RWO files PVC) unless RWX/object storage is configured.
+replicas:
+  - name: gateway
+    count: 2
+  - name: auth-service
+    count: 2
+  - name: registry-service
+    count: 2
+  - name: frontend
+    count: 2
+
+patches:
+  - path: db-urls.yaml
+  - path: resources.yaml
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+  - target:
+      kind: PodDisruptionBudget
+    patch: |-
+      - op: remove
+        path: /spec/maxUnavailable
+      - op: add
+        path: /spec/minAvailable
+        value: 1
+  - target:
+      kind: Ingress
+      name: olympus
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: olympus.example.com
+      - op: add
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-prod
+      - op: add
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1force-ssl-redirect
+        value: "true"
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - olympus.example.com
+            secretName: olympus-tls

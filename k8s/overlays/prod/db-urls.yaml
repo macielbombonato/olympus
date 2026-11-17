@@ -1,0 +1,40 @@
+# External managed Postgres, one database per service. Replace <managed-host> before applying.
+# (Env entries merge by name, so only DB_URL is overridden.)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: auth-service
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://<managed-host>:5432/olympus_auth?sslmode=require
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: registry-service
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://<managed-host>:5432/olympus_registry?sslmode=require
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: core-service
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://<managed-host>:5432/olympus_core?sslmode=require

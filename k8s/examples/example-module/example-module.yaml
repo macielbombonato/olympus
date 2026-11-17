@@ -1,0 +1,89 @@
+# `app.kubernetes.io/component: module` + `part-of: olympus` let the base NetworkPolicies
+# admit traffic from the gateway (proxy) and registry (manifest + health checks).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-module
+  labels:
+    app.kubernetes.io/name: example-module
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: module
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: example-module
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: example-module
+        app.kubernetes.io/part-of: olympus
+        app.kubernetes.io/component: module
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: example-module
+          image: olympus/example-module
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75"
+            - name: OLYMPUS_JWKS_URI
+              value: http://auth-service:8081/.well-known/jwks.json
+            - name: OLYMPUS_ISSUER
+              value: olympus
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 320Mi }
+            limits: { cpu: "1", memory: 640Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: example-module
+  labels:
+    app.kubernetes.io/name: example-module
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: module
+spec:
+  selector:
+    app.kubernetes.io/name: example-module
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http

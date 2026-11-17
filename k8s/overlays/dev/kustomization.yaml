@@ -1,0 +1,65 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: olympus-dev
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+components:
+  - ../../components/postgres
+
+# cp secrets.env.example secrets.env && edit (secrets.env is git-ignored)
+secretGenerator:
+  - name: olympus-secrets
+    envs:
+      - secrets.env
+
+configMapGenerator:
+  - name: olympus-config
+    behavior: merge
+    literals:
+      - OLYMPUS_PUBLIC_URL=http://olympus.local
+      - OLYMPUS_CORS_ORIGINS=http://olympus.local,http://localhost:3000,http://localhost:5173
+
+# Local images (kind/minikube/Docker Desktop). Point newName at a registry if you push.
+images:
+  - name: olympus/auth-service
+    newTag: latest
+  - name: olympus/registry-service
+    newTag: latest
+  - name: olympus/core-service
+    newTag: latest
+  - name: olympus/gateway
+    newTag: latest
+  - name: olympus/frontend
+    newTag: latest
+
+patches:
+  # Dev runs exactly 1 replica of everything: no autoscaling.
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: any
+  # Smaller JVM footprint (limit CPU stays at 1 so startup is not throttled).
+  - target:
+      kind: Deployment
+      name: "^(auth-service|registry-service|core-service|gateway)$"
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: 50m, memory: 320Mi }
+          limits: { cpu: "1", memory: 640Mi }
+  - target:
+      kind: PersistentVolumeClaim
+      name: core-files
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 2Gi

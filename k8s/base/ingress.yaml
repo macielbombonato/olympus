@@ -1,0 +1,35 @@
+# Single public origin:
+#   /api/** -> gateway:8080 directly (no rewrite: the gateway routes on the /api prefix)
+#   /       -> frontend:80 (SPA)
+# The frontend's nginx can also proxy /api/ to the gateway (GATEWAY_URL), which is what
+# docker-compose uses; in Kubernetes the Ingress short-circuits that hop.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: olympus
+  labels:
+    app.kubernetes.io/name: olympus
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: ingress
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 12m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: olympus.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

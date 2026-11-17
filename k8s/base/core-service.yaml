@@ -1,0 +1,125 @@
+# core-service stores uploaded files on a PVC mounted at /data/files.
+# The default is ReadWriteOnce + 1 replica + Recreate strategy (an RWO volume cannot be
+# attached to two pods on different nodes during a rolling update).
+# To run multiple replicas you need ReadWriteMany storage (NFS, EFS, Azure Files, CephFS…)
+# — then switch accessModes to ReadWriteMany and the strategy back to RollingUpdate —
+# or move file storage to an object store.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: core-files
+  labels:
+    app.kubernetes.io/name: core-service
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: core
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-service
+  labels:
+    app.kubernetes.io/name: core-service
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: core
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: core-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: core-service
+        app.kubernetes.io/part-of: olympus
+        app.kubernetes.io/component: core
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: core-service
+          image: olympus/core-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: olympus-config
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75"
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/olympus_core
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef: { name: olympus-secrets, key: DB_USERNAME }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: olympus-secrets, key: DB_PASSWORD }
+            - name: OLYMPUS_INTERNAL_KEY
+              valueFrom:
+                secretKeyRef: { name: olympus-secrets, key: OLYMPUS_INTERNAL_KEY }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 250m, memory: 384Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: files
+              mountPath: /data/files
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: files
+          persistentVolumeClaim:
+            claimName: core-files
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core-service
+  labels:
+    app.kubernetes.io/name: core-service
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: core
+spec:
+  selector:
+    app.kubernetes.io/name: core-service
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http

@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry-service
+  labels:
+    app.kubernetes.io/name: registry-service
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: registry
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: registry-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: registry-service
+        app.kubernetes.io/part-of: olympus
+        app.kubernetes.io/component: registry
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: registry-service
+          image: olympus/registry-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: olympus-config
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75"
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/olympus_registry
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef: { name: olympus-secrets, key: DB_USERNAME }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: olympus-secrets, key: DB_PASSWORD }
+            - name: OLYMPUS_INTERNAL_KEY
+              valueFrom:
+                secretKeyRef: { name: olympus-secrets, key: OLYMPUS_INTERNAL_KEY }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 250m, memory: 384Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry-service
+  labels:
+    app.kubernetes.io/name: registry-service
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: registry
+spec:
+  selector:
+    app.kubernetes.io/name: registry-service
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
