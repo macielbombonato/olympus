@@ -1,0 +1,15 @@
+services:
+  example-module:
+    build: .
+    image: olympus/example-module:latest
+    container_name: example-module
+    environment:
+      OLYMPUS_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+    ports:
+      - "8090:8090"
+    networks:
+      - olympus-net
+
+networks:
+  olympus-net:
+    external: true

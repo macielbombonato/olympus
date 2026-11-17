@@ -1,0 +1,39 @@
+server:
+  port: 8090
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: example-module
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+olympus:
+  jwks-uri: ${OLYMPUS_JWKS_URI:http://auth-service:8081/.well-known/jwks.json}
+  issuer: ${OLYMPUS_ISSUER:olympus}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+info:
+  app:
+    name: example-module
+    version: 1.0.0
