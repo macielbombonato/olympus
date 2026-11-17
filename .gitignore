@@ -34,3 +34,6 @@ tmp/
 logs/
 *.log
 data/
+
+# Editor agent state
+.cursor/hooks/state/
