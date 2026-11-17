@@ -11,13 +11,13 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        '/api': { target: apiTarget, changeOrigin: true },
+        '/api': { target: apiTarget, changeOrigin: true, xfwd: true },
       },
     },
     preview: {
       port: 4173,
       proxy: {
-        '/api': { target: apiTarget, changeOrigin: true },
+        '/api': { target: apiTarget, changeOrigin: true, xfwd: true },
       },
     },
     build: {
