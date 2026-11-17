@@ -1,0 +1,10 @@
+# Production must inject real secrets. Blank placeholders override the dev defaults in application.yml.
+spring:
+  datasource:
+    password: ${DB_PASSWORD:}
+
+olympus:
+  internal-key: ${OLYMPUS_INTERNAL_KEY:}
+  auth:
+    root-password: ${OLYMPUS_ROOT_PASSWORD:}
+    encryption-key: ${OLYMPUS_ENCRYPTION_KEY:}

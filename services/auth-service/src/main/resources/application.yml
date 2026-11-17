@@ -1,0 +1,63 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/olympus_auth}
+    username: ${DB_USERNAME:olympus}
+    password: ${DB_PASSWORD:olympus}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+olympus:
+  issuer: ${OLYMPUS_ISSUER:olympus}
+  internal-key: ${OLYMPUS_INTERNAL_KEY:dev-internal-key-change-me}
+  core-url: ${OLYMPUS_CORE_URL:http://localhost:8083}
+  service-name: auth-service
+  public-paths:
+    - /auth/login
+    - /auth/refresh
+    - /auth/logout
+    - /auth/password/**
+    - /.well-known/**
+    - /tenants/public/**
+  auth:
+    root-password: ${OLYMPUS_ROOT_PASSWORD:}
+    root-email: ${OLYMPUS_ROOT_EMAIL:root@olympus.local}
+    default-tenant: ${OLYMPUS_DEFAULT_TENANT:default}
+    jwt-private-key: ${OLYMPUS_JWT_PRIVATE_KEY:}
+    access-token-ttl: ${OLYMPUS_ACCESS_TOKEN_TTL:PT15M}
+    refresh-token-ttl: ${OLYMPUS_REFRESH_TOKEN_TTL:P7D}
+    # Dev-only AES-256 key (raw ASCII "olympus-dev-encryption-key-32b!!"). Refused under the prod profile.
+    encryption-key: ${OLYMPUS_ENCRYPTION_KEY:b2x5bXB1cy1kZXYtZW5jcnlwdGlvbi1rZXktMzJiISE=}
+    public-url: ${OLYMPUS_PUBLIC_URL:http://localhost:3000}
+    smtp:
+      host: ${SMTP_HOST:}
+      port: ${SMTP_PORT:587}
+      username: ${SMTP_USERNAME:}
+      password: ${SMTP_PASSWORD:}
+      from: ${SMTP_FROM:noreply@olympus.local}
+      tls: ${SMTP_TLS:true}
