@@ -1,0 +1,226 @@
+# Olympus
+
+Olympus is a pluggable microservices platform: users, tenants, permission groups, audit trail,
+files and custom fields, plus a **module registry**. Any HTTP service that publishes a manifest can
+join it at runtime, with its own routes, permissions, menu and UI.
+
+It is a from-scratch rewrite of [Apolo](https://github.com/macielbombonato/apolo), a Java monolith
+with an AngularJS UI. Everything Apolo did is still here (see
+[docs/feature-parity.md](docs/feature-parity.md)), now split into services you can extend without
+touching the core.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  browser([Browser]) --> fe["frontend<br/>nginx + React SPA<br/>:3000"]
+  fe -- "/api/*" --> gw["gateway<br/>Spring Cloud Gateway<br/>:8080"]
+  gw -- "/api/auth/**" --> auth["auth-service :8081<br/>users · groups · tenants<br/>JWT RS256 · JWKS"]
+  gw -- "/api/registry/**" --> reg["registry-service :8082<br/>modules · manifests<br/>health · permission catalog"]
+  gw -- "/api/core/**" --> core["core-service :8083<br/>audit · files · custom fields"]
+  gw -- "/api/modules/&lt;prefix&gt;/**<br/>(dynamic routes)" --> mod["any module<br/>e.g. example-module :8090"]
+  gw -. "poll /internal/routes" .-> reg
+  reg -. "GET /.well-known/module-manifest<br/>+ health checks" .-> mod
+  auth & reg -. "audit events" .-> core
+  gw & core & reg & mod -. "JWKS" .-> auth
+  auth --> pg[(PostgreSQL<br/>olympus_auth · olympus_registry · olympus_core)]
+  reg --> pg
+  core --> pg
+```
+
+| Component | Tech | Port (container / host) | Database |
+|---|---|---|---|
+| `frontend` | React 19, Vite, TypeScript, Mantine, react-i18next; served by nginx | 80 / **3000** | — |
+| `gateway` | Spring Cloud Gateway (WebFlux) | 8080 / **8080** | — |
+| `auth-service` | Spring Boot 3.5, Spring Security, Nimbus JOSE | 8081 / — | `olympus_auth` |
+| `registry-service` | Spring Boot 3.5 | 8082 / — | `olympus_registry` |
+| `core-service` | Spring Boot 3.5 | 8083 / — | `olympus_core` |
+| `postgres` | PostgreSQL 17 | 5432 / **5434** | — |
+| `example-module` (optional) | Spring Boot 3.5, vanilla JS UI | 8090 / 8090 | in memory |
+
+Everything runs on the Docker network **`olympus-net`**, which modules from other Compose projects can join.
+
+## Run it (Docker, the default)
+
+Requirements: Docker with Compose v2.
+
+```bash
+cp .env.example .env              # dev defaults; change secrets for anything shared
+docker compose up -d --build      # postgres, 3 services, gateway, frontend
+```
+
+Open <http://localhost:3000> and sign in as `rootuser`. The password is `OLYMPUS_ROOT_PASSWORD`
+from `.env`; the documented dev default is `Olympus#Dev2026`. The root password only seeds the
+first boot: change it from the profile page afterwards.
+
+To start the example plugin as well:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.example-module.yml up -d --build
+# or, from its own folder (joins the external olympus-net network):
+cd modules/example-module && docker compose up -d --build
+```
+
+Then go to **Modules → Register module**, enter base URL `http://example-module:8090`, click
+**Fetch manifest** and save. **Tasks** and **About** appear in the sidebar within a few seconds,
+with no restarts.
+
+### Smoke test
+
+[`scripts/smoke-test.sh`](scripts/smoke-test.sh) (bash, curl, jq) runs the whole flow through the gateway:
+
+- Log in as root; check the JWKS and `/me`.
+- List and register the example module, then check its health.
+- Call the module through its dynamic route, with and without a token.
+- Grant permissions through a group and directly on a user, and check 200/403 on both core and module endpoints.
+- Confirm the privilege-escalation guard blocks granting permissions the caller doesn't hold.
+- Check refresh rotation and reuse detection.
+- Check audit, file upload, custom fields, and that `/internal` is blocked.
+
+```bash
+./scripts/smoke-test.sh                         # defaults: gateway http://localhost:8080,
+                                                # module registered as http://example-module:8090
+GATEWAY=http://localhost:8080 OLYMPUS_ROOT_PASSWORD=... ./scripts/smoke-test.sh
+```
+
+### Configuration
+
+All settings are environment variables. [`.env.example`](.env.example) lists them, and
+[docs/configuration.md](docs/configuration.md) describes each one. Secrets are never committed:
+
+- `.env` and `k8s/**/secrets.env` are gitignored.
+- With `SPRING_PROFILES_ACTIVE=prod`, `auth-service` refuses to start if the root password, encryption key, internal key or database password is missing or still a dev default.
+- In production, set `OLYMPUS_JWT_PRIVATE_KEY` so every replica signs with the same key (see [ADR 0005](docs/adr/0005-tokens-and-key-management.md)).
+
+## Build and test without Docker
+
+```bash
+mvn verify                        # Java 21: platform lib, 4 services (unit + slice tests)
+mvn -f modules/example-module/pom.xml verify
+cd frontend && npm ci && npm run build && npm test
+```
+
+For frontend development against a running gateway:
+
+```bash
+cd frontend && VITE_API_PROXY=http://localhost:8080 npm run dev
+```
+
+## Kubernetes
+
+[`k8s/`](k8s/README.md) has a Kustomize base plus `dev` and `prod` overlays. They include:
+
+- Deployments with liveness/readiness probes, resources, and non-root security contexts.
+- Services, Ingress, ConfigMaps, HPAs, and a Secret generator fed from a gitignored `secrets.env` (template committed).
+- An in-cluster Postgres for dev, and an example-module manifest.
+
+```bash
+kubectl apply -k k8s/overlays/dev
+```
+
+## Security model
+
+- **Tokens:**
+  - Login returns a short-lived **RS256 access JWT** and an **opaque refresh token**.
+  - Refresh rotates the refresh token; reusing an old one revokes the whole session family.
+  - Logout revokes the family.
+  - Passwords are hashed with BCrypt.
+  - Public keys are served at `/api/auth/.well-known/jwks.json`.
+  - No Keycloak or external IdP.
+- **Permissions:**
+  - Granted to **groups** or directly to **users**; the effective set is the union.
+  - It is embedded in the token (`perms`) and re-resolved on every refresh ([ADR 0004](docs/adr/0004-permissions-in-jwt.md)).
+  - `rootuser` and `Root Group` carry `root: true`, which bypasses every check.
+  - Non-root users can only grant permissions they hold.
+- **Gateway:**
+  - Validates the JWT on module routes, except for the module's declared public paths.
+  - Hides `/internal/**` and `/actuator/**`.
+  - Service-to-service calls use `X-Internal-Key`.
+
+## Building a module
+
+A module is any HTTP service. It needs three things:
+
+1. A manifest at `GET /.well-known/module-manifest`.
+2. JWT validation against the platform JWKS.
+3. Optionally, a UI page that speaks the iframe bridge.
+
+**1. Manifest.** The registry reads this JSON when you register or refresh the module:
+
+```json
+{
+  "key": "example",
+  "name": "Example Tasks",
+  "version": "1.0.0",
+  "description": "Demo plugin",
+  "routePrefix": "example",
+  "healthPath": "/actuator/health",
+  "publicPaths": ["/ui/**", "/.well-known/**", "/actuator/health"],
+  "permissions": [
+    { "key": "EXAMPLE_TASK_READ", "description": "Read tasks" },
+    { "key": "EXAMPLE_TASK_WRITE", "description": "Create and update tasks" }
+  ],
+  "ui": { "url": "/api/modules/example/ui/index.html", "icon": "checklist" },
+  "menu": [{ "label": "Tasks", "labelKey": "menu.tasks", "path": "tasks", "icon": "list-check", "permission": "EXAMPLE_TASK_READ" }],
+  "i18n": { "en": { "menu": { "tasks": "Tasks" } }, "pt-BR": { "menu": { "tasks": "Tarefas" } } }
+}
+```
+
+Permission keys must start with `<KEY>_`. The full schema is in [docs/api-contract.md](docs/api-contract.md).
+
+**2. Authorize requests.**
+
+- The gateway forwards `/api/modules/<routePrefix>/**` to `<baseUrl>/**` with the caller's `Authorization: Bearer <jwt>`.
+- Validate the token with the JWKS (`http://auth-service:8081/.well-known/jwks.json`) and issuer `olympus`.
+- Allow the request when `root == true` or `perms` contains the required key.
+
+**3. UI (optional).**
+
+- Serve a page at `ui.url`. The shell shows it in an iframe at `/m/<key>/<path>`.
+- Allow same-origin framing: send `X-Frame-Options: SAMEORIGIN` or `frame-ancestors 'self'`.
+- On load, post `{type: "olympus:ready"}` to the parent.
+- The shell replies with `olympus:context`: token, user, locale, colour scheme, API base and path.
+- After that, the module may send `olympus:token-request`, `olympus:navigate` and `olympus:notify`.
+- [ADR 0003](docs/adr/0003-module-ui-iframe-vs-module-federation.md) explains why the UI uses iframes rather than Module Federation.
+
+**4. Run and register.**
+
+- Join the `olympus-net` network (see `modules/example-module/docker-compose.yml`).
+- Register the base URL under **Modules**, then assign the module's permissions to groups or users.
+- The route goes live within `OLYMPUS_ROUTES_REFRESH` (default 10 s), and the menu appears for users who hold the permissions.
+
+[`modules/example-module`](modules/example-module/README.md) is a complete, copyable reference.
+It is a standalone Spring Boot app that doesn't depend on any Olympus library.
+
+## Repository layout
+
+```
+pom.xml                    Maven reactor (olympus-parent)
+platform/olympus-common    shared security/audit/problem-details auto-configuration
+services/auth-service      identity, tenants, groups, tokens, JWKS
+services/registry-service  module registry, manifests, health, permission catalog
+services/core-service      audit trail, files, custom fields
+services/gateway           Spring Cloud Gateway with dynamic module routes
+frontend/                  React admin console (nginx image)
+modules/example-module     reference plugin with its own compose file
+docker/                    service Dockerfile, Postgres init script
+k8s/                       Kustomize base, components and overlays
+scripts/smoke-test.sh      end-to-end check through the gateway
+docs/                      API contract, configuration, ADRs, feature parity
+```
+
+## Documentation
+
+- [API contract](docs/api-contract.md) · [Configuration](docs/configuration.md) · [Feature parity with Apolo](docs/feature-parity.md)
+- ADRs:
+  - [0001 Microservices and build layout](docs/adr/0001-microservices-and-build-layout.md)
+  - [0002 Frontend stack](docs/adr/0002-frontend-stack.md)
+  - [0003 Module UI: iframe vs Module Federation](docs/adr/0003-module-ui-iframe-vs-module-federation.md)
+  - [0004 Permissions in the JWT](docs/adr/0004-permissions-in-jwt.md)
+  - [0005 Tokens and key management](docs/adr/0005-tokens-and-key-management.md)
+  - [0006 Database per service](docs/adr/0006-database-per-service.md)
+  - [0007 Dynamic gateway routes](docs/adr/0007-dynamic-gateway-routes.md)
+
+## License
+
+Apache License 2.0, like the original Apolo (see [LICENSE](LICENSE)).

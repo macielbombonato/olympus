@@ -53,5 +53,6 @@ curl -sS http://localhost:3000/api/modules/example/tasks \
 2. Change the manifest `key`, `routePrefix`, menu and permission keys. Permission keys must start with `<KEY_UPPERCASE>_` (the registry rejects anything else).
 3. Point `ui.url` at `/api/modules/<routePrefix>/ui/index.html`.
 4. Keep the stateless JWT resource server (JWKS + expected issuer) and the public paths `/.well-known/**`, `/ui/**` and `/actuator/health`.
+   Also keep the `headers(...)` block that sends `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'`. Spring Security's default `DENY` stops the shell from showing the UI in its iframe.
 5. Keep the UI bridge: post `{type:"olympus:ready"}` on load, accept `{type:"olympus:context"}` only from `window.parent`, and send later messages (token refresh, notify) to the origin of that context.
 6. Build a new image, join `olympus-net`, and register the new base URL.
