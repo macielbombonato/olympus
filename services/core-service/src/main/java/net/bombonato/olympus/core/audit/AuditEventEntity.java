@@ -10,9 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 @Entity
 @Table(name = "audit_event")
 public class AuditEventEntity {
@@ -42,7 +39,7 @@ public class AuditEventEntity {
     @Column(length = 255)
     private String actorUsername;
 
-    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
+    @Column(columnDefinition = "text")
     private String details;
 
     @Column(nullable = false)

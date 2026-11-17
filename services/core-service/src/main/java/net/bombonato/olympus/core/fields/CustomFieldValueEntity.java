@@ -10,9 +10,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 @Entity
 @Table(name = "custom_field_value")
 public class CustomFieldValueEntity {
@@ -28,7 +25,7 @@ public class CustomFieldValueEntity {
     @Column(nullable = false)
     private UUID userId;
 
-    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
+    @Column(columnDefinition = "text")
     private String value;
 
     public UUID getId() {

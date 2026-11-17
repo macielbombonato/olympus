@@ -38,7 +38,7 @@ public class CustomFieldEntity {
     @Column(nullable = false, length = 32)
     private FieldType type;
 
-    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
+    @Column(columnDefinition = "text")
     private String defaultValue;
 
     @Column(nullable = false)
