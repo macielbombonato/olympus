@@ -1,0 +1,64 @@
+server:
+  port: 8083
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: core-service
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/olympus_core}
+    username: ${DB_USERNAME:olympus}
+    password: ${DB_PASSWORD:olympus}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${OLYMPUS_MAX_UPLOAD:10MB}
+      max-request-size: ${OLYMPUS_MAX_UPLOAD:10MB}
+
+olympus:
+  service-name: core-service
+  jwks-uri: ${OLYMPUS_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+  issuer: ${OLYMPUS_ISSUER:olympus}
+  internal-key: ${OLYMPUS_INTERNAL_KEY:dev-internal-key-change-me}
+  public-paths:
+    - "/files/*/content"
+
+core:
+  files-dir: ${OLYMPUS_FILES_DIR:./data/files}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+info:
+  app:
+    name: core-service

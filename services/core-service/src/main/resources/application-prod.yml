@@ -1,0 +1,12 @@
+# Production overrides: secrets have no usable default. The prod profile also
+# refuses the development internal key and database password at startup.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+olympus:
+  jwks-uri: ${OLYMPUS_JWKS_URI}
+  issuer: ${OLYMPUS_ISSUER:olympus}
+  internal-key: ${OLYMPUS_INTERNAL_KEY}
