@@ -1,0 +1,120 @@
+{
+  "app": { "tagline": "Apolo heritage · pluggable platform" },
+  "loading": "Loading…",
+  "search": "Search",
+  "never": "Never",
+  "yes": "Yes",
+  "no": "No",
+  "a11y": {
+    "breadcrumbs": "Breadcrumbs",
+    "mainNav": "Main navigation",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "administration": "Administration",
+    "users": "Users",
+    "groups": "Groups",
+    "tenants": "Tenants",
+    "customFields": "Custom fields",
+    "audit": "Audit log",
+    "platform": "Platform",
+    "modules": "Modules",
+    "modulesSection": "Modules",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "openMenu": "Open navigation",
+    "closeMenu": "Close navigation"
+  },
+  "actions": {
+    "label": "Actions",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "view": "View",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "close": "Close",
+    "back": "Back",
+    "next": "Next",
+    "retry": "Try again",
+    "reload": "Reload page",
+    "refresh": "Refresh",
+    "clear": "Clear",
+    "clearSearch": "Clear search",
+    "goBack": "Go back",
+    "backToDashboard": "Back to dashboard",
+    "viewAll": "View all",
+    "manage": "Manage",
+    "more": "More actions for {{name}}",
+    "moreActions": "More"
+  },
+  "status": {
+    "active": "Active",
+    "locked": "Locked",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "health": {
+    "UP": "Up",
+    "DOWN": "Down",
+    "UNKNOWN": "Unknown"
+  },
+  "table": {
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "pageSize": "Rows per page",
+    "noResults": "No results",
+    "noResultsHint": "Nothing matches “{{q}}”. Try a different search.",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page"
+  },
+  "theme": {
+    "dark": "Switch to dark theme",
+    "light": "Switch to light theme"
+  },
+  "language": { "label": "Language" },
+  "userMenu": {
+    "open": "Open user menu",
+    "profile": "My profile",
+    "logout": "Sign out"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "generic": "The request failed. Please try again."
+  },
+  "validation": { "required": "This field is required" },
+  "password": {
+    "tooShort": "Use at least {{min}} characters",
+    "mismatch": "Passwords do not match",
+    "strengthWeak": "Weak password",
+    "strengthMedium": "Fair password",
+    "strengthStrong": "Strong password",
+    "missing": "add",
+    "rule": {
+      "length": "8+ characters",
+      "lower": "a lowercase letter",
+      "upper": "an uppercase letter",
+      "digit": "a number",
+      "symbol": "a symbol"
+    }
+  },
+  "permissions": {
+    "core": "Core platform",
+    "unknown": "Unknown / removed",
+    "general": "General",
+    "search": "Filter permissions",
+    "noMatch": "No permission matches the filter.",
+    "selectAllIn": "Select all permissions in {{name}}",
+    "selectedCount_one": "{{count}} selected",
+    "selectedCount_other": "{{count}} selected",
+    "viaGroup": "via group",
+    "viaGroupHint": "Granted by one of the selected groups",
+    "effectiveHelp": "Effective permissions = group permissions ∪ direct permissions. Members of a Root group bypass every check."
+  },
+  "ads": { "label": "Advertisement" }
+}

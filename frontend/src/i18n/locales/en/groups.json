@@ -1,0 +1,51 @@
+{
+  "fields": {
+    "name": "Name",
+    "description": "Description",
+    "members": "Members",
+    "permissions": "Permissions",
+    "status": "Status"
+  },
+  "list": {
+    "title": "Groups",
+    "description": "Bundle permissions and assign them to many users at once.",
+    "new": "New group",
+    "search": "Search groups",
+    "empty": "No groups yet",
+    "permissionCount_one": "{{count}} permission",
+    "permissionCount_other": "{{count}} permissions"
+  },
+  "root": {
+    "badge": "Root — full access",
+    "all": "All permissions",
+    "description": "Members of this group bypass every permission check. Its permissions are read-only.",
+    "protected": "Protected group: some actions are unavailable"
+  },
+  "drawer": {
+    "newTitle": "New group",
+    "loading": "Loading…",
+    "details": "Details",
+    "members": "Members",
+    "system": "System group"
+  },
+  "members": {
+    "empty": "No members",
+    "emptyHint": "Add this group to users from the user form."
+  },
+  "confirm": {
+    "lockTitle": "Lock group?",
+    "lockMessage": "Members of {{name}} will lose the permissions granted by this group.",
+    "unlockTitle": "Unlock group?",
+    "unlockMessage": "Members of {{name}} will get this group's permissions back.",
+    "deleteTitle": "Delete group?",
+    "deleteMessage": "{{name}} will be deleted and its {{count}} member(s) will lose its permissions."
+  },
+  "toast": {
+    "created": "Group {{name}} created",
+    "updated": "Group {{name}} updated",
+    "deleted": "Group {{name}} deleted",
+    "locked": "{{name}} is now locked",
+    "unlocked": "{{name}} is now unlocked"
+  },
+  "validation": { "name": "Enter a name (2+ characters)" }
+}

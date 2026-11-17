@@ -1,0 +1,51 @@
+{
+  "fields": {
+    "name": "Name",
+    "nameHelp": "Technical identifier (letters, numbers, underscore)",
+    "label": "Label",
+    "type": "Type",
+    "options": "Options",
+    "optionsHelp": "Press Enter or comma after each option",
+    "optionsPlaceholder": "Add an option",
+    "defaultValue": "Default",
+    "required": "Required",
+    "sortOrder": "Sort order"
+  },
+  "types": {
+    "TEXT": "Text",
+    "TEXTAREA": "Long text",
+    "NUMBER": "Number",
+    "DATE": "Date",
+    "CHECKBOX": "Checkbox",
+    "SELECT": "Select",
+    "SELECT_MULTIPLE": "Multi-select",
+    "RADIO": "Radio buttons"
+  },
+  "list": {
+    "title": "Custom fields",
+    "description": "Extra user attributes for this tenant, shown on user and profile forms.",
+    "new": "New field",
+    "search": "Search fields",
+    "empty": "No custom fields",
+    "emptyHint": "Add fields like department, employee number or birthday."
+  },
+  "modal": {
+    "newTitle": "New custom field",
+    "editTitle": "Edit {{label}}",
+    "defaultAndPreview": "Default value · live preview",
+    "previewLabel": "Preview"
+  },
+  "confirm": {
+    "deleteTitle": "Delete field?",
+    "deleteMessage": "{{label}} and every value stored for it will be deleted."
+  },
+  "toast": {
+    "created": "Field {{label}} created",
+    "updated": "Field {{label}} updated",
+    "deleted": "Field {{label}} deleted"
+  },
+  "validation": {
+    "name": "Start with a letter; letters, numbers and underscore only",
+    "options": "Add at least one option"
+  }
+}

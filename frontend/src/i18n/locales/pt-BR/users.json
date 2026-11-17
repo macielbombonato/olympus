@@ -1,0 +1,82 @@
+{
+  "systemUserHint": "O usuário de sistema não pode ser bloqueado nem excluído",
+  "fields": {
+    "name": "Nome",
+    "username": "Usuário",
+    "email": "E-mail",
+    "mobile": "Celular",
+    "password": "Senha",
+    "locale": "Idioma",
+    "groups": "Grupos",
+    "status": "Situação",
+    "lastSignIn": "Último acesso",
+    "tenant": "Tenant"
+  },
+  "list": {
+    "title": "Usuários",
+    "description": "Pessoas que podem entrar neste tenant.",
+    "new": "Novo usuário",
+    "search": "Buscar por nome, usuário ou e-mail",
+    "allTenants": "Todos os tenants",
+    "empty": "Nenhum usuário ainda",
+    "emptyHint": "Crie o primeiro usuário para dar acesso a alguém."
+  },
+  "form": {
+    "newTitle": "Novo usuário",
+    "editTitle": "Editar {{name}}",
+    "account": "Conta",
+    "usernameImmutable": "O usuário não pode ser alterado",
+    "groups": "Grupos",
+    "groupsPlaceholder": "Selecione os grupos",
+    "rootGroupWarning": "Um grupo Root concede acesso total a tudo.",
+    "customFields": "Informações adicionais",
+    "noCustomFields": "Este tenant não possui campos personalizados.",
+    "directPermissions": "Permissões diretas",
+    "directPermissionsHint": "Concedidas a este usuário além das permissões dos seus grupos."
+  },
+  "view": {
+    "root": "Root",
+    "system": "Usuário de sistema",
+    "createdAt": "Criado em",
+    "updatedAt": "Atualizado em",
+    "signIns": "Atividade de acesso",
+    "signInCount": "Acessos",
+    "currentSignIn": "Acesso atual",
+    "lastSignIn": "Acesso anterior",
+    "noGroups": "Não participa de nenhum grupo.",
+    "effectivePermissions": "Permissões efetivas",
+    "noPermissions": "Nenhuma permissão.",
+    "rootAllPermissions": "Acesso root: este usuário ignora todas as verificações de permissão.",
+    "directCount_one": "{{count}} delas concedida diretamente (em destaque).",
+    "directCount_other": "{{count}} delas concedidas diretamente (em destaque)."
+  },
+  "setPassword": {
+    "title": "Definir senha",
+    "description": "Defina uma nova senha para {{name}}. As sessões ativas continuam válidas até expirarem.",
+    "new": "Nova senha",
+    "confirm": "Confirme a senha",
+    "submit": "Definir senha"
+  },
+  "confirm": {
+    "lockTitle": "Bloquear usuário?",
+    "lockMessage": "{{name}} não poderá entrar até ser desbloqueado.",
+    "unlockTitle": "Desbloquear usuário?",
+    "unlockMessage": "{{name}} poderá entrar novamente.",
+    "deleteTitle": "Excluir usuário?",
+    "deleteMessage": "{{name}} será excluído permanentemente. Esta ação não pode ser desfeita."
+  },
+  "toast": {
+    "created": "Usuário {{name}} criado",
+    "updated": "Usuário {{name}} atualizado",
+    "deleted": "Usuário {{name}} excluído",
+    "locked": "{{name}} foi bloqueado",
+    "unlocked": "{{name}} foi desbloqueado",
+    "passwordSet": "Senha atualizada para {{name}}",
+    "customFieldsError": "O usuário foi salvo, mas as informações adicionais não puderam ser gravadas."
+  },
+  "validation": {
+    "username": "3 a 64 caracteres: letras, números, ponto, hífen ou sublinhado",
+    "name": "Informe o nome completo",
+    "email": "Informe um e-mail válido"
+  }
+}

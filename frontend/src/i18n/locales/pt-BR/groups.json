@@ -1,0 +1,51 @@
+{
+  "fields": {
+    "name": "Nome",
+    "description": "Descrição",
+    "members": "Membros",
+    "permissions": "Permissões",
+    "status": "Situação"
+  },
+  "list": {
+    "title": "Grupos",
+    "description": "Agrupe permissões e atribua-as a vários usuários de uma vez.",
+    "new": "Novo grupo",
+    "search": "Buscar grupos",
+    "empty": "Nenhum grupo ainda",
+    "permissionCount_one": "{{count}} permissão",
+    "permissionCount_other": "{{count}} permissões"
+  },
+  "root": {
+    "badge": "Root — acesso total",
+    "all": "Todas as permissões",
+    "description": "Membros deste grupo ignoram todas as verificações de permissão. Suas permissões são somente leitura.",
+    "protected": "Grupo protegido: algumas ações não estão disponíveis"
+  },
+  "drawer": {
+    "newTitle": "Novo grupo",
+    "loading": "Carregando…",
+    "details": "Detalhes",
+    "members": "Membros",
+    "system": "Grupo de sistema"
+  },
+  "members": {
+    "empty": "Nenhum membro",
+    "emptyHint": "Adicione este grupo aos usuários pelo formulário de usuário."
+  },
+  "confirm": {
+    "lockTitle": "Bloquear grupo?",
+    "lockMessage": "Os membros de {{name}} perderão as permissões concedidas por este grupo.",
+    "unlockTitle": "Desbloquear grupo?",
+    "unlockMessage": "Os membros de {{name}} recuperarão as permissões deste grupo.",
+    "deleteTitle": "Excluir grupo?",
+    "deleteMessage": "{{name}} será excluído e seus {{count}} membro(s) perderão suas permissões."
+  },
+  "toast": {
+    "created": "Grupo {{name}} criado",
+    "updated": "Grupo {{name}} atualizado",
+    "deleted": "Grupo {{name}} excluído",
+    "locked": "{{name}} foi bloqueado",
+    "unlocked": "{{name}} foi desbloqueado"
+  },
+  "validation": { "name": "Informe um nome (2+ caracteres)" }
+}

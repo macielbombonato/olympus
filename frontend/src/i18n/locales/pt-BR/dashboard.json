@@ -1,0 +1,33 @@
+{
+  "title": "Painel",
+  "description": "Uma visão geral da sua plataforma.",
+  "greeting": {
+    "morning": "Bom dia",
+    "afternoon": "Boa tarde",
+    "evening": "Boa noite"
+  },
+  "welcome": {
+    "tenant": "Tenant {{tenant}}",
+    "lastSignIn": "acesso anterior",
+    "firstSignIn": "primeiro acesso, boas-vindas!",
+    "profile": "Meu perfil"
+  },
+  "stats": {
+    "users": "Usuários",
+    "groups": "Grupos",
+    "tenants": "Tenants",
+    "modules": "Módulos",
+    "modulesHint": "no ar / fora do ar"
+  },
+  "audit": {
+    "title": "Atividade recente",
+    "empty": "Nenhuma atividade ainda",
+    "system": "sistema"
+  },
+  "modules": {
+    "title": "Saúde dos módulos",
+    "empty": "Nenhum módulo registrado",
+    "register": "Registrar um módulo",
+    "lastCheck": "Última verificação"
+  }
+}

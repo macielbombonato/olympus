@@ -1,0 +1,120 @@
+{
+  "app": { "tagline": "Herança Apolo · plataforma plugável" },
+  "loading": "Carregando…",
+  "search": "Buscar",
+  "never": "Nunca",
+  "yes": "Sim",
+  "no": "Não",
+  "a11y": {
+    "breadcrumbs": "Trilha de navegação",
+    "mainNav": "Navegação principal",
+    "skipToContent": "Pular para o conteúdo"
+  },
+  "nav": {
+    "home": "Início",
+    "dashboard": "Painel",
+    "administration": "Administração",
+    "users": "Usuários",
+    "groups": "Grupos",
+    "tenants": "Tenants",
+    "customFields": "Campos personalizados",
+    "audit": "Auditoria",
+    "platform": "Plataforma",
+    "modules": "Módulos",
+    "modulesSection": "Módulos",
+    "collapse": "Recolher menu lateral",
+    "expand": "Expandir menu lateral",
+    "openMenu": "Abrir navegação",
+    "closeMenu": "Fechar navegação"
+  },
+  "actions": {
+    "label": "Ações",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "view": "Visualizar",
+    "lock": "Bloquear",
+    "unlock": "Desbloquear",
+    "close": "Fechar",
+    "back": "Voltar",
+    "next": "Avançar",
+    "retry": "Tentar novamente",
+    "reload": "Recarregar página",
+    "refresh": "Atualizar",
+    "clear": "Limpar",
+    "clearSearch": "Limpar busca",
+    "goBack": "Voltar",
+    "backToDashboard": "Voltar ao painel",
+    "viewAll": "Ver tudo",
+    "manage": "Gerenciar",
+    "more": "Mais ações para {{name}}",
+    "moreActions": "Mais"
+  },
+  "status": {
+    "active": "Ativo",
+    "locked": "Bloqueado",
+    "enabled": "Habilitado",
+    "disabled": "Desabilitado"
+  },
+  "health": {
+    "UP": "No ar",
+    "DOWN": "Fora do ar",
+    "UNKNOWN": "Desconhecido"
+  },
+  "table": {
+    "showing": "Exibindo {{from}}–{{to}} de {{total}}",
+    "pageSize": "Linhas por página",
+    "noResults": "Nenhum resultado",
+    "noResultsHint": "Nada corresponde a “{{q}}”. Tente outra busca.",
+    "first": "Primeira página",
+    "previous": "Página anterior",
+    "next": "Próxima página",
+    "last": "Última página"
+  },
+  "theme": {
+    "dark": "Mudar para o tema escuro",
+    "light": "Mudar para o tema claro"
+  },
+  "language": { "label": "Idioma" },
+  "userMenu": {
+    "open": "Abrir menu do usuário",
+    "profile": "Meu perfil",
+    "logout": "Sair"
+  },
+  "errors": {
+    "title": "Algo deu errado",
+    "generic": "A requisição falhou. Tente novamente."
+  },
+  "validation": { "required": "Este campo é obrigatório" },
+  "password": {
+    "tooShort": "Use pelo menos {{min}} caracteres",
+    "mismatch": "As senhas não coincidem",
+    "strengthWeak": "Senha fraca",
+    "strengthMedium": "Senha razoável",
+    "strengthStrong": "Senha forte",
+    "missing": "adicione",
+    "rule": {
+      "length": "8+ caracteres",
+      "lower": "uma letra minúscula",
+      "upper": "uma letra maiúscula",
+      "digit": "um número",
+      "symbol": "um símbolo"
+    }
+  },
+  "permissions": {
+    "core": "Plataforma (core)",
+    "unknown": "Desconhecidas / removidas",
+    "general": "Geral",
+    "search": "Filtrar permissões",
+    "noMatch": "Nenhuma permissão corresponde ao filtro.",
+    "selectAllIn": "Selecionar todas as permissões de {{name}}",
+    "selectedCount_one": "{{count}} selecionada",
+    "selectedCount_other": "{{count}} selecionadas",
+    "viaGroup": "via grupo",
+    "viaGroupHint": "Concedida por um dos grupos selecionados",
+    "effectiveHelp": "Permissões efetivas = permissões dos grupos ∪ permissões diretas. Membros de um grupo Root ignoram todas as verificações."
+  },
+  "ads": { "label": "Publicidade" }
+}

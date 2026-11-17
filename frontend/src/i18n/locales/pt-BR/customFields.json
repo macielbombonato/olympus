@@ -1,0 +1,51 @@
+{
+  "fields": {
+    "name": "Nome",
+    "nameHelp": "Identificador técnico (letras, números, sublinhado)",
+    "label": "Rótulo",
+    "type": "Tipo",
+    "options": "Opções",
+    "optionsHelp": "Pressione Enter ou vírgula após cada opção",
+    "optionsPlaceholder": "Adicionar opção",
+    "defaultValue": "Padrão",
+    "required": "Obrigatório",
+    "sortOrder": "Ordem"
+  },
+  "types": {
+    "TEXT": "Texto",
+    "TEXTAREA": "Texto longo",
+    "NUMBER": "Número",
+    "DATE": "Data",
+    "CHECKBOX": "Caixa de seleção",
+    "SELECT": "Lista de seleção",
+    "SELECT_MULTIPLE": "Seleção múltipla",
+    "RADIO": "Botões de opção"
+  },
+  "list": {
+    "title": "Campos personalizados",
+    "description": "Atributos extras de usuário deste tenant, exibidos nos formulários de usuário e de perfil.",
+    "new": "Novo campo",
+    "search": "Buscar campos",
+    "empty": "Nenhum campo personalizado",
+    "emptyHint": "Adicione campos como departamento, matrícula ou data de nascimento."
+  },
+  "modal": {
+    "newTitle": "Novo campo personalizado",
+    "editTitle": "Editar {{label}}",
+    "defaultAndPreview": "Valor padrão · pré-visualização",
+    "previewLabel": "Pré-visualização"
+  },
+  "confirm": {
+    "deleteTitle": "Excluir campo?",
+    "deleteMessage": "{{label}} e todos os valores gravados nele serão excluídos."
+  },
+  "toast": {
+    "created": "Campo {{label}} criado",
+    "updated": "Campo {{label}} atualizado",
+    "deleted": "Campo {{label}} excluído"
+  },
+  "validation": {
+    "name": "Comece com uma letra; use apenas letras, números e sublinhado",
+    "options": "Adicione pelo menos uma opção"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "title": "Auditoria",
+  "description": "Quem fez o quê, e quando, em todos os serviços.",
+  "search": "Buscar eventos",
+  "filters": {
+    "entity": "Entidade",
+    "action": "Ação"
+  },
+  "columns": {
+    "when": "Quando",
+    "action": "Ação",
+    "entity": "Entidade",
+    "actor": "Autor",
+    "service": "Serviço",
+    "tenant": "Tenant"
+  },
+  "system": "sistema",
+  "showDetails": "Mostrar detalhes",
+  "hideDetails": "Ocultar detalhes",
+  "empty": "Nenhum evento encontrado",
+  "emptyFiltered": "Tente remover alguns filtros."
+}

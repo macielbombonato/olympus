@@ -1,0 +1,34 @@
+import { QueryClient } from '@tanstack/react-query';
+import { getStatus } from './errors';
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (failureCount, error) => {
+        const status = getStatus(error);
+        if (status && status >= 400 && status < 500) return false;
+        return failureCount < 2;
+      },
+    },
+  },
+});
+
+export const qk = {
+  me: ['me'] as const,
+  uiModules: ['registry', 'ui-modules'] as const,
+  modules: ['registry', 'modules'] as const,
+  permissions: ['registry', 'permissions'] as const,
+  users: (params: unknown) => ['users', params] as const,
+  user: (id: string) => ['users', 'detail', id] as const,
+  groups: (params: unknown) => ['groups', params] as const,
+  groupsAll: ['groups', 'all'] as const,
+  group: (id: string) => ['groups', 'detail', id] as const,
+  groupMembers: (id: string) => ['groups', 'members', id] as const,
+  tenants: (params: unknown) => ['tenants', params] as const,
+  tenantsAll: ['tenants', 'all'] as const,
+  audit: (params: unknown) => ['audit', params] as const,
+  customFields: ['custom-fields'] as const,
+  customFieldValues: (userId: string) => ['custom-fields', 'values', userId] as const,
+};

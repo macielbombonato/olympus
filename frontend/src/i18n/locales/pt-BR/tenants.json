@@ -1,0 +1,79 @@
+{
+  "fields": {
+    "key": "Chave",
+    "keyHelp": "Letras minúsculas, números e hífens. Usada no login.",
+    "keyImmutable": "A chave não pode ser alterada",
+    "name": "Nome",
+    "theme": "Cor do tema",
+    "status": "Situação",
+    "users": "Usuários",
+    "features": "Recursos",
+    "sendAuthEmail": "Enviar e-mails de autenticação",
+    "sendAuthEmailHelp": "E-mails de redefinição de senha e de conta deste tenant.",
+    "emailUseTenantConfig": "Usar o servidor SMTP próprio deste tenant",
+    "emailUseTenantConfigHelp": "Caso contrário, usa as configurações SMTP globais da plataforma.",
+    "emailFrom": "Endereço do remetente",
+    "smtpHost": "Servidor SMTP",
+    "smtpPort": "Porta",
+    "smtpUsername": "Usuário SMTP",
+    "smtpPassword": "Senha SMTP",
+    "smtpPasswordSet": "•••• definida",
+    "smtpPasswordKeep": "Deixe em branco para manter a senha atual",
+    "smtpTls": "Usar TLS",
+    "analyticsId": "ID do Google Analytics",
+    "analyticsIdHelp": "ID de medição; o script de rastreamento só é carregado quando preenchido.",
+    "showAds": "Exibir anúncios no painel",
+    "adClient": "Cliente AdSense",
+    "adSlot": "Slot AdSense"
+  },
+  "tabs": {
+    "general": "Geral",
+    "email": "E-mail",
+    "ads": "Anúncios e Analytics"
+  },
+  "list": {
+    "title": "Tenants",
+    "description": "Organizações isoladas que compartilham esta plataforma.",
+    "new": "Novo tenant",
+    "search": "Buscar tenants",
+    "empty": "Nenhum tenant",
+    "current": "atual",
+    "currentHint": "Você está conectado a este tenant",
+    "ownSmtp": "Servidor SMTP próprio",
+    "analytics": "Google Analytics",
+    "ads": "Anúncios habilitados"
+  },
+  "modal": {
+    "newTitle": "Novo tenant",
+    "editTitle": "Editar {{name}}"
+  },
+  "switch": {
+    "label": "Trocar de tenant",
+    "action": "Mudar para este tenant",
+    "current": "Tenant atual: {{key}}",
+    "confirmTitle": "Trocar de tenant?",
+    "confirmMessage": "Você continuará trabalhando dentro de {{name}}. Menus e permissões serão recarregados.",
+    "success": "Agora você está trabalhando em {{name}}",
+    "error": "Não foi possível trocar de tenant"
+  },
+  "confirm": {
+    "lockTitle": "Bloquear tenant?",
+    "lockMessage": "Os usuários de {{name}} não poderão entrar.",
+    "unlockTitle": "Desbloquear tenant?",
+    "unlockMessage": "Os usuários de {{name}} poderão entrar novamente.",
+    "deleteTitle": "Excluir tenant?",
+    "deleteMessage": "{{name}} e seus {{count}} usuário(s) serão excluídos permanentemente. Esta ação não pode ser desfeita."
+  },
+  "toast": {
+    "created": "Tenant {{name}} criado",
+    "updated": "Tenant {{name}} atualizado",
+    "deleted": "Tenant {{name}} excluído",
+    "locked": "{{name}} foi bloqueado",
+    "unlocked": "{{name}} foi desbloqueado"
+  },
+  "validation": {
+    "key": "2 a 63 letras minúsculas, números ou hífens",
+    "name": "Informe um nome (2+ caracteres)",
+    "email": "Informe um e-mail válido"
+  }
+}

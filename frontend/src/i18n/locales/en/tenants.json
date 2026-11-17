@@ -1,0 +1,79 @@
+{
+  "fields": {
+    "key": "Key",
+    "keyHelp": "Lowercase letters, numbers and dashes. Used at sign-in.",
+    "keyImmutable": "The key cannot be changed",
+    "name": "Name",
+    "theme": "Theme color",
+    "status": "Status",
+    "users": "Users",
+    "features": "Features",
+    "sendAuthEmail": "Send authentication e-mails",
+    "sendAuthEmailHelp": "Password reset and account e-mails for this tenant.",
+    "emailUseTenantConfig": "Use this tenant's own SMTP server",
+    "emailUseTenantConfigHelp": "Otherwise the platform's global SMTP settings are used.",
+    "emailFrom": "Sender address",
+    "smtpHost": "SMTP host",
+    "smtpPort": "Port",
+    "smtpUsername": "SMTP username",
+    "smtpPassword": "SMTP password",
+    "smtpPasswordSet": "•••• set",
+    "smtpPasswordKeep": "Leave blank to keep the current password",
+    "smtpTls": "Use TLS",
+    "analyticsId": "Google Analytics ID",
+    "analyticsIdHelp": "Measurement ID; the tracking script is loaded only when set.",
+    "showAds": "Show ads on the dashboard",
+    "adClient": "AdSense client",
+    "adSlot": "AdSense slot"
+  },
+  "tabs": {
+    "general": "General",
+    "email": "E-mail",
+    "ads": "Ads & Analytics"
+  },
+  "list": {
+    "title": "Tenants",
+    "description": "Isolated organizations sharing this platform.",
+    "new": "New tenant",
+    "search": "Search tenants",
+    "empty": "No tenants",
+    "current": "current",
+    "currentHint": "You are signed in to this tenant",
+    "ownSmtp": "Own SMTP server",
+    "analytics": "Google Analytics",
+    "ads": "Ads enabled"
+  },
+  "modal": {
+    "newTitle": "New tenant",
+    "editTitle": "Edit {{name}}"
+  },
+  "switch": {
+    "label": "Switch tenant",
+    "action": "Switch to this tenant",
+    "current": "Current tenant: {{key}}",
+    "confirmTitle": "Switch tenant?",
+    "confirmMessage": "You will continue working inside {{name}}. Menus and permissions will reload.",
+    "success": "You are now working in {{name}}",
+    "error": "Could not switch tenant"
+  },
+  "confirm": {
+    "lockTitle": "Lock tenant?",
+    "lockMessage": "Users of {{name}} will not be able to sign in.",
+    "unlockTitle": "Unlock tenant?",
+    "unlockMessage": "Users of {{name}} will be able to sign in again.",
+    "deleteTitle": "Delete tenant?",
+    "deleteMessage": "{{name}} and its {{count}} user(s) will be permanently deleted. This cannot be undone."
+  },
+  "toast": {
+    "created": "Tenant {{name}} created",
+    "updated": "Tenant {{name}} updated",
+    "deleted": "Tenant {{name}} deleted",
+    "locked": "{{name}} is now locked",
+    "unlocked": "{{name}} is now unlocked"
+  },
+  "validation": {
+    "key": "2–63 lowercase letters, numbers or dashes",
+    "name": "Enter a name (2+ characters)",
+    "email": "Enter a valid e-mail address"
+  }
+}

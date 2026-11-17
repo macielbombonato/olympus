@@ -1,0 +1,88 @@
+{
+  "fields": {
+    "key": "Key",
+    "keyHelp": "Unique id, also the i18n namespace",
+    "keyImmutable": "The key cannot be changed",
+    "name": "Name",
+    "description": "Description",
+    "baseUrl": "Base URL",
+    "baseUrlHelp": "Internal URL the gateway uses to reach the module",
+    "routePrefix": "Route prefix",
+    "routePrefixHelp": "Exposed at /api/modules/{{prefix}}",
+    "healthPath": "Health path",
+    "uiUrl": "UI URL",
+    "icon": "Icon",
+    "iconHelp": "Tabler icon name, e.g. list-check",
+    "enabled": "Enabled"
+  },
+  "list": {
+    "title": "Modules",
+    "description": "Pluggable microservices registered in the platform.",
+    "register": "Register module",
+    "search": "Search modules",
+    "empty": "No modules registered",
+    "emptyHint": "Register a module by pointing to its base URL; its manifest does the rest."
+  },
+  "card": {
+    "lastChecked": "Last checked",
+    "neverChecked": "Not checked yet",
+    "refreshManifest": "Refresh manifest",
+    "healthCheck": "Run health check",
+    "toggle": "Enable or disable {{name}}",
+    "details": "{{permissions}} permissions · {{menu}} menu items"
+  },
+  "wizard": {
+    "title": "Register module",
+    "step1": "Manifest",
+    "step1Desc": "Fetch from base URL",
+    "step1Help": "Enter the internal base URL of the module. Olympus reads {baseUrl}/.well-known/module-manifest.",
+    "fetch": "Fetch manifest",
+    "fetchError": "Could not read the manifest from that URL.",
+    "step2": "Review",
+    "step2Desc": "Adjust the details",
+    "step3": "Confirm",
+    "step3Desc": "Register it",
+    "confirmHelp": "Permissions, menu items, public paths and translations will be imported from the manifest.",
+    "register": "Register module",
+    "doneTitle": "{{name}} is registered",
+    "doneDescription": "It already appears in the sidebar for users with access. Grant its permissions to a group so people can use it.",
+    "grantPermissions": "Grant permissions to a group"
+  },
+  "preview": {
+    "permissions": "Permissions",
+    "menu": "Menu",
+    "publicPaths": "Public paths",
+    "languages": "Languages"
+  },
+  "edit": { "title": "Edit {{name}}" },
+  "confirm": {
+    "deleteTitle": "Delete module?",
+    "deleteMessage": "{{name}} will be unregistered: its routes, menu and permissions disappear from the platform."
+  },
+  "toast": {
+    "registered": "{{name}} registered",
+    "updated": "{{name}} updated",
+    "deleted": "{{name}} deleted",
+    "enabled": "{{name}} enabled",
+    "disabled": "{{name}} disabled",
+    "manifestRefreshed": "Manifest of {{name}} refreshed",
+    "healthUp": "{{name}} is healthy",
+    "healthDown": "{{name}} is not responding"
+  },
+  "validation": {
+    "key": "Lowercase letters, numbers and dashes (2–41)",
+    "baseUrl": "Enter an http(s) URL, e.g. http://example-module:8090",
+    "routePrefix": "Lowercase letters, numbers and dashes"
+  },
+  "host": {
+    "reload": "Reload module",
+    "loadErrorTitle": "Modules could not be loaded",
+    "loadErrorDescription": "The module registry did not respond. Try again in a moment.",
+    "unavailableTitle": "Module unavailable",
+    "unavailableDescription": "The module “{{key}}” does not exist, is disabled, or you do not have access to it.",
+    "noUiTitle": "This module has no interface",
+    "noUiDescription": "It only exposes an API.",
+    "notRespondingTitle": "The module is taking too long",
+    "notRespondingDescription": "It did not report ready. It may be starting up or unhealthy."
+  }
+}

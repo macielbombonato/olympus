@@ -1,0 +1,51 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.olympus-auth-bg {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--mantine-primary-color-4) 35%, transparent), transparent 45%),
+    radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--mantine-color-grape-5) 30%, transparent), transparent 45%),
+    light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.olympus-nav-section {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+}
+
+.olympus-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.olympus-sortable:hover {
+  color: var(--mantine-primary-color-filled);
+}
+
+.olympus-row-clickable {
+  cursor: pointer;
+}
+
+.olympus-module-frame {
+  border: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+}
+
+.olympus-ad-slot {
+  display: block;
+  min-height: 90px;
+}

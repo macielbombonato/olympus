@@ -1,0 +1,88 @@
+{
+  "fields": {
+    "key": "Chave",
+    "keyHelp": "Identificador único, também é o namespace de i18n",
+    "keyImmutable": "A chave não pode ser alterada",
+    "name": "Nome",
+    "description": "Descrição",
+    "baseUrl": "URL base",
+    "baseUrlHelp": "URL interna que o gateway usa para acessar o módulo",
+    "routePrefix": "Prefixo de rota",
+    "routePrefixHelp": "Exposto em /api/modules/{{prefix}}",
+    "healthPath": "Caminho de health",
+    "uiUrl": "URL da interface",
+    "icon": "Ícone",
+    "iconHelp": "Nome de ícone Tabler, ex.: list-check",
+    "enabled": "Habilitado"
+  },
+  "list": {
+    "title": "Módulos",
+    "description": "Microsserviços plugáveis registrados na plataforma.",
+    "register": "Registrar módulo",
+    "search": "Buscar módulos",
+    "empty": "Nenhum módulo registrado",
+    "emptyHint": "Registre um módulo informando sua URL base; o manifesto faz o resto."
+  },
+  "card": {
+    "lastChecked": "Última verificação",
+    "neverChecked": "Ainda não verificado",
+    "refreshManifest": "Recarregar manifesto",
+    "healthCheck": "Verificar saúde agora",
+    "toggle": "Habilitar ou desabilitar {{name}}",
+    "details": "{{permissions}} permissões · {{menu}} itens de menu"
+  },
+  "wizard": {
+    "title": "Registrar módulo",
+    "step1": "Manifesto",
+    "step1Desc": "Buscar pela URL base",
+    "step1Help": "Informe a URL base interna do módulo. O Olympus lê {baseUrl}/.well-known/module-manifest.",
+    "fetch": "Buscar manifesto",
+    "fetchError": "Não foi possível ler o manifesto nessa URL.",
+    "step2": "Revisão",
+    "step2Desc": "Ajuste os detalhes",
+    "step3": "Confirmação",
+    "step3Desc": "Registrar",
+    "confirmHelp": "Permissões, itens de menu, caminhos públicos e traduções serão importados do manifesto.",
+    "register": "Registrar módulo",
+    "doneTitle": "{{name}} foi registrado",
+    "doneDescription": "Ele já aparece no menu lateral para quem tem acesso. Conceda as permissões dele a um grupo para que as pessoas possam usá-lo.",
+    "grantPermissions": "Conceder permissões a um grupo"
+  },
+  "preview": {
+    "permissions": "Permissões",
+    "menu": "Menu",
+    "publicPaths": "Caminhos públicos",
+    "languages": "Idiomas"
+  },
+  "edit": { "title": "Editar {{name}}" },
+  "confirm": {
+    "deleteTitle": "Excluir módulo?",
+    "deleteMessage": "{{name}} terá o registro removido: suas rotas, menu e permissões desaparecem da plataforma."
+  },
+  "toast": {
+    "registered": "{{name}} registrado",
+    "updated": "{{name}} atualizado",
+    "deleted": "{{name}} excluído",
+    "enabled": "{{name}} habilitado",
+    "disabled": "{{name}} desabilitado",
+    "manifestRefreshed": "Manifesto de {{name}} recarregado",
+    "healthUp": "{{name}} está saudável",
+    "healthDown": "{{name}} não está respondendo"
+  },
+  "validation": {
+    "key": "Letras minúsculas, números e hífens (2 a 41)",
+    "baseUrl": "Informe uma URL http(s), ex.: http://example-module:8090",
+    "routePrefix": "Letras minúsculas, números e hífens"
+  },
+  "host": {
+    "reload": "Recarregar módulo",
+    "loadErrorTitle": "Não foi possível carregar os módulos",
+    "loadErrorDescription": "O registro de módulos não respondeu. Tente novamente em instantes.",
+    "unavailableTitle": "Módulo indisponível",
+    "unavailableDescription": "O módulo “{{key}}” não existe, está desabilitado ou você não tem acesso a ele.",
+    "noUiTitle": "Este módulo não tem interface",
+    "noUiDescription": "Ele expõe apenas uma API.",
+    "notRespondingTitle": "O módulo está demorando demais",
+    "notRespondingDescription": "Ele não sinalizou que está pronto. Pode estar iniciando ou com problemas."
+  }
+}

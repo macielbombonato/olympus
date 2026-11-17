@@ -1,0 +1,22 @@
+{
+  "title": "Audit log",
+  "description": "Who did what, and when, across all services.",
+  "search": "Search events",
+  "filters": {
+    "entity": "Entity",
+    "action": "Action"
+  },
+  "columns": {
+    "when": "When",
+    "action": "Action",
+    "entity": "Entity",
+    "actor": "Actor",
+    "service": "Service",
+    "tenant": "Tenant"
+  },
+  "system": "system",
+  "showDetails": "Show details",
+  "hideDetails": "Hide details",
+  "empty": "No events found",
+  "emptyFiltered": "Try removing some filters."
+}

@@ -1,0 +1,44 @@
+{
+  "title": "Meu perfil",
+  "description": "Suas informações pessoais, senha e acessos.",
+  "fields": {
+    "name": "Nome",
+    "email": "E-mail",
+    "mobile": "Celular",
+    "locale": "Idioma"
+  },
+  "form": { "title": "Informações pessoais" },
+  "avatar": {
+    "change": "Trocar foto",
+    "updated": "Foto atualizada",
+    "notImage": "Escolha um arquivo de imagem (PNG, JPEG, WebP ou GIF).",
+    "tooLarge": "A imagem deve ter no máximo {{mb}} MB."
+  },
+  "stats": {
+    "signInCount": "Acessos",
+    "lastSignIn": "Acesso anterior"
+  },
+  "password": {
+    "title": "Alterar senha",
+    "current": "Senha atual",
+    "new": "Nova senha",
+    "confirm": "Confirme a nova senha",
+    "submit": "Alterar senha",
+    "changed": "Senha alterada",
+    "same": "A nova senha deve ser diferente da atual",
+    "wrongCurrent": "A senha atual está incorreta"
+  },
+  "access": {
+    "title": "Meus acessos",
+    "groups": "Grupos",
+    "noGroups": "Você não participa de nenhum grupo.",
+    "permissions": "Permissões efetivas",
+    "noPermissions": "Você ainda não tem permissões.",
+    "root": "Você tem acesso root e ignora todas as verificações de permissão."
+  },
+  "toast": { "saved": "Perfil salvo" },
+  "validation": {
+    "name": "Informe seu nome completo",
+    "email": "Informe um e-mail válido"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "forbidden": {
+    "title": "Access denied",
+    "description": "You do not have permission to see this page. Ask an administrator if you think this is a mistake."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist or was moved."
+  },
+  "generic": {
+    "title": "Something broke",
+    "description": "An unexpected error happened. Reloading usually helps.",
+    "showDetails": "Show technical details",
+    "hideDetails": "Hide technical details"
+  }
+}

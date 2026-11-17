@@ -1,0 +1,33 @@
+{
+  "title": "Dashboard",
+  "description": "An overview of your platform.",
+  "greeting": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening"
+  },
+  "welcome": {
+    "tenant": "Tenant {{tenant}}",
+    "lastSignIn": "previous sign-in",
+    "firstSignIn": "first sign-in, welcome!",
+    "profile": "My profile"
+  },
+  "stats": {
+    "users": "Users",
+    "groups": "Groups",
+    "tenants": "Tenants",
+    "modules": "Modules",
+    "modulesHint": "up / down"
+  },
+  "audit": {
+    "title": "Recent activity",
+    "empty": "No activity yet",
+    "system": "system"
+  },
+  "modules": {
+    "title": "Modules health",
+    "empty": "No modules registered",
+    "register": "Register a module",
+    "lastCheck": "Last check"
+  }
+}

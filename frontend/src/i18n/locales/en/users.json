@@ -1,0 +1,82 @@
+{
+  "systemUserHint": "The system user cannot be locked or deleted",
+  "fields": {
+    "name": "Name",
+    "username": "Username",
+    "email": "E-mail",
+    "mobile": "Mobile",
+    "password": "Password",
+    "locale": "Language",
+    "groups": "Groups",
+    "status": "Status",
+    "lastSignIn": "Last sign-in",
+    "tenant": "Tenant"
+  },
+  "list": {
+    "title": "Users",
+    "description": "People who can sign in to this tenant.",
+    "new": "New user",
+    "search": "Search by name, username or e-mail",
+    "allTenants": "All tenants",
+    "empty": "No users yet",
+    "emptyHint": "Create the first user to give someone access."
+  },
+  "form": {
+    "newTitle": "New user",
+    "editTitle": "Edit {{name}}",
+    "account": "Account",
+    "usernameImmutable": "The username cannot be changed",
+    "groups": "Groups",
+    "groupsPlaceholder": "Pick groups",
+    "rootGroupWarning": "A Root group grants full access to everything.",
+    "customFields": "Additional information",
+    "noCustomFields": "This tenant has no custom fields.",
+    "directPermissions": "Direct permissions",
+    "directPermissionsHint": "Granted to this user in addition to the permissions of their groups."
+  },
+  "view": {
+    "root": "Root",
+    "system": "System user",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "signIns": "Sign-in activity",
+    "signInCount": "Sign-ins",
+    "currentSignIn": "Current sign-in",
+    "lastSignIn": "Previous sign-in",
+    "noGroups": "Not a member of any group.",
+    "effectivePermissions": "Effective permissions",
+    "noPermissions": "No permissions.",
+    "rootAllPermissions": "Root access: this user bypasses every permission check.",
+    "directCount_one": "{{count}} of them granted directly (highlighted).",
+    "directCount_other": "{{count}} of them granted directly (highlighted)."
+  },
+  "setPassword": {
+    "title": "Set password",
+    "description": "Define a new password for {{name}}. Their active sessions keep working until they expire.",
+    "new": "New password",
+    "confirm": "Confirm password",
+    "submit": "Set password"
+  },
+  "confirm": {
+    "lockTitle": "Lock user?",
+    "lockMessage": "{{name}} will not be able to sign in until unlocked.",
+    "unlockTitle": "Unlock user?",
+    "unlockMessage": "{{name}} will be able to sign in again.",
+    "deleteTitle": "Delete user?",
+    "deleteMessage": "{{name}} will be permanently deleted. This cannot be undone."
+  },
+  "toast": {
+    "created": "User {{name}} created",
+    "updated": "User {{name}} updated",
+    "deleted": "User {{name}} deleted",
+    "locked": "{{name}} is now locked",
+    "unlocked": "{{name}} is now unlocked",
+    "passwordSet": "Password updated for {{name}}",
+    "customFieldsError": "The user was saved, but the additional information could not be stored."
+  },
+  "validation": {
+    "username": "3–64 characters: letters, numbers, dot, dash or underscore",
+    "name": "Enter the full name",
+    "email": "Enter a valid e-mail address"
+  }
+}
