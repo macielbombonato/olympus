@@ -1,0 +1,11 @@
+.git
+.tmp
+**/target
+**/node_modules
+frontend
+modules
+k8s
+docs
+data
+*.md
+.env

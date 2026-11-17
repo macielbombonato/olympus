@@ -1,0 +1,153 @@
+# Olympus — full local stack.   docker compose up -d --build   →  http://localhost:3000  (rootuser)
+# Values come from .env (see .env.example); the inline fallbacks are DEVELOPMENT defaults only.
+name: olympus
+
+x-java-service: &java-service
+  restart: unless-stopped
+  networks: [olympus-net]
+
+x-common-env: &common-env
+  OLYMPUS_ISSUER: olympus
+  OLYMPUS_INTERNAL_KEY: ${OLYMPUS_INTERNAL_KEY:-dev-internal-key-change-me}
+  OLYMPUS_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+  OLYMPUS_CORE_URL: http://core-service:8083
+  DB_USERNAME: ${POSTGRES_USER:-olympus}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-olympus}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-olympus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olympus}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    ports:
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d olympus_core"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [olympus-net]
+
+  auth-service:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: auth-service }
+    image: olympus/auth-service:latest
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/olympus_auth
+      OLYMPUS_ROOT_PASSWORD: ${OLYMPUS_ROOT_PASSWORD:-Olympus#Dev2026}
+      OLYMPUS_ROOT_EMAIL: ${OLYMPUS_ROOT_EMAIL:-root@olympus.local}
+      OLYMPUS_DEFAULT_TENANT: ${OLYMPUS_DEFAULT_TENANT:-default}
+      OLYMPUS_ENCRYPTION_KEY: ${OLYMPUS_ENCRYPTION_KEY:-b2x5bXB1cy1kZXYtZW5jcnlwdGlvbi1rZXktMzJiISE=}
+      OLYMPUS_JWT_PRIVATE_KEY: ${OLYMPUS_JWT_PRIVATE_KEY:-}
+      OLYMPUS_PUBLIC_URL: ${OLYMPUS_PUBLIC_URL:-http://localhost:3000}
+      OLYMPUS_ACCESS_TOKEN_TTL: ${OLYMPUS_ACCESS_TOKEN_TTL:-PT15M}
+      OLYMPUS_REFRESH_TOKEN_TTL: ${OLYMPUS_REFRESH_TOKEN_TTL:-P7D}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@olympus.local}
+      SMTP_TLS: ${SMTP_TLS:-true}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck: &health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 12
+
+  core-service:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: core-service }
+    image: olympus/core-service:latest
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/olympus_core
+      OLYMPUS_FILES_DIR: /data/files
+      OLYMPUS_MAX_UPLOAD: 10MB
+    volumes:
+      - files:/data/files
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health/readiness | grep -q UP"]
+
+  registry-service:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: registry-service }
+    image: olympus/registry-service:latest
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/olympus_registry
+      OLYMPUS_HEALTH_INTERVAL: PT30S
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health/readiness | grep -q UP"]
+
+  gateway:
+    <<: *java-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args: { SERVICE: gateway }
+    image: olympus/gateway:latest
+    environment:
+      OLYMPUS_ISSUER: olympus
+      OLYMPUS_INTERNAL_KEY: ${OLYMPUS_INTERNAL_KEY:-dev-internal-key-change-me}
+      OLYMPUS_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      OLYMPUS_AUTH_URL: http://auth-service:8081
+      OLYMPUS_REGISTRY_URL: http://registry-service:8082
+      OLYMPUS_CORE_URL: http://core-service:8083
+      OLYMPUS_ROUTES_REFRESH: PT10S
+      OLYMPUS_CORS_ORIGINS: http://localhost:${OLYMPUS_HTTP_PORT:-3000},http://localhost:5173
+    ports:
+      - "${OLYMPUS_GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      auth-service: { condition: service_healthy }
+      registry-service: { condition: service_healthy }
+      core-service: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness | grep -q UP"]
+
+  frontend:
+    build:
+      context: ./frontend
+    image: olympus/frontend:latest
+    restart: unless-stopped
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    ports:
+      - "${OLYMPUS_HTTP_PORT:-3000}:80"
+    depends_on:
+      gateway: { condition: service_healthy }
+    networks: [olympus-net]
+
+volumes:
+  pgdata:
+  files:
+
+networks:
+  # Named network so independently-developed modules can join it (see modules/example-module/docker-compose.yml).
+  olympus-net:
+    name: olympus-net

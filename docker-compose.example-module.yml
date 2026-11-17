@@ -1,0 +1,18 @@
+# Optional override: run the example plugin together with the platform in one command.
+#   docker compose -f docker-compose.yml -f docker-compose.example-module.yml up -d --build
+# (Alternatively run it from its own folder: cd modules/example-module && docker compose up -d --build —
+#  that compose file joins the external network "olympus-net" created by the platform.)
+services:
+  example-module:
+    build:
+      context: ./modules/example-module
+    image: olympus/example-module:latest
+    restart: unless-stopped
+    environment:
+      OLYMPUS_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      OLYMPUS_ISSUER: olympus
+    ports:
+      - "8090:8090"
+    depends_on:
+      auth-service: { condition: service_healthy }
+    networks: [olympus-net]
