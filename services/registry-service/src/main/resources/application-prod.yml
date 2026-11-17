@@ -1,0 +1,12 @@
+# Production profile: no usable secret defaults. ProdSecretsCheck refuses to start with dev values.
+spring:
+  datasource:
+    password: ${DB_PASSWORD:}
+
+olympus:
+  internal-key: ${OLYMPUS_INTERNAL_KEY:}
+
+management:
+  endpoint:
+    health:
+      show-details: never

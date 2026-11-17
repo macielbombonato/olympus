@@ -1,0 +1,50 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: registry-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/olympus_registry}
+    username: ${DB_USERNAME:olympus}
+    password: ${DB_PASSWORD:olympus}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+
+olympus:
+  service-name: registry-service
+  jwks-uri: ${OLYMPUS_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+  issuer: ${OLYMPUS_ISSUER:olympus}
+  internal-key: ${OLYMPUS_INTERNAL_KEY:dev-internal-key-change-me}
+  core-url: ${OLYMPUS_CORE_URL:http://localhost:8083}
+  registry:
+    health-interval: ${OLYMPUS_HEALTH_INTERVAL:PT30S}
+    manifest-timeout: ${OLYMPUS_MANIFEST_TIMEOUT:PT5S}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
