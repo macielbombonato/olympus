@@ -45,7 +45,8 @@ public class AppUser extends AuditedEntity {
     @Column(nullable = false, length = 16)
     private RecordStatus status = RecordStatus.ACTIVE;
 
-    @Column(nullable = false)
+    /** Column is not "system_user": that is a reserved SQL function name in PostgreSQL 16+. */
+    @Column(name = "system_account", nullable = false)
     private boolean systemUser;
 
     @Column(nullable = false, length = 16)

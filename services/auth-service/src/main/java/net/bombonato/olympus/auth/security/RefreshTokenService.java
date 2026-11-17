@@ -7,12 +7,8 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import net.bombonato.olympus.auth.domain.RefreshToken;
 import net.bombonato.olympus.auth.support.Texts;
@@ -28,25 +24,13 @@ public class RefreshTokenService {
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
 
     private final RefreshTokenStore store;
-    private final java.util.function.Consumer<Runnable> independent;
 
-    /** Unit tests run revocation inline; there is no surrounding transaction to roll back. */
     public static RefreshTokenService create(RefreshTokenStore store) {
-        return new RefreshTokenService(store, Runnable::run);
+        return new RefreshTokenService(store);
     }
 
-    @Autowired
-    public RefreshTokenService(RefreshTokenStore store, PlatformTransactionManager transactions) {
-        this(store, runnable -> {
-            TransactionTemplate tx = new TransactionTemplate(transactions);
-            tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-            tx.executeWithoutResult(status -> runnable.run());
-        });
-    }
-
-    private RefreshTokenService(RefreshTokenStore store, java.util.function.Consumer<Runnable> independent) {
+    public RefreshTokenService(RefreshTokenStore store) {
         this.store = store;
-        this.independent = independent;
     }
 
     @Transactional
@@ -75,7 +59,7 @@ public class RefreshTokenService {
         return store.findByTokenHash(TokenHasher.sha256(raw));
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public RefreshToken requireUsable(String raw, Instant now) {
         if (raw == null || raw.isBlank()) {
             throw ApiException.unauthorized("Invalid refresh token");
@@ -91,12 +75,12 @@ public class RefreshTokenService {
         return token;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public IssuedRefresh rotate(String raw, Duration ttl, Instant now, String userAgent, String ip) {
         return rotate(requireUsable(raw, now), ttl, now, userAgent, ip);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public IssuedRefresh rotate(RefreshToken presented, Duration ttl, Instant now, String userAgent, String ip) {
         RefreshToken current = store.findByTokenHash(presented.getTokenHash())
                 .orElseThrow(() -> ApiException.unauthorized("Invalid refresh token"));
@@ -152,8 +136,7 @@ public class RefreshTokenService {
 
     private void reuse(UUID familyId, Instant now) {
         log.warn("Refresh token reuse detected for family {}", familyId);
-        // Commit even if the caller's transaction rolls back on the 401.
-        independent.accept(() -> revokeFamily(familyId, now));
-        throw ApiException.unauthorized("Invalid refresh token");
+        revokeFamily(familyId, now);
+        throw new RefreshTokenReuseException();
     }
 }

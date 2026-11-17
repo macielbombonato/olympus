@@ -22,6 +22,7 @@ import net.bombonato.olympus.auth.security.IssuedRefresh;
 import net.bombonato.olympus.auth.security.JwtService;
 import net.bombonato.olympus.auth.security.PasswordPolicy;
 import net.bombonato.olympus.auth.security.PermissionResolver;
+import net.bombonato.olympus.auth.security.RefreshTokenReuseException;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
 import net.bombonato.olympus.auth.security.SigningKeyProvider;
 import net.bombonato.olympus.auth.security.TokenHasher;
@@ -104,7 +105,7 @@ public class AuthService {
         return tokens(user, home, refresh);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public TokenResponse refresh(String rawToken, String ip, String userAgent) {
         Instant now = Instant.now();
         var current = refreshTokens.requireUsable(rawToken, now);

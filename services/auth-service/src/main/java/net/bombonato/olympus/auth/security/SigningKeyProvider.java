@@ -8,6 +8,8 @@ import java.util.Optional;
 
 import jakarta.annotation.PostConstruct;
 
+import org.springframework.boot.context.event.ApplicationStartedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -49,6 +51,15 @@ public class SigningKeyProvider {
         if (!Texts.blank(props.getJwtPrivateKey())) {
             this.envKeys = List.of(PemKeys.fromPrivatePem(props.getJwtPrivateKey()));
         }
+    }
+
+    /**
+     * Resolves (and, on first boot, generates) the key before serving traffic, so request
+     * transactions never need a second connection to persist it.
+     */
+    @EventListener(ApplicationStartedEvent.class)
+    void warmUp() {
+        load();
     }
 
     public ActiveKey current() {

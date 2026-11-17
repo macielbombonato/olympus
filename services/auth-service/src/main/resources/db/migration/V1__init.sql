@@ -46,7 +46,7 @@ create table app_user (
     mobile varchar(40),
     password_hash varchar(100) not null,
     status varchar(16) not null default 'ACTIVE',
-    system_user boolean not null default false,
+    system_account boolean not null default false,
     locale varchar(16) not null default 'en',
     avatar_file_id uuid,
     sign_in_count bigint not null default 0,
