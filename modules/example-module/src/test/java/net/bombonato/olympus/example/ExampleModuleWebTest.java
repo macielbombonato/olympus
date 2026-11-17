@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,6 +68,14 @@ class ExampleModuleWebTest {
                 .andExpect(jsonPath("$.i18n.en.menu.about").value("About"))
                 .andExpect(jsonPath("$.i18n['pt-BR'].menu.tasks").value("Tarefas"))
                 .andExpect(jsonPath("$.i18n['pt-BR'].menu.about").value("Sobre"));
+    }
+
+    @Test
+    void uiCanBeFramedBySameOriginHost() throws Exception {
+        mockMvc.perform(get("/ui/index.html"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
+                .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'self'"));
     }
 
     @Test

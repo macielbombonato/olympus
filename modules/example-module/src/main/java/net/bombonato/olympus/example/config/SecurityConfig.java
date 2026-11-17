@@ -30,6 +30,11 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // The UI is embedded in an Olympus iframe served from the same origin via the gateway;
+                // Spring Security's default X-Frame-Options: DENY would block it.
+                .headers(h -> h
+                        .frameOptions(f -> f.sameOrigin())
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("frame-ancestors 'self'")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/.well-known/**", "/ui/**", "/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
