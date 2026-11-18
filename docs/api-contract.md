@@ -165,12 +165,20 @@ Module permission keys must start with `<KEY_UPPERCASE>_` (the registry rejects 
 | GET | `/custom-fields/values/{userId}` → `[{fieldId, value}]` (`USER_VIEW` or self) |
 | PUT | `/custom-fields/values/{userId}` body `[{fieldId, value}]` (`USER_EDIT` or self); multi-values joined with `,` like the original |
 
+### Branding (platform-wide) — update requires `BRANDING_MANAGE`
+`Branding` = `{ appName: string (1–40 chars, trimmed, no control characters), paletteId: "olympus"|"forest"|"sunset"|"slate" }`
+
+| Method | Path |
+|---|---|
+| GET | `/branding` → `Branding` (**public**, no token needed: the login page and the tab title are branded before sign-in; exposes only these two fields) |
+| PUT | `/branding` body `Branding` → `Branding` (`BRANDING_MANAGE`; unknown `paletteId` or invalid name → 400; audited as `branding` / `UPDATE`) |
+
 ## Core permission catalog
 
 `USER_LIST, USER_VIEW, USER_CREATE, USER_EDIT, USER_REMOVE, USER_LOCK, USER_VIEW_ALL_DATA,
 GROUP_LIST, GROUP_CREATE, GROUP_EDIT, GROUP_REMOVE,
 TENANT_LIST, TENANT_CREATE, TENANT_EDIT, TENANT_REMOVE, TENANT_MANAGER,
-MODULE_LIST, MODULE_MANAGE, AUDIT_LIST, CUSTOM_FIELD_MANAGE, FILE_UPLOAD`
+MODULE_LIST, MODULE_MANAGE, AUDIT_LIST, CUSTOM_FIELD_MANAGE, FILE_UPLOAD, BRANDING_MANAGE`
 
 ## Module UI bridge (iframe + postMessage)
 

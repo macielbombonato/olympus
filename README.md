@@ -178,6 +178,14 @@ kubectl apply -k k8s/overlays/dev
   - Hides `/internal/**` and `/actuator/**`.
   - Service-to-service calls use `X-Internal-Key`.
 
+## Branding
+
+The shell's application name (header, sign-in page, browser tab) and color palette are platform settings stored by
+core-service. Edit them under **Platform → Branding** (permission `BRANDING_MANAGE`; root bypasses it). Four palettes
+ship with the UI (Olympus, Forest, Sunset, Slate), each with its own light and dark colors, independent of the
+light/dark toggle. `GET /api/core/branding` is public and returns only `{ appName, paletteId }`; `PUT` needs the
+permission. Palette hexes and the API are documented in [docs/branding.md](docs/branding.md).
+
 ## Building a module
 
 **Quick start:**
