@@ -72,6 +72,11 @@ export function normalizeSubpath(path: string): string {
     .join('/');
 }
 
+/** Gateway answers for a module that is stopped, unreachable or too slow (see the gateway's ModuleUnavailableFilter). */
+export function isModuleDownStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
 export function buildIframeSrc(uiUrl: string, subpath: string): string {
   const base = uiUrl.split('#')[0];
   return `${base}#/${normalizeSubpath(subpath)}`;

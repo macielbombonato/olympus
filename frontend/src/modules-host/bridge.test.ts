@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildIframeSrc,
+  isModuleDownStatus,
   isTrustedSource,
   moduleApiBase,
   normalizeSubpath,
@@ -81,5 +82,12 @@ describe('url helpers', () => {
 
   it('exposes the module api base', () => {
     expect(moduleApiBase('example')).toBe('/api/modules/example');
+  });
+});
+
+describe('isModuleDownStatus', () => {
+  it('flags gateway errors for unreachable modules only', () => {
+    expect([502, 503, 504].every(isModuleDownStatus)).toBe(true);
+    expect([200, 304, 401, 404, 500].some(isModuleDownStatus)).toBe(false);
   });
 });

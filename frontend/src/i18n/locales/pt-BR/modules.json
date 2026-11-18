@@ -83,6 +83,8 @@
     "noUiTitle": "Este módulo não tem interface",
     "noUiDescription": "Ele expõe apenas uma API.",
     "notRespondingTitle": "O módulo está demorando demais",
-    "notRespondingDescription": "Ele não sinalizou que está pronto. Pode estar iniciando ou com problemas."
+    "notRespondingDescription": "Ele não sinalizou que está pronto. Pode estar iniciando ou com problemas.",
+    "offlineTitle": "Módulo fora do ar",
+    "offlineDescription": "“{{name}}” não está respondendo — pode estar parado ou reiniciando. O restante do Olympus continua funcionando; tente novamente em instantes."
   }
 }

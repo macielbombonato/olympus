@@ -83,6 +83,8 @@
     "noUiTitle": "This module has no interface",
     "noUiDescription": "It only exposes an API.",
     "notRespondingTitle": "The module is taking too long",
-    "notRespondingDescription": "It did not report ready. It may be starting up or unhealthy."
+    "notRespondingDescription": "It did not report ready. It may be starting up or unhealthy.",
+    "offlineTitle": "Module offline",
+    "offlineDescription": "“{{name}}” is not responding — it may be stopped or restarting. The rest of Olympus keeps working; try again in a moment."
   }
 }

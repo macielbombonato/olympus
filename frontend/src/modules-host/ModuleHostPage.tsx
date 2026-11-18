@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { useDocumentTitle } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconPlugConnected, IconRefresh } from '@tabler/icons-react';
+import { IconAlertTriangle, IconPlugConnected, IconPlugConnectedX, IconRefresh } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getFreshAccessToken } from '../api/client';
@@ -26,6 +26,7 @@ import { Empty } from '../components/Empty';
 import { ModuleIcon } from '../layout/iconMap';
 import {
   buildIframeSrc,
+  isModuleDownStatus,
   isTrustedSource,
   moduleApiBase,
   normalizeSubpath,
@@ -92,6 +93,7 @@ function ModuleFrame({ module, uiUrl, subpath }: { module: UiModule; uiUrl: stri
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const origin = useMemo(() => resolveModuleOrigin(uiUrl, window.location.href), [uiUrl]);
@@ -182,9 +184,26 @@ function ModuleFrame({ module, uiUrl, subpath }: { module: UiModule; uiUrl: stri
     return () => window.clearTimeout(id);
   }, [ready, reloadKey]);
 
+  // An iframe cannot report its HTTP status, so probe the UI entry point: when the module is stopped the gateway
+  // answers 502/503/504 and we can say so right away instead of waiting for READY_TIMEOUT_MS.
+  // Only same-origin UIs (served through the gateway) can be probed without CORS.
+  useEffect(() => {
+    if (origin !== window.location.origin) return;
+    const controller = new AbortController();
+    fetch(uiUrl.split('#')[0], { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
+      .then((res) => {
+        if (isModuleDownStatus(res.status)) setOffline(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOffline(true);
+      });
+    return () => controller.abort();
+  }, [uiUrl, origin, reloadKey]);
+
   const reload = () => {
     setReady(false);
     setTimedOut(false);
+    setOffline(false);
     setReloadKey((k) => k + 1);
   };
 
@@ -215,8 +234,29 @@ function ModuleFrame({ module, uiUrl, subpath }: { module: UiModule; uiUrl: stri
         </Tooltip>
       </Group>
       <Box pos="relative" style={{ flex: 1, minHeight: 0 }}>
-        <LoadingOverlay visible={!ready && !timedOut} overlayProps={{ blur: 2 }} loaderProps={{ type: 'dots' }} />
-        {timedOut && !ready && (
+        <LoadingOverlay
+          visible={!ready && !timedOut && !offline}
+          overlayProps={{ blur: 2 }}
+          loaderProps={{ type: 'dots' }}
+        />
+        {offline && !ready && (
+          <Alert
+            color="red"
+            icon={<IconPlugConnectedX size={18} />}
+            title={t('modules:host.offlineTitle')}
+            m="md"
+            pos="absolute"
+            style={{ zIndex: 2, left: 0, right: 0 }}
+          >
+            <Group justify="space-between" wrap="wrap">
+              <Text size="sm">{t('modules:host.offlineDescription', { name: module.name })}</Text>
+              <Button size="xs" variant="light" color="red" onClick={reload}>
+                {t('common:actions.retry')}
+              </Button>
+            </Group>
+          </Alert>
+        )}
+        {timedOut && !ready && !offline && (
           <Alert
             color="orange"
             icon={<IconAlertTriangle size={18} />}
