@@ -36,7 +36,7 @@ flowchart LR
 | `registry-service` | Spring Boot 3.5 | 8082 / — | `olympus_registry` |
 | `core-service` | Spring Boot 3.5 | 8083 / — | `olympus_core` |
 | `postgres` | PostgreSQL 17 | 5432 / **5434** | — |
-| `example-module` (optional) | Spring Boot 3.5, vanilla JS UI | 8090 / 8090 | in memory |
+| `example-module` (optional) | Spring Boot 3.5, vanilla JS UI | 8090 / — (only via gateway) | in memory (no DB) |
 
 Everything runs on the Docker network **`olympus-net`**, which modules from other Compose projects can join.
 
@@ -74,6 +74,11 @@ docker compose down               # stop only this module
 # a module that lives elsewhere, without cd
 docker compose -f ~/code/olympus-billing/docker-compose.yml up -d --build
 ```
+
+Modules publish **no host port**: `http://localhost:8090` does not answer. Screens and data are reachable only
+through Olympus (shell iframe + gateway route `/api/modules/<prefix>/**`); the registry and the gateway reach the
+module at `http://<service>:<port>` on `olympus-net`. For debugging only, a module can opt in to a host port with
+`docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d` (binds `127.0.0.1`).
 
 Then go to **Modules → Register module**, enter base URL `http://example-module:8090`, click
 **Fetch manifest** and save. **Tasks** and **About** appear in the sidebar within a few seconds,
@@ -175,6 +180,30 @@ kubectl apply -k k8s/overlays/dev
 
 ## Building a module
 
+**Quick start:**
+
+```bash
+./scripts/new-module.sh ~/code/olympus-billing billing 8091   # copy + rename example-module
+cd ~/code/olympus-billing && git init && mvn verify           # own repository, builds on its own
+docker compose up -d --build                                  # platform must already be up
+# Olympus UI → Modules → Register module → http://billing-module:8091 → Fetch manifest → Save
+```
+
+**Mandatory practices** (details in [docs/module-authoring.md](docs/module-authoring.md)):
+
+- One repository and one Compose project per module, joining the external network `olympus-net`; the platform starts first.
+- No host port published: access only through the shell and `/api/modules/<prefix>/**` (`docker-compose.debug.yml` is the opt-in debug exception).
+- The manifest is the single source of permissions (`<KEY>_*`), menu, public paths, UI URL and i18n (`en` + `pt-BR`).
+- Module data stays in the module (its own database if it persists anything); never create tables or migrations in `olympus_*` databases. The platform only stores the registration (`olympus_registry`) and permission grants (`olympus_auth`).
+- Tests cover the manifest contract, 401/403/200 on business endpoints and `X-Frame-Options: SAMEORIGIN` on the UI.
+- Independent pom (no Olympus parent), registered base URL is the Docker DNS name (never `localhost`), no secrets in the repo.
+
+**Creating a module with an AI agent:** paste the prompt from
+[docs/module-authoring.md](docs/module-authoring.md#ai-prompt-paste-into-an-agent). It tells the agent to read only
+that file and `modules/example-module`, instead of exploring the whole monorepo.
+
+### Module contract
+
 A module is any HTTP service. It needs three things:
 
 1. A manifest at `GET /.well-known/module-manifest`.
@@ -221,7 +250,7 @@ Permission keys must start with `<KEY>_`. The full schema is in [docs/api-contra
 
 **4. Run and register.**
 
-- Run it as its own Compose project that joins the external `olympus-net` network (see `modules/example-module/docker-compose.yml`), or as its own Deployment on Kubernetes.
+- Run it as its own Compose project that joins the external `olympus-net` network without publishing a host port (see `modules/example-module/docker-compose.yml`), or as its own Deployment + ClusterIP Service on Kubernetes.
 - Register the base URL under **Modules**, then assign the module's permissions to groups or users.
 - The route goes live within `OLYMPUS_ROUTES_REFRESH` (default 10 s), and the menu appears for users who hold the permissions.
 
@@ -249,7 +278,7 @@ docs/                      API contract, configuration, ADRs, feature parity
 
 ## Documentation
 
-- [API contract](docs/api-contract.md) · [Configuration](docs/configuration.md) · [Feature parity with Apolo](docs/feature-parity.md)
+- [Module authoring + AI prompt](docs/module-authoring.md) · [API contract](docs/api-contract.md) · [Configuration](docs/configuration.md) · [Feature parity with Apolo](docs/feature-parity.md)
 - ADRs:
   - [0001 Microservices and build layout](docs/adr/0001-microservices-and-build-layout.md)
   - [0002 Frontend stack](docs/adr/0002-frontend-stack.md)
