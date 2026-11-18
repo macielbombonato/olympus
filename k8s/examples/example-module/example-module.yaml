@@ -43,6 +43,22 @@ spec:
               value: http://auth-service:8081/.well-known/jwks.json
             - name: OLYMPUS_ISSUER
               value: olympus
+            - name: OLYMPUS_PLATFORM_URL
+              value: http://auth-service:8081
+            - name: OLYMPUS_MODULE_BASE_URL
+              value: http://example-module:8090
+            # The module's own database (example-db.yaml), never the platform Postgres.
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef: { name: example-db, key: DB_NAME }
+            - name: DB_URL
+              value: jdbc:postgresql://example-db:5432/$(DB_NAME)
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef: { name: example-db, key: DB_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: example-db, key: DB_PASSWORD }
           startupProbe:
             httpGet: { path: /actuator/health/liveness, port: http }
             periodSeconds: 5

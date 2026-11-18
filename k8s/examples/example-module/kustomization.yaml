@@ -5,7 +5,17 @@ kind: Kustomization
 #   kubectl apply -k k8s/examples/example-module -n olympus-dev
 
 resources:
+  - example-db.yaml
   - example-module.yaml
+
+# The module's own database credentials. DEVELOPMENT defaults only: for anything shared replace the literals with
+# `envs: [db-secrets.env]` (a gitignored file) or an external secret manager.
+secretGenerator:
+  - name: example-db
+    literals:
+      - DB_NAME=example
+      - DB_USER=example
+      - DB_PASSWORD=dev-only-change-me
 
 images:
   - name: olympus/example-module

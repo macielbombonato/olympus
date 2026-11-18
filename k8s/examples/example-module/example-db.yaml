@@ -1,0 +1,118 @@
+# The example module's OWN PostgreSQL (database per module). Not part of the platform Postgres:
+# only pods of example-module may connect (NetworkPolicy below); the platform services and other modules cannot.
+apiVersion: v1
+kind: Service
+metadata:
+  name: example-db
+  labels:
+    app.kubernetes.io/name: example-db
+    app.kubernetes.io/part-of: example-module
+    app.kubernetes.io/component: module-database
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: example-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: example-db
+  labels:
+    app.kubernetes.io/name: example-db
+    app.kubernetes.io/part-of: example-module
+    app.kubernetes.io/component: module-database
+spec:
+  serviceName: example-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: example-db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: example-db
+        app.kubernetes.io/part-of: example-module
+        app.kubernetes.io/component: module-database
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: { name: example-db, key: DB_NAME }
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: example-db, key: DB_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: example-db, key: DB_PASSWORD }
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: example-db
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-example-db-from-example-module
+  labels:
+    app.kubernetes.io/part-of: example-module
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: example-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: example-module
+      ports:
+        - port: 5432
+          protocol: TCP

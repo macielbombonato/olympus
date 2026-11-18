@@ -116,7 +116,13 @@ shows the equivalent SQL). `DB_URL` per service is set in `overlays/prod/db-urls
 1. Deploy the module in the same namespace, labelled `app.kubernetes.io/part-of: olympus` and
    `app.kubernetes.io/component: module` (required by the NetworkPolicies), with
    `OLYMPUS_JWKS_URI=http://auth-service:8081/.well-known/jwks.json`.
-2. Register it in the admin UI with base URL `http://<service>:<port>`.
+2. Deploy the module's **own database** next to it (never the platform Postgres) with a NetworkPolicy that admits
+   only the module's pods — `examples/example-module/example-db.yaml` is the template.
+3. Register it in the admin UI with base URL `http://<service>:<port>` (the module logs it at startup:
+   `Register in Olympus with base URL: ...`).
+
+The example-module image needs the SDK at build time:
+`docker build --build-context olympus-sdk=platform/olympus-module-sdk -t olympus/example-module modules/example-module`.
 
 See [`examples/example-module`](examples/example-module/README.md):
 
