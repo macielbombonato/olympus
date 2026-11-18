@@ -7,7 +7,8 @@
 #
 # <key> follows the registry rule ^[a-z][a-z0-9-]{1,39}$ and becomes the module key AND route prefix.
 # Renames: Java package, class names, Maven artifact, compose project/service/container, permission prefix
-# (EXAMPLE_ -> <KEY>_), UI title and the HTTP port (default 8090). The result does not depend on this repo:
+# (EXAMPLE_ -> <KEY>_), UI title, HTTP port (default 8090) and the module database (<key>-db service, database
+# <key> with - -> _, volume <key>-db-data, private network <key>-private). The result does not depend on this repo:
 # put it in its own Git repository and start it with its own `docker compose up -d --build`.
 # The generated compose publishes no host port (only olympus-net); docker-compose.debug.yml is the opt-in override.
 set -euo pipefail
@@ -37,12 +38,14 @@ fi
 command -v perl >/dev/null || { echo "error: perl is required" >&2; exit 1; }
 
 SRC="$(cd "$(dirname "$0")/../modules/example-module" && pwd)"
+SDK_DIR="$(cd "$(dirname "$0")/../platform/olympus-module-sdk" && pwd)"
 
 UPPER="$(printf '%s' "$KEY" | tr 'a-z-' 'A-Z_')"
 PKG="$(printf '%s' "$KEY" | tr -d '-')"
 PASCAL="$(printf '%s' "$KEY" | perl -pe 's/(^|-)([a-z0-9])/\U$2/g')"
 CAMEL="$(printf '%s' "$PASCAL" | perl -pe 's/^(.)/\l$1/')"
 TITLE="$(printf '%s' "$KEY" | perl -pe 's/(^|-)([a-z0-9])/($1 ? " " : "") . uc($2)/ge')"
+DBNAME="$(printf '%s' "$KEY" | tr '-' '_')"
 
 mkdir -p "$DEST"
 DEST="$(cd "$DEST" && pwd)"
@@ -57,9 +60,15 @@ find "$DEST/src" -type f -name 'Example*.java' | while read -r f; do
   mv "$f" "$(dirname "$f")/${PASCAL}$(basename "$f" | sed 's/^Example//')"
 done
 
-export KEY UPPER PKG PASCAL CAMEL TITLE PORT
+export KEY UPPER PKG PASCAL CAMEL TITLE PORT DBNAME SDK_DIR
 RENAME='
   s/net\.bombonato\.olympus\.example\b/net.bombonato.olympus.$ENV{PKG}/g;
+  s/\bexample-db\b/$ENV{KEY}-db/g;
+  s/\bexample-private\b/$ENV{KEY}-private/g;
+  s{(:5432/)example\b}{$1$ENV{DBNAME}}g;
+  s/\b(DB_NAME|DB_USER|DB_USERNAME)(:-|=|:)example\b/$1$2$ENV{DBNAME}/g;
+  s/\bjdbc:h2:mem:example\b/jdbc:h2:mem:$ENV{DBNAME}/g;
+  s{\$\{OLYMPUS_SDK_DIR:-\.\./\.\./platform/olympus-module-sdk\}}{\${OLYMPUS_SDK_DIR:-$ENV{SDK_DIR}}}g;
   s/\bexample-module\b/$ENV{KEY}-module/g;
   s{/api/modules/example/}{/api/modules/$ENV{KEY}/}g;
   s{/m/example/}{/m/$ENV{KEY}/}g;
@@ -75,7 +84,8 @@ RENAME='
   s/\b8090\b/$ENV{PORT}/g;
 '
 find "$DEST" -type f \( -name '*.java' -o -name '*.yml' -o -name '*.yaml' -o -name '*.xml' -o -name '*.js' \
-    -o -name '*.html' -o -name '*.md' -o -name 'Dockerfile' -o -name '.dockerignore' -o -name '.gitignore' \) |
+    -o -name '*.html' -o -name '*.md' -o -name 'Dockerfile' -o -name '.dockerignore' -o -name '.gitignore' \
+    -o -name '*.properties' -o -name '.env.example' \) |
   while IFS= read -r f; do
     perl -pi -e "$RENAME" "$f"
   done
@@ -85,8 +95,14 @@ echo "  Java package : net.bombonato.olympus.$PKG"
 echo "  Permissions  : ${UPPER}_*"
 echo "  Route        : /api/modules/$KEY/**  (register base URL http://$KEY-module:$PORT)"
 echo "  Host port    : none (reachable only on olympus-net, via the gateway; debug: docker-compose.debug.yml)"
+echo "  Database     : own PostgreSQL service $KEY-db, database $DBNAME, volume $KEY-db-data,"
+echo "                 private network $KEY-private (not on olympus-net); migrations in src/main/resources/db/migration"
+echo "  SDK          : net.bombonato.olympus:olympus-module-sdk, Docker build context $SDK_DIR"
+echo "                 (override with OLYMPUS_SDK_DIR in .env, or use GitHub Packages — see docs/adr/0009)"
 echo
 echo "Next steps:"
-echo "  cd $DEST && git init && git add . && git commit -m 'Initial $KEY module'"
+echo "  mvn -f $SDK_DIR/pom.xml install   # once, so a local 'mvn verify' finds the SDK"
+echo "  cd $DEST && cp .env.example .env && git init && git add . && git commit -m 'Initial $KEY module'"
 echo "  docker compose up -d --build      # needs the platform running (network olympus-net)"
+echo "  docker compose logs $KEY-module | grep 'Register in Olympus'"
 echo "Then rename the sample 'tasks' domain to your own and register the module under Modules → Register."
