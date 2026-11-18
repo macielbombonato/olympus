@@ -13,15 +13,29 @@ Permissions: `EXAMPLE_TASK_READ`, `EXAMPLE_TASK_WRITE`, `EXAMPLE_TASK_DELETE`. A
 
 ## Run
 
-Start the Olympus platform first (it creates the external Docker network `olympus-net` and the `auth-service` that publishes JWKS). From this folder:
+This folder is self-contained: copy it anywhere (or into its own Git repository) and it still builds and runs.
+It is its own Compose project (`olympus-example-module`), so these commands never touch the platform or other modules.
+
+Start the Olympus platform first (it creates the external Docker network `olympus-net` and the `auth-service` that publishes JWKS). Then, from this folder:
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build      # start, or update after a code change (rebuilds and recreates only this module)
+docker compose logs -f            # follow logs
+docker compose ps                 # status
+docker compose down               # stop and remove this module only
 ```
 
-The container listens on port **8090**. It expects `OLYMPUS_JWKS_URI=http://auth-service:8081/.well-known/jwks.json` (already set in `docker-compose.yml`) and `OLYMPUS_ISSUER=olympus`.
+From another directory: `docker compose -f /path/to/example-module/docker-compose.yml up -d --build`.
+
+If you see `network olympus-net declared as external, but could not be found`, the platform is not running yet: start it and run the command again.
+
+The container listens on port **8090** (`MODULE_HOST_PORT` changes the host port). It expects `OLYMPUS_JWKS_URI=http://auth-service:8081/.well-known/jwks.json` and `OLYMPUS_ISSUER=olympus` (both defaulted in `docker-compose.yml`).
 
 Health: `GET http://localhost:8090/actuator/health/liveness`.
+
+While this module is stopped, only `/api/modules/example/**` fails (`503` problem JSON from the gateway), the registry shows it `DOWN`, and its page shows "Module offline". The rest of Olympus keeps working, and the module is back as soon as the container is up again.
+
+Without Docker: `mvn verify` (Java 21) builds and tests it; no Olympus artifact is needed.
 
 ## Register it
 
@@ -49,7 +63,15 @@ curl -sS http://localhost:3000/api/modules/example/tasks \
 
 ## Copy this module
 
-1. Copy the folder and rename the Maven `artifactId`, Java package and `server.port`.
+The quickest way is the scaffold script in the Olympus repository, which does steps 1–3 for you:
+
+```bash
+./scripts/new-module.sh ~/code/olympus-billing billing 8091
+```
+
+By hand:
+
+1. Copy the folder and rename the Maven `artifactId`, Java package, `server.port` and the compose `name`/service/container.
 2. Change the manifest `key`, `routePrefix`, menu and permission keys. Permission keys must start with `<KEY_UPPERCASE>_` (the registry rejects anything else).
 3. Point `ui.url` at `/api/modules/<routePrefix>/ui/index.html`.
 4. Keep the stateless JWT resource server (JWKS + expected issuer) and the public paths `/.well-known/**`, `/ui/**` and `/actuator/health`.

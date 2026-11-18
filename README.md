@@ -53,17 +53,51 @@ Open <http://localhost:3000> and sign in as `rootuser`. The password is `OLYMPUS
 from `.env`; the documented dev default is `Olympus#Dev2026`. The root password only seeds the
 first boot: change it from the profile page afterwards.
 
-To start the example plugin as well:
+### Modules: separate repositories, separate Compose projects
+
+The root compose starts **only the platform** and creates the Docker network `olympus-net`. Every module
+is its own Compose project (and, ideally, its own Git repository) that joins that network, so stopping or
+updating one module never touches the platform or the other modules. Start the platform first, then each
+module, in any order ([ADR 0008](docs/adr/0008-independent-module-repos-and-startup.md)).
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.example-module.yml up -d --build
-# or, from its own folder (joins the external olympus-net network):
-cd modules/example-module && docker compose up -d --build
+# platform (this folder)
+docker compose up -d --build
+
+# example module (its own folder — works the same from any path or repository)
+cd modules/example-module
+docker compose up -d --build      # start / update after a code change
+docker compose logs -f            # logs
+docker compose ps                 # status
+docker compose down               # stop only this module
+
+# a module that lives elsewhere, without cd
+docker compose -f ~/code/olympus-billing/docker-compose.yml up -d --build
 ```
 
 Then go to **Modules → Register module**, enter base URL `http://example-module:8090`, click
 **Fetch manifest** and save. **Tasks** and **About** appear in the sidebar within a few seconds,
 with no restarts.
+
+New module in its own repository:
+
+```bash
+./scripts/new-module.sh ~/code/olympus-billing billing 8091
+cd ~/code/olympus-billing && git init && docker compose up -d --build
+# register http://billing-module:8091
+```
+
+**When a module is down,** only `/api/modules/<prefix>/**` fails: the gateway answers `503` (or `504` on
+timeout) with problem JSON, the registry marks the module `DOWN`, and its page in the UI shows "Module
+offline". Login, administration and every other module keep working, and the module is back as soon as its
+container is up — no re-registration.
+
+Shortcuts (not the default):
+
+- `docker compose -f docker-compose.yml -f docker-compose.example-module.yml up -d --build` runs the example
+  module inside the platform project (then `docker compose down` stops both).
+- One command for platform + several module repos: a Compose `include` file outside the repos — see
+  [ADR 0008](docs/adr/0008-independent-module-repos-and-startup.md#one-command-for-everything-optional).
 
 ### Smoke test
 
@@ -113,6 +147,8 @@ cd frontend && VITE_API_PROXY=http://localhost:8080 npm run dev
 - Deployments with liveness/readiness probes, resources, and non-root security contexts.
 - Services, Ingress, ConfigMaps, HPAs, and a Secret generator fed from a gitignored `secrets.env` (template committed).
 - An in-cluster Postgres for dev, and an example-module manifest.
+- Modules deploy on their own: each one is a Deployment + Service in the platform namespace
+  (`kubectl apply -k k8s/examples/example-module -n olympus-dev`), see [k8s/README.md](k8s/README.md#4-add-a-module).
 
 ```bash
 kubectl apply -k k8s/overlays/dev
@@ -185,12 +221,13 @@ Permission keys must start with `<KEY>_`. The full schema is in [docs/api-contra
 
 **4. Run and register.**
 
-- Join the `olympus-net` network (see `modules/example-module/docker-compose.yml`).
+- Run it as its own Compose project that joins the external `olympus-net` network (see `modules/example-module/docker-compose.yml`), or as its own Deployment on Kubernetes.
 - Register the base URL under **Modules**, then assign the module's permissions to groups or users.
 - The route goes live within `OLYMPUS_ROUTES_REFRESH` (default 10 s), and the menu appears for users who hold the permissions.
 
 [`modules/example-module`](modules/example-module/README.md) is a complete, copyable reference.
-It is a standalone Spring Boot app that doesn't depend on any Olympus library.
+It is a standalone Spring Boot app that doesn't depend on any Olympus library, so it can live in its own
+repository: `scripts/new-module.sh <dest> <key> [port]` copies and renames it for you.
 
 ## Repository layout
 
@@ -206,6 +243,7 @@ modules/example-module     reference plugin with its own compose file
 docker/                    service Dockerfile, Postgres init script
 k8s/                       Kustomize base, components and overlays
 scripts/smoke-test.sh      end-to-end check through the gateway
+scripts/new-module.sh      scaffold a self-contained module (own repo, own compose) from the example
 docs/                      API contract, configuration, ADRs, feature parity
 ```
 
@@ -220,6 +258,7 @@ docs/                      API contract, configuration, ADRs, feature parity
   - [0005 Tokens and key management](docs/adr/0005-tokens-and-key-management.md)
   - [0006 Database per service](docs/adr/0006-database-per-service.md)
   - [0007 Dynamic gateway routes](docs/adr/0007-dynamic-gateway-routes.md)
+  - [0008 Independent module repositories and startup](docs/adr/0008-independent-module-repos-and-startup.md)
 
 ## License
 
