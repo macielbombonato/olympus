@@ -8,7 +8,8 @@
   - `olympus_auth` for `auth-service`.
   - `olympus_registry` for `registry-service`.
   - `olympus_core` for `core-service`.
-  - The gateway and the example module are stateless.
+  - The gateway is stateless.
+  - Modules own their databases too, in their own compose, never inside this Postgres ([ADR 0009](0009-module-sdk-db-per-module-tenant-isolation.md)).
 - **Cross-service references** are plain ids (e.g. `custom_field_value.user_id`, `file.entity_id`), with no foreign keys across services.
 - **Migrations:** Flyway runs each service's migrations (`src/main/resources/db/migration`) at startup. Hibernate is set to `ddl-auto=validate`, so the schema is never generated.
 - **Local and Compose:**

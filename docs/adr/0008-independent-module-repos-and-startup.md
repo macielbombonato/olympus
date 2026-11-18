@@ -10,7 +10,8 @@ restart or update one module without touching the platform or the other modules.
 
 ## Decision
 
-- **One repository per module.** A module depends on nothing in this repo: its `pom.xml` uses
+- **One repository per module.** A module depends on nothing in this repo except the versioned
+  `olympus-module-sdk` artifact ([ADR 0009](0009-module-sdk-db-per-module-tenant-isolation.md)): its `pom.xml` uses
   `spring-boot-starter-parent` (no reactor parent / `relativePath`), it validates tokens with the platform
   JWKS, and it ships its own `Dockerfile`, `docker-compose.yml` and README. `modules/example-module` is the
   reference copy; `scripts/new-module.sh <dest> <key> [port]` copies it anywhere and renames key, route

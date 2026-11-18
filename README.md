@@ -36,7 +36,7 @@ flowchart LR
 | `registry-service` | Spring Boot 3.5 | 8082 / — | `olympus_registry` |
 | `core-service` | Spring Boot 3.5 | 8083 / — | `olympus_core` |
 | `postgres` | PostgreSQL 17 | 5432 / **5434** | — |
-| `example-module` (optional) | Spring Boot 3.5, vanilla JS UI | 8090 / — (only via gateway) | in memory (no DB) |
+| `example-module` (optional, own compose) | Spring Boot 3.5 + `olympus-module-sdk`, vanilla JS UI | 8090 / — (only via gateway) | its own `example-db` (PostgreSQL 17, private network) |
 
 Everything runs on the Docker network **`olympus-net`**, which modules from other Compose projects can join.
 
@@ -66,7 +66,9 @@ docker compose up -d --build
 
 # example module (its own folder — works the same from any path or repository)
 cd modules/example-module
-docker compose up -d --build      # start / update after a code change
+cp .env.example .env              # once: its own DB credentials (dev defaults) and base URL
+docker compose up -d --build      # start example-db + example-module / update after a code change
+docker compose logs example-module | grep "Register in Olympus"   # base URL to register
 docker compose logs -f            # logs
 docker compose ps                 # status
 docker compose down               # stop only this module
@@ -88,7 +90,7 @@ New module in its own repository:
 
 ```bash
 ./scripts/new-module.sh ~/code/olympus-billing billing 8091
-cd ~/code/olympus-billing && git init && docker compose up -d --build
+cd ~/code/olympus-billing && git init && cp .env.example .env && docker compose up -d --build
 # register http://billing-module:8091
 ```
 
@@ -100,7 +102,7 @@ container is up — no re-registration.
 Shortcuts (not the default):
 
 - `docker compose -f docker-compose.yml -f docker-compose.example-module.yml up -d --build` runs the example
-  module inside the platform project (then `docker compose down` stops both).
+  module (and its own `example-db`, on a private network) inside the platform project (then `docker compose down` stops both).
 - One command for platform + several module repos: a Compose `include` file outside the repos — see
   [ADR 0008](docs/adr/0008-independent-module-repos-and-startup.md#one-command-for-everything-optional).
 
@@ -191,20 +193,44 @@ permission. Palette hexes and the API are documented in [docs/branding.md](docs/
 **Quick start:**
 
 ```bash
-./scripts/new-module.sh ~/code/olympus-billing billing 8091   # copy + rename example-module
+mvn -f platform/olympus-module-sdk install                    # once: the SDK every module depends on
+./scripts/new-module.sh ~/code/olympus-billing billing 8091   # copy + rename example-module (incl. its database)
 cd ~/code/olympus-billing && git init && mvn verify           # own repository, builds on its own
-docker compose up -d --build                                  # platform must already be up
+cp .env.example .env && docker compose up -d --build          # billing-db + billing-module; platform must be up
+docker compose logs billing-module | grep "Register in Olympus"
 # Olympus UI → Modules → Register module → http://billing-module:8091 → Fetch manifest → Save
 ```
 
-**Mandatory practices** (details in [docs/module-authoring.md](docs/module-authoring.md)):
+**Non-negotiable** (details in [docs/module-authoring.md](docs/module-authoring.md),
+rationale in [ADR 0009](docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)):
 
-- One repository and one Compose project per module, joining the external network `olympus-net`; the platform starts first.
-- No host port published: access only through the shell and `/api/modules/<prefix>/**` (`docker-compose.debug.yml` is the opt-in debug exception).
-- The manifest is the single source of permissions (`<KEY>_*`), menu, public paths, UI URL and i18n (`en` + `pt-BR`).
-- Module data stays in the module (its own database if it persists anything); never create tables or migrations in `olympus_*` databases. The platform only stores the registration (`olympus_registry`) and permission grants (`olympus_auth`).
-- Tests cover the manifest contract, 401/403/200 on business endpoints and `X-Frame-Options: SAMEORIGIN` on the UI.
-- Independent pom (no Olympus parent), registered base URL is the Docker DNS name (never `localhost`), no secrets in the repo.
+- **Own database.** Every module has its own PostgreSQL service in its own compose (`<key>-db`, volume
+  `<key>-db-data`, private network `<key>-private` — the database is *not* on `olympus-net`), its own Flyway
+  migrations, credentials in its `.env`. Module data never goes to `olympus_*` databases (the SDK refuses to start
+  against them). The platform only stores the registration (`olympus_registry`) and permission grants (`olympus_auth`).
+- **Built on [`olympus-module-sdk`](platform/olympus-module-sdk/README.md).** It provides the JWT resource server,
+  tenant context, manifest endpoint, problem JSON and the startup log; modules do not write their own security.
+- **Every business table is tenant-scoped**: entities extend `TenantScopedEntity`; Hibernate filters every query
+  and by-id load by the token's tenant. No native SQL without a tenant predicate — escape hatches: none.
+- **Every endpoint requires a permission** (`@RequiresPermission("<KEY>_...")`); only the manifest public paths
+  are open. Startup fails on an unguarded endpoint or an unscoped entity.
+- **Tenant data never crosses tenants, root included**: root bypasses permissions, not tenant scoping; it sees
+  only the tenant it is signed into.
+- **Platform data** (current tenant, current user) comes from `PlatformClient`, which calls `auth-service /me`
+  with the caller's token. No cross-tenant listing.
+- One repository and one Compose project per module, joining `olympus-net`; no host port (access only through the
+  shell and `/api/modules/<prefix>/**`); register the Docker DNS base URL printed at startup, never `localhost`.
+- Tests: manifest contract, 401/403/2xx, `X-Frame-Options: SAMEORIGIN` on the UI, and a cross-tenant isolation test.
+
+**Startup log** — the module tells you what to register:
+
+```text
+Olympus module 'example' ready
+Register in Olympus with base URL: http://example-module:8090
+Manifest: http://example-module:8090/.well-known/module-manifest
+Gateway path: /api/modules/example/
+UI: /api/modules/example/ui/index.html
+```
 
 **Creating a module with an AI agent:** paste the prompt from
 [docs/module-authoring.md](docs/module-authoring.md#ai-prompt-paste-into-an-agent). It tells the agent to read only
@@ -263,20 +289,21 @@ Permission keys must start with `<KEY>_`. The full schema is in [docs/api-contra
 - The route goes live within `OLYMPUS_ROUTES_REFRESH` (default 10 s), and the menu appears for users who hold the permissions.
 
 [`modules/example-module`](modules/example-module/README.md) is a complete, copyable reference.
-It is a standalone Spring Boot app that doesn't depend on any Olympus library, so it can live in its own
-repository: `scripts/new-module.sh <dest> <key> [port]` copies and renames it for you.
+It is a standalone Spring Boot app whose only Olympus dependency is the versioned `olympus-module-sdk`, so it
+can live in its own repository: `scripts/new-module.sh <dest> <key> [port]` copies and renames it for you.
 
 ## Repository layout
 
 ```
 pom.xml                    Maven reactor (olympus-parent)
-platform/olympus-common    shared security/audit/problem-details auto-configuration
+platform/olympus-common    shared security/audit/problem-details auto-configuration (platform services)
+platform/olympus-module-sdk  SDK for modules: tenant isolation, permissions, manifest, platform client
 services/auth-service      identity, tenants, groups, tokens, JWKS
 services/registry-service  module registry, manifests, health, permission catalog
 services/core-service      audit trail, files, custom fields
 services/gateway           Spring Cloud Gateway with dynamic module routes
 frontend/                  React admin console (nginx image)
-modules/example-module     reference plugin with its own compose file
+modules/example-module     reference plugin with its own compose file and its own PostgreSQL
 docker/                    service Dockerfile, Postgres init script
 k8s/                       Kustomize base, components and overlays
 scripts/smoke-test.sh      end-to-end check through the gateway
@@ -296,6 +323,7 @@ docs/                      API contract, configuration, ADRs, feature parity
   - [0006 Database per service](docs/adr/0006-database-per-service.md)
   - [0007 Dynamic gateway routes](docs/adr/0007-dynamic-gateway-routes.md)
   - [0008 Independent module repositories and startup](docs/adr/0008-independent-module-repos-and-startup.md)
+  - [0009 Module SDK, database per module and tenant isolation](docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)
 
 ## License
 
