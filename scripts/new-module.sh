@@ -9,6 +9,7 @@
 # Renames: Java package, class names, Maven artifact, compose project/service/container, permission prefix
 # (EXAMPLE_ -> <KEY>_), UI title and the HTTP port (default 8090). The result does not depend on this repo:
 # put it in its own Git repository and start it with its own `docker compose up -d --build`.
+# The generated compose publishes no host port (only olympus-net); docker-compose.debug.yml is the opt-in override.
 set -euo pipefail
 
 usage() {
@@ -61,6 +62,7 @@ RENAME='
   s/net\.bombonato\.olympus\.example\b/net.bombonato.olympus.$ENV{PKG}/g;
   s/\bexample-module\b/$ENV{KEY}-module/g;
   s{/api/modules/example/}{/api/modules/$ENV{KEY}/}g;
+  s{/m/example/}{/m/$ENV{KEY}/}g;
   s/"example"/"$ENV{KEY}"/g;
   s/`(key=)?example`/`$1$ENV{KEY}`/g;
   s/\bEXAMPLE_/$ENV{UPPER}_/g;
@@ -82,6 +84,7 @@ echo "Created module '$KEY' in $DEST"
 echo "  Java package : net.bombonato.olympus.$PKG"
 echo "  Permissions  : ${UPPER}_*"
 echo "  Route        : /api/modules/$KEY/**  (register base URL http://$KEY-module:$PORT)"
+echo "  Host port    : none (reachable only on olympus-net, via the gateway; debug: docker-compose.debug.yml)"
 echo
 echo "Next steps:"
 echo "  cd $DEST && git init && git add . && git commit -m 'Initial $KEY module'"

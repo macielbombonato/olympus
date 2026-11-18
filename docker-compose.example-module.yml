@@ -11,8 +11,8 @@ services:
     environment:
       OLYMPUS_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
       OLYMPUS_ISSUER: olympus
-    ports:
-      - "8090:8090"
+    # No host port: reachable only on olympus-net, i.e. through the gateway (/api/modules/example/**).
+    expose: ["8090"]
     depends_on:
       auth-service: { condition: service_healthy }
     networks: [olympus-net]

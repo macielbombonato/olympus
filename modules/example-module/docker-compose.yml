@@ -3,6 +3,10 @@
 #   docker compose up -d --build      # start / update
 #   docker compose logs -f            # logs
 #   docker compose down               # stop (the platform and other modules keep running)
+#
+# No host port is published: the module is reachable only on "olympus-net" (registry and gateway call
+# http://example-module:8090). Users reach it through the Olympus frontend/gateway at /api/modules/example/**.
+# Debug only (NOT the default): docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d --build
 name: olympus-example-module
 
 services:
@@ -14,8 +18,14 @@ services:
     environment:
       OLYMPUS_JWKS_URI: ${OLYMPUS_JWKS_URI:-http://auth-service:8081/.well-known/jwks.json}
       OLYMPUS_ISSUER: ${OLYMPUS_ISSUER:-olympus}
-    ports:
-      - "${MODULE_HOST_PORT:-8090}:8090"
+    expose:
+      - "8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health/liveness"]
+      interval: 30s
+      timeout: 3s
+      start_period: 25s
+      retries: 3
     networks:
       - olympus-net
 
