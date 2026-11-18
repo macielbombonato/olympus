@@ -31,7 +31,7 @@ flowchart LR
 | Component | Tech | Port (container / host) | Database |
 |---|---|---|---|
 | `frontend` | React 19, Vite, TypeScript, Mantine, react-i18next; served by nginx | 80 / **3000** | — |
-| `gateway` | Spring Cloud Gateway (WebFlux) | 8080 / **8080** | — |
+| `gateway` | Spring Cloud Gateway (WebFlux) | 8080 / **8088** | — |
 | `auth-service` | Spring Boot 3.5, Spring Security, Nimbus JOSE | 8081 / — | `olympus_auth` |
 | `registry-service` | Spring Boot 3.5 | 8082 / — | `olympus_registry` |
 | `core-service` | Spring Boot 3.5 | 8083 / — | `olympus_core` |
@@ -78,9 +78,9 @@ with no restarts.
 - Check audit, file upload, custom fields, and that `/internal` is blocked.
 
 ```bash
-./scripts/smoke-test.sh                         # defaults: gateway http://localhost:8080,
+./scripts/smoke-test.sh                         # defaults: gateway http://localhost:8088,
                                                 # module registered as http://example-module:8090
-GATEWAY=http://localhost:8080 OLYMPUS_ROOT_PASSWORD=... ./scripts/smoke-test.sh
+GATEWAY=http://localhost:8088 OLYMPUS_ROOT_PASSWORD=... ./scripts/smoke-test.sh
 ```
 
 ### Configuration

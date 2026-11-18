@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of the plug-in flow, through the gateway only.
-#   GATEWAY=http://localhost:8080 MODULE_URL=http://example-module:8090 ./scripts/smoke-test.sh
+#   GATEWAY=http://localhost:8088 MODULE_URL=http://example-module:8090 ./scripts/smoke-test.sh
 # Requires: curl, jq. Defaults match `docker compose up` (+ the example module joined to olympus-net).
 set -euo pipefail
 
-GATEWAY=${GATEWAY:-http://localhost:8080}
+GATEWAY=${GATEWAY:-http://localhost:${OLYMPUS_GATEWAY_PORT:-8088}}
 MODULE_URL=${MODULE_URL:-http://example-module:8090}
 ROOT_USER=${ROOT_USER:-rootuser}
 ROOT_PASSWORD=${OLYMPUS_ROOT_PASSWORD:-Olympus#Dev2026}

@@ -28,9 +28,13 @@ services:
     ports:
       - "${POSTGRES_HOST_PORT:-5434}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d olympus_core"]
+      # Must use TCP (-h 127.0.0.1) AND check the service databases: during the first-run init the entrypoint starts a
+      # temporary server that only listens on the unix socket and before init-databases.sh has created olympus_*;
+      # a plain `pg_isready` (socket) reports "healthy" then, and the services would start against a Postgres that
+      # still refuses TCP connections / lacks their database.
+      test: ["CMD-SHELL", "for d in olympus_auth olympus_registry olympus_core; do psql -tAq -h 127.0.0.1 -U $${POSTGRES_USER} -d $$d -c 'select 1' >/dev/null || exit 1; done"]
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 30
     networks: [olympus-net]
 
@@ -121,7 +125,7 @@ services:
       OLYMPUS_ROUTES_REFRESH: PT10S
       OLYMPUS_CORS_ORIGINS: http://localhost:${OLYMPUS_HTTP_PORT:-3000},http://localhost:5173
     ports:
-      - "${OLYMPUS_GATEWAY_PORT:-8080}:8080"
+      - "${OLYMPUS_GATEWAY_PORT:-8088}:8080"
     depends_on:
       auth-service: { condition: service_healthy }
       registry-service: { condition: service_healthy }
