@@ -27,6 +27,9 @@ public class OlympusProperties {
     /** Extra paths that do not require authentication (Ant patterns). */
     private List<String> publicPaths = new ArrayList<>();
 
+    /** Paths whose GET requests (only GET) do not require authentication (Ant patterns). */
+    private List<String> publicGetPaths = new ArrayList<>();
+
     private boolean auditEnabled = true;
 
     public String getIssuer() {
@@ -67,6 +70,14 @@ public class OlympusProperties {
 
     public void setServiceName(String serviceName) {
         this.serviceName = serviceName;
+    }
+
+    public List<String> getPublicGetPaths() {
+        return publicGetPaths;
+    }
+
+    public void setPublicGetPaths(List<String> publicGetPaths) {
+        this.publicGetPaths = publicGetPaths;
     }
 
     public List<String> getPublicPaths() {
