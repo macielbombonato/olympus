@@ -20,6 +20,8 @@
 
     <modules>
         <module>platform/olympus-common</module>
+        <!-- Standalone artifact for module repositories (own parent, own version); built and tested here too. -->
+        <module>platform/olympus-module-sdk</module>
         <module>services/auth-service</module>
         <module>services/registry-service</module>
         <module>services/core-service</module>

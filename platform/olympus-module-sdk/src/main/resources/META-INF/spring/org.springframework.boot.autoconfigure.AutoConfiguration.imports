@@ -1,0 +1,3 @@
+net.bombonato.olympus.sdk.autoconfigure.OlympusModuleAutoConfiguration
+net.bombonato.olympus.sdk.autoconfigure.OlympusModuleSecurityAutoConfiguration
+net.bombonato.olympus.sdk.autoconfigure.OlympusModuleJpaAutoConfiguration
