@@ -1,18 +1,44 @@
-import type { ReactNode } from 'react';
-import { ActionIcon, AppShell, Divider, Group, NavLink, ScrollArea, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
-import { IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand } from '@tabler/icons-react';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import {
+  ActionIcon,
+  AppShell,
+  Collapse,
+  Divider,
+  Group,
+  NavLink,
+  ScrollArea,
+  Skeleton,
+  Stack,
+  Text,
+  Tooltip,
+  UnstyledButton,
+} from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
+import { IconChevronDown, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand } from '@tabler/icons-react';
 import { NavLink as RouterNavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/useAuth';
 import { menuItemLabel } from '../modules-host/moduleI18n';
 import { useUiModules } from '../modules-host/useUiModules';
-import { normalizeSubpath } from '../modules-host/bridge';
 import { ModuleIcon } from './iconMap';
+import {
+  activeGroupIds,
+  buildModuleGroups,
+  isGroupOpen,
+  isPathActive,
+  NAV_GROUPS_STORAGE_KEY,
+  openGroups,
+  sanitizeGroupsState,
+  staticGroupId,
+  toggleGroup,
+  type NavGroupsState,
+} from './navGroups';
 import { STATIC_NAV } from './navigation';
 
 function NavItem({
   to,
   label,
+  tooltip,
   icon,
   collapsed,
   end,
@@ -20,20 +46,22 @@ function NavItem({
 }: {
   to: string;
   label: string;
+  tooltip?: string;
   icon: ReactNode;
   collapsed: boolean;
   end?: boolean;
   onNavigate: () => void;
 }) {
   const location = useLocation();
-  const active = end ? location.pathname === to : location.pathname === to || location.pathname.startsWith(`${to}/`);
+  const active = isPathActive(location.pathname, to, end);
+  const fullLabel = tooltip ?? label;
   const link = (
     <NavLink
       component={RouterNavLink}
       to={to}
       end={end}
       label={collapsed ? undefined : label}
-      aria-label={collapsed ? label : undefined}
+      aria-label={collapsed ? fullLabel : undefined}
       leftSection={icon}
       active={active}
       onClick={onNavigate}
@@ -43,7 +71,7 @@ function NavItem({
     />
   );
   return collapsed ? (
-    <Tooltip label={label} position="right" withArrow openDelay={100}>
+    <Tooltip label={fullLabel} position="right" withArrow openDelay={100}>
       {link}
     </Tooltip>
   ) : (
@@ -51,13 +79,87 @@ function NavItem({
   );
 }
 
-function SectionTitle({ title, collapsed }: { title: string; collapsed: boolean }) {
-  return collapsed ? (
-    <Divider my={6} />
-  ) : (
-    <Text className="olympus-nav-section" px="sm" pt="md" pb={4}>
-      {title}
-    </Text>
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <IconChevronDown
+      size={14}
+      stroke={2}
+      aria-hidden
+      style={{ transition: 'transform 150ms ease', transform: open ? 'none' : 'rotate(-90deg)', flexShrink: 0 }}
+    />
+  );
+}
+
+/** Clickable title of a native section (Administration, Platform…). */
+function SectionToggle({
+  title,
+  open,
+  controls,
+  onToggle,
+}: {
+  title: string;
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+}) {
+  return (
+    <UnstyledButton
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={controls}
+      className="olympus-nav-toggle"
+      px="sm"
+      pt="md"
+      pb={4}
+    >
+      <Group justify="space-between" wrap="nowrap" gap={4}>
+        <Text className="olympus-nav-section" component="span">
+          {title}
+        </Text>
+        <Chevron open={open} />
+      </Group>
+    </UnstyledButton>
+  );
+}
+
+/** Module block title: a divider line across the menu, labelled with the module icon + name. */
+function ModuleToggle({
+  name,
+  icon,
+  open,
+  controls,
+  onToggle,
+}: {
+  name: string;
+  icon: string | null;
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+}) {
+  return (
+    <Divider
+      mt="md"
+      mb={4}
+      labelPosition="left"
+      label={
+        <UnstyledButton
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={controls}
+          className="olympus-nav-toggle"
+          style={{ width: 'auto' }}
+          px={4}
+        >
+          <Group gap={6} wrap="nowrap">
+            <ModuleIcon icon={icon} size={16} stroke={1.6} />
+            <Text className="olympus-nav-module" component="span" truncate maw={170}>
+              {name}
+            </Text>
+            <Chevron open={open} />
+          </Group>
+        </UnstyledButton>
+      }
+    />
   );
 }
 
@@ -70,22 +172,64 @@ export function Sidebar({
   onToggleCollapsed: () => void;
   onNavigate: () => void;
 }) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const { hasPermission } = useAuth();
   const { data: modules, isLoading } = useUiModules();
+  const { pathname } = useLocation();
+  const [groupsState, setGroupsState] = useLocalStorage<NavGroupsState>({
+    key: NAV_GROUPS_STORAGE_KEY,
+    defaultValue: {},
+    getInitialValueInEffect: false,
+    deserialize: (raw) => {
+      try {
+        return sanitizeGroupsState(raw ? JSON.parse(raw) : {});
+      } catch {
+        return {};
+      }
+    },
+  });
+
+  const sections = useMemo(
+    () =>
+      STATIC_NAV.map((section) => ({
+        ...section,
+        groupId: staticGroupId(section.id),
+        items: section.items.filter((it) => !it.permission || hasPermission(it.permission)),
+      })).filter((section) => section.items.length > 0),
+    [hasPermission],
+  );
+
+  // i18n.resolvedLanguage: module labels come from i18next bundles and must follow language switches.
+  const moduleGroups = useMemo(
+    () => buildModuleGroups(modules ?? [], menuItemLabel),
+    [modules, i18n.resolvedLanguage],
+  );
+
+  // Navigating into a closed group (deep link, module redirect…) opens it; the user can still close it afterwards.
+  useEffect(() => {
+    const groups = [
+      ...sections.map((s) => ({ id: s.groupId, items: s.items.map((it) => ({ to: it.to, end: it.to === '/' })) })),
+      ...moduleGroups,
+    ];
+    const ids = activeGroupIds(groups, pathname);
+    if (ids.length) setGroupsState((state) => openGroups(state, ids));
+  }, [pathname, sections, moduleGroups, setGroupsState]);
+
+  const toggle = (groupId: string) => setGroupsState((state) => toggleGroup(state, groupId));
+  // Icon-only mode has no titles to click, so every group is shown expanded there.
+  const shown = (groupId: string) => collapsed || isGroupOpen(groupsState, groupId);
 
   return (
     <>
       <AppShell.Section grow component={ScrollArea} p="xs" type="scroll" aria-label={t('common:a11y.mainNav')}>
         <nav>
           <Stack gap={2}>
-            {STATIC_NAV.map((section, i) => {
-              const items = section.items.filter((it) => !it.permission || hasPermission(it.permission));
-              if (items.length === 0) return null;
-              return (
-                <Stack gap={2} key={i}>
-                  {section.titleKey && <SectionTitle title={t(section.titleKey)} collapsed={collapsed} />}
-                  {items.map((it) => (
+            {sections.map((section) => {
+              const open = shown(section.groupId);
+              const listId = `nav-${section.groupId.replace(':', '-')}`;
+              const items = (
+                <Stack gap={2} id={listId}>
+                  {section.items.map((it) => (
                     <NavItem
                       key={it.to}
                       to={it.to}
@@ -98,6 +242,22 @@ export function Sidebar({
                   ))}
                 </Stack>
               );
+              if (!section.titleKey) return <Stack key={section.id} gap={2}>{items}</Stack>;
+              return (
+                <Stack key={section.id} gap={2}>
+                  {collapsed ? (
+                    <Divider my={6} />
+                  ) : (
+                    <SectionToggle
+                      title={t(section.titleKey)}
+                      open={open}
+                      controls={listId}
+                      onToggle={() => toggle(section.groupId)}
+                    />
+                  )}
+                  <Collapse expanded={open}>{items}</Collapse>
+                </Stack>
+              );
             })}
 
             {isLoading && (
@@ -107,33 +267,41 @@ export function Sidebar({
                 <Skeleton height={28} />
               </Stack>
             )}
-            {modules && modules.length > 0 && (
-              <>
-                <SectionTitle title={t('common:nav.modulesSection')} collapsed={collapsed} />
-                {modules.map((m) => {
-                  const items = m.menuItems.length
-                    ? m.menuItems
-                    : m.uiUrl
-                      ? [{ label: m.name, path: '', icon: m.icon }]
-                      : [];
-                  return items.map((item) => {
-                    const sub = normalizeSubpath(item.path);
-                    const label = menuItemLabel(m.key, item);
-                    const qualified = label === m.name ? label : `${m.name} · ${label}`;
-                    return (
-                      <NavItem
-                        key={`${m.key}:${sub}`}
-                        to={`/m/${m.key}${sub ? `/${sub}` : ''}`}
-                        label={modules.length > 1 || collapsed ? qualified : label}
-                        icon={<ModuleIcon icon={item.icon ?? m.icon} size={20} stroke={1.6} />}
-                        collapsed={collapsed}
-                        onNavigate={onNavigate}
-                      />
-                    );
-                  });
-                })}
-              </>
-            )}
+
+            {moduleGroups.map((group) => {
+              const open = shown(group.id);
+              const listId = `nav-${group.id.replace(':', '-')}`;
+              return (
+                <Stack key={group.id} gap={2} data-module={group.key}>
+                  {collapsed ? (
+                    <Divider my={6} />
+                  ) : (
+                    <ModuleToggle
+                      name={group.name}
+                      icon={group.icon}
+                      open={open}
+                      controls={listId}
+                      onToggle={() => toggle(group.id)}
+                    />
+                  )}
+                  <Collapse expanded={open}>
+                    <Stack gap={2} id={listId}>
+                      {group.items.map((item) => (
+                        <NavItem
+                          key={item.to}
+                          to={item.to}
+                          label={item.label}
+                          tooltip={item.label === group.name ? item.label : `${group.name} · ${item.label}`}
+                          icon={<ModuleIcon icon={item.icon} size={20} stroke={1.6} />}
+                          collapsed={collapsed}
+                          onNavigate={onNavigate}
+                        />
+                      ))}
+                    </Stack>
+                  </Collapse>
+                </Stack>
+              );
+            })}
           </Stack>
         </nav>
       </AppShell.Section>

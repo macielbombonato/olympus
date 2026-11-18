@@ -18,13 +18,17 @@ export interface NavEntry {
 }
 
 export interface NavSection {
+  /** Stable id, used as the key of the persisted open/closed state. */
+  id: string;
+  /** Sections with a title are collapsible; untitled ones are always visible. */
   titleKey?: string;
   items: NavEntry[];
 }
 
 export const STATIC_NAV: NavSection[] = [
-  { items: [{ to: '/', labelKey: 'common:nav.dashboard', icon: IconLayoutDashboard }] },
+  { id: 'main', items: [{ to: '/', labelKey: 'common:nav.dashboard', icon: IconLayoutDashboard }] },
   {
+    id: 'administration',
     titleKey: 'common:nav.administration',
     items: [
       { to: '/users', labelKey: 'common:nav.users', icon: IconUsers, permission: P.USER_LIST },
@@ -35,6 +39,7 @@ export const STATIC_NAV: NavSection[] = [
     ],
   },
   {
+    id: 'platform',
     titleKey: 'common:nav.platform',
     items: [{ to: '/modules', labelKey: 'common:nav.modules', icon: IconApps, permission: P.MODULE_LIST }],
   },

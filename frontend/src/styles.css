@@ -24,6 +24,28 @@ body {
   color: var(--mantine-color-dimmed);
 }
 
+.olympus-nav-toggle {
+  display: block;
+  width: 100%;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+.olympus-nav-toggle:hover {
+  color: var(--mantine-color-text);
+}
+
+.olympus-nav-toggle:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.olympus-nav-module {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mantine-color-text);
+}
+
 .olympus-sortable {
   cursor: pointer;
   user-select: none;
