@@ -16,7 +16,7 @@ Permissions: `EXAMPLE_TASK_READ`, `EXAMPLE_TASK_WRITE`, `EXAMPLE_TASK_DELETE`. A
 This folder is self-contained: copy it anywhere (or into its own Git repository) and it still builds and runs.
 It is its own Compose project (`olympus-example-module`), so these commands never touch the platform or other modules.
 
-Start the Olympus platform first (it creates the external Docker network `olympus-net` and the `auth-service` that publishes JWKS). Then, from this folder:
+Start the Olympus platform first (`docker compose up -d --build` in the Olympus repository root — see the [root README](../../README.md#run-it-docker-the-default)); it creates the external Docker network `olympus-net` and the `auth-service` that publishes JWKS. Then, from this folder (in this repo or anywhere else):
 
 ```bash
 docker compose up -d --build      # start, or update after a code change (rebuilds and recreates only this module)
@@ -29,9 +29,25 @@ From another directory: `docker compose -f /path/to/example-module/docker-compos
 
 If you see `network olympus-net declared as external, but could not be found`, the platform is not running yet: start it and run the command again.
 
-The container listens on port **8090** (`MODULE_HOST_PORT` changes the host port). It expects `OLYMPUS_JWKS_URI=http://auth-service:8081/.well-known/jwks.json` and `OLYMPUS_ISSUER=olympus` (both defaulted in `docker-compose.yml`).
+How the platform itself is started (and the full module flow) is in the [root README](../../README.md#run-it-docker-the-default).
 
-Health: `GET http://localhost:8090/actuator/health/liveness`.
+### Access only through Olympus
+
+The container listens on **8090** inside `olympus-net` and **publishes no host port**: `http://localhost:8090` does not answer, by design.
+Screens and data are reached only through the platform: the shell (`http://localhost:3000`, iframe at `/m/example/...`) and the gateway route `/api/modules/example/**`.
+The registry fetches `http://example-module:8090/.well-known/module-manifest` and probes `/actuator/health` over the Docker network; the gateway proxies to the same address.
+
+It expects `OLYMPUS_JWKS_URI=http://auth-service:8081/.well-known/jwks.json` and `OLYMPUS_ISSUER=olympus` (both defaulted in `docker-compose.yml`).
+
+Health (inside the network): `docker compose exec example-module curl -fsS http://localhost:8090/actuator/health/liveness` (the compose `healthcheck` runs the same command).
+
+Debug only, **not the default**: `docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d` publishes `127.0.0.1:${MODULE_HOST_PORT:-8090}`. Run `docker compose up -d --force-recreate` to go back to the isolated default.
+
+### Data
+
+Tasks live **in memory** (lost on restart), partitioned by the token's `tenant`. This module has no datasource, no Flyway and never touches the platform databases.
+The platform stores only the registration: `registry-service` writes the module row and its permission catalog in `olympus_registry` (`module`, `module_permission`), and `auth-service` keeps permission grants to groups/users in `olympus_auth`.
+A real module that needs persistence brings **its own database** (its own container in this compose, database-per-service, [ADR 0006](../../docs/adr/0006-database-per-service.md)) and must **not** create tables or run migrations in any `olympus_*` database.
 
 While this module is stopped, only `/api/modules/example/**` fails (`503` problem JSON from the gateway), the registry shows it `DOWN`, and its page shows "Module offline". The rest of Olympus keeps working, and the module is back as soon as the container is up again.
 
@@ -63,6 +79,8 @@ curl -sS http://localhost:3000/api/modules/example/tasks \
 
 ## Copy this module
 
+Authoring rules and a ready-to-paste AI prompt: [docs/module-authoring.md](../../docs/module-authoring.md).
+
 The quickest way is the scaffold script in the Olympus repository, which does steps 1–3 for you:
 
 ```bash
@@ -77,4 +95,4 @@ By hand:
 4. Keep the stateless JWT resource server (JWKS + expected issuer) and the public paths `/.well-known/**`, `/ui/**` and `/actuator/health`.
    Also keep the `headers(...)` block that sends `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'`. Spring Security's default `DENY` stops the shell from showing the UI in its iframe.
 5. Keep the UI bridge: post `{type:"olympus:ready"}` on load, accept `{type:"olympus:context"}` only from `window.parent`, and send later messages (token refresh, notify) to the origin of that context.
-6. Build a new image, join `olympus-net`, and register the new base URL.
+6. Build a new image, join `olympus-net` without publishing a host port, and register the new base URL.

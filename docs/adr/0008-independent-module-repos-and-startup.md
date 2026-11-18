@@ -19,6 +19,11 @@ restart or update one module without touching the platform or the other modules.
   `olympus-net` with that fixed name. Each module compose has its own project name
   (`name: olympus-<key>-module`) and joins `olympus-net` as an **external** network, so
   `docker compose up/down` in the module folder only affects that module.
+- **Reachable only through Olympus:** the module compose publishes no host port (`expose` only). The registry
+  (manifest + health) and the gateway reach it at `http://<key>-module:<port>` on `olympus-net`; users reach it
+  only through the shell and `/api/modules/<prefix>/**`. `docker-compose.debug.yml` is an opt-in override that
+  binds `127.0.0.1:<port>` for debugging. No header-based "came from the gateway" check is added: the gateway
+  sends no secret to modules today, so network isolation is the guard.
 - **Startup order:** platform first (it owns `olympus-net` and `auth-service`/JWKS), then each module, in any
   order. A module started before the platform fails with "network olympus-net not found"; start the
   platform and run the module command again.
