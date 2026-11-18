@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Anchor, Breadcrumbs, Group, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useDocumentTitle } from '@mantine/hooks';
+import { useBrandedTitle } from '../branding/usePlatformBranding';
 
 export interface Crumb {
   label: string;
@@ -21,7 +21,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   const { t } = useTranslation('common');
-  useDocumentTitle(`${title} · Olympus`);
+  useBrandedTitle(title);
   const crumbs: Crumb[] = [{ label: t('common:nav.home'), to: '/' }, ...(breadcrumbs ?? [])];
 
   return (

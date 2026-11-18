@@ -12,7 +12,9 @@ import { useAuth } from './auth/useAuth';
 import { BrandingContext } from './components/branding';
 import { dayjsLocaleFor } from './i18n';
 import { router } from './router';
-import { createAppTheme, resolvePrimaryColor } from './theme';
+import { getPalette } from './branding/palettes';
+import { useBaseDocumentTitle, usePlatformBranding } from './branding/usePlatformBranding';
+import { createAppTheme, createCssVariablesResolver, resolveTenantPrimary } from './theme';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'olympus.color-scheme' });
 
@@ -21,13 +23,22 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation('common');
   // Login page can preview a tenant's branding before authentication.
   const [loginTheme, setLoginTheme] = useState<string | null>(null);
-  const primary = resolvePrimaryColor(me?.tenant.theme ?? loginTheme);
-  const theme = useMemo(() => createAppTheme(primary), [primary]);
+  const { paletteId } = usePlatformBranding();
+  useBaseDocumentTitle();
+  const palette = getPalette(paletteId);
+  const tenantPrimary = resolveTenantPrimary(me?.tenant.theme ?? loginTheme);
+  const theme = useMemo(() => createAppTheme(palette, tenantPrimary), [palette, tenantPrimary]);
+  const cssVariablesResolver = useMemo(() => createCssVariablesResolver(palette), [palette]);
   const branding = useMemo(() => ({ setLoginTheme }), []);
 
   return (
     <BrandingContext.Provider value={branding}>
-      <MantineProvider theme={theme} colorSchemeManager={colorSchemeManager} defaultColorScheme="auto">
+      <MantineProvider
+        theme={theme}
+        cssVariablesResolver={cssVariablesResolver}
+        colorSchemeManager={colorSchemeManager}
+        defaultColorScheme="auto"
+      >
         <DatesProvider settings={{ locale: dayjsLocaleFor(i18n.resolvedLanguage ?? 'en') }}>
           <ModalsProvider labels={{ confirm: t('actions.confirm'), cancel: t('actions.cancel') }}>
             <Notifications position="top-right" limit={5} />

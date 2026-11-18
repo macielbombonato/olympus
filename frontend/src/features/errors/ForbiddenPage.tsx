@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useDocumentTitle } from '@mantine/hooks';
+import { useBrandedTitle } from '../../branding/usePlatformBranding';
 import { IconLock } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { ErrorScreen } from './ErrorScreen';
 
 export function ForbiddenPage() {
   const { t } = useTranslation(['errors', 'common']);
-  useDocumentTitle(`403 · Olympus`);
+  useBrandedTitle('403');
   return (
     <ErrorScreen
       code="403"

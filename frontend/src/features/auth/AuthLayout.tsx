@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Box, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { useDocumentTitle } from '@mantine/hooks';
 import { IconApps, IconLanguage, IconShieldCheck, IconUsersGroup } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useBrandedTitle, usePlatformBranding } from '../../branding/usePlatformBranding';
 import { Logo } from '../../components/Logo';
 import { ColorSchemeToggle, LanguageSwitcher } from '../../layout/HeaderControls';
 
@@ -28,7 +28,8 @@ function Illustration() {
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const { t } = useTranslation(['auth', 'common']);
-  useDocumentTitle(`${title} · Olympus`);
+  const { appName } = usePlatformBranding();
+  useBrandedTitle(title);
 
   const features = [
     { icon: IconShieldCheck, text: t('auth:layout.featureSecurity') },
@@ -44,14 +45,14 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         p={48}
         style={{
           background:
-            'linear-gradient(140deg, var(--mantine-primary-color-filled) 0%, var(--mantine-color-grape-7) 100%)',
+            'linear-gradient(140deg, var(--mantine-primary-color-7) 0%, var(--mantine-color-accent-8) 100%)',
           color: 'white',
         }}
       >
         <Stack justify="space-between" h="100%">
           <Group gap="xs">
             <Text fw={800} fz={22}>
-              Olympus
+              {appName}
             </Text>
           </Group>
           <Stack gap="lg" align="flex-start">

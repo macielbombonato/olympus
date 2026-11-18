@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { authApi } from '../../api/auth';
 import { getErrorMessage, getStatus } from '../../api/errors';
 import { useAuth } from '../../auth/useAuth';
+import { usePlatformBranding } from '../../branding/usePlatformBranding';
 import { useBranding } from '../../components/branding';
 import { AuthLayout } from './AuthLayout';
 
@@ -29,6 +30,7 @@ export function LoginPage() {
   const { t } = useTranslation(['auth', 'common']);
   const { login } = useAuth();
   const { setLoginTheme } = useBranding();
+  const { appName } = usePlatformBranding();
   const [params] = useSearchParams();
   const initialTenant = params.get('tenant') ?? '';
   const [advanced, setAdvanced] = useState(!!initialTenant);
@@ -82,7 +84,7 @@ export function LoginPage() {
   });
 
   return (
-    <AuthLayout title={t('auth:login.title')} subtitle={t('auth:login.subtitle')}>
+    <AuthLayout title={t('auth:login.title')} subtitle={t('auth:login.subtitle', { appName })}>
       <form onSubmit={submit} noValidate>
         <Stack gap="md">
           {error && (

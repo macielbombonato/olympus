@@ -4,6 +4,7 @@ import { useDisclosure, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { Link, Outlet, useMatch } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/useAuth';
+import { usePlatformBranding } from '../branding/usePlatformBranding';
 import { useAnalytics } from '../components/analytics';
 import { Logo } from '../components/Logo';
 import { ColorSchemeToggle, LanguageSwitcher, TenantSwitcher, UserMenu } from './HeaderControls';
@@ -15,6 +16,7 @@ const NAV_WIDTH_COLLAPSED = 72;
 export function AppLayout() {
   const { t } = useTranslation('common');
   const { me } = useAuth();
+  const { appName } = usePlatformBranding();
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure(false);
   const [collapsed, setCollapsed] = useLocalStorage<boolean>({
     key: 'olympus.sidebar.collapsed',
@@ -56,7 +58,7 @@ export function AppLayout() {
               size="sm"
               aria-label={mobileOpened ? t('common:nav.closeMenu') : t('common:nav.openMenu')}
             />
-            <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }} aria-label="Olympus">
+            <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }} aria-label={appName}>
               <Logo />
             </Link>
           </Group>

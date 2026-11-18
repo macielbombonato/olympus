@@ -364,3 +364,10 @@ export interface CustomFieldValue {
   fieldId: string;
   value: string | null;
 }
+
+export interface Branding {
+  appName: string;
+  paletteId: string;
+}
+
+export type BrandingRequest = Branding;

@@ -13,7 +13,7 @@ import {
   Tooltip,
   useComputedColorScheme,
 } from '@mantine/core';
-import { useDocumentTitle } from '@mantine/hooks';
+import { useBrandedTitle } from '../branding/usePlatformBranding';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconPlugConnected, IconPlugConnectedX, IconRefresh } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -99,7 +99,7 @@ function ModuleFrame({ module, uiUrl, subpath }: { module: UiModule; uiUrl: stri
   const origin = useMemo(() => resolveModuleOrigin(uiUrl, window.location.href), [uiUrl]);
   const src = buildIframeSrc(uiUrl, subpath);
   const activeItem = module.menuItems.find((mi) => normalizeSubpath(mi.path) === subpath.split('/')[0]);
-  useDocumentTitle(`${activeItem ? menuItemLabel(module.key, activeItem) : module.name} · Olympus`);
+  useBrandedTitle(activeItem ? menuItemLabel(module.key, activeItem) : module.name);
 
   // Latest values for the (stable) message handler.
   const latest = useRef({ me, subpath, colorScheme, lang: i18n.resolvedLanguage ?? i18n.language });

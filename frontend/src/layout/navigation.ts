@@ -1,5 +1,6 @@
 import {
   IconApps,
+  IconPalette,
   IconBuildingSkyscraper,
   IconForms,
   IconHistory,
@@ -41,6 +42,9 @@ export const STATIC_NAV: NavSection[] = [
   {
     id: 'platform',
     titleKey: 'common:nav.platform',
-    items: [{ to: '/modules', labelKey: 'common:nav.modules', icon: IconApps, permission: P.MODULE_LIST }],
+    items: [
+      { to: '/modules', labelKey: 'common:nav.modules', icon: IconApps, permission: P.MODULE_LIST },
+      { to: '/branding', labelKey: 'common:nav.branding', icon: IconPalette, permission: P.BRANDING_MANAGE },
+    ],
   },
 ];

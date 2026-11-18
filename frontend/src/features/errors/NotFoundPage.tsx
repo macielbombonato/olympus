@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useDocumentTitle } from '@mantine/hooks';
+import { useBrandedTitle } from '../../branding/usePlatformBranding';
 import { IconMapSearch } from '@tabler/icons-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,7 @@ import { ErrorScreen } from './ErrorScreen';
 export function NotFoundPage({ fullHeight = false }: { fullHeight?: boolean }) {
   const { t } = useTranslation(['errors', 'common']);
   const navigate = useNavigate();
-  useDocumentTitle(`404 · Olympus`);
+  useBrandedTitle('404');
   return (
     <ErrorScreen
       code="404"
