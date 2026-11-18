@@ -1,15 +1,25 @@
+# Example module — its own Compose project, independent from the platform.
+# Start the platform first (it creates the external network "olympus-net" and auth-service), then from this folder:
+#   docker compose up -d --build      # start / update
+#   docker compose logs -f            # logs
+#   docker compose down               # stop (the platform and other modules keep running)
+name: olympus-example-module
+
 services:
   example-module:
     build: .
-    image: olympus/example-module:latest
+    image: olympus/example-module:${MODULE_VERSION:-latest}
     container_name: example-module
+    restart: unless-stopped
     environment:
-      OLYMPUS_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      OLYMPUS_JWKS_URI: ${OLYMPUS_JWKS_URI:-http://auth-service:8081/.well-known/jwks.json}
+      OLYMPUS_ISSUER: ${OLYMPUS_ISSUER:-olympus}
     ports:
-      - "8090:8090"
+      - "${MODULE_HOST_PORT:-8090}:8090"
     networks:
       - olympus-net
 
 networks:
   olympus-net:
+    name: olympus-net
     external: true
