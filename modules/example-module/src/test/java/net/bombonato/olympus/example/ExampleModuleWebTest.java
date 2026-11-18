@@ -1,7 +1,9 @@
 package net.bombonato.olympus.example;
 
+import static net.bombonato.olympus.example.TestTokens.TENANT_A;
+import static net.bombonato.olympus.example.TestTokens.token;
 import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -10,28 +12,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import net.bombonato.olympus.example.config.SecurityConfig;
-import net.bombonato.olympus.example.manifest.ManifestController;
-import net.bombonato.olympus.example.security.ExamplePermissionChecker;
-import net.bombonato.olympus.example.task.TaskController;
-import net.bombonato.olympus.example.task.TaskStore;
-import net.bombonato.olympus.example.task.WhoAmIController;
+import net.bombonato.olympus.sdk.platform.PlatformClient;
+import net.bombonato.olympus.sdk.platform.TenantInfo;
+import net.bombonato.olympus.sdk.platform.UserProfile;
 
-@WebMvcTest(controllers = {TaskController.class, ManifestController.class, WhoAmIController.class})
-@Import({SecurityConfig.class, ExamplePermissionChecker.class, TaskStore.class})
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
 class ExampleModuleWebTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private PlatformClient platform;
 
     @Test
     void manifestIsPublicAndMatchesTheContract() throws Exception {
@@ -90,9 +95,17 @@ class ExampleModuleWebTest {
     }
 
     @Test
+    void readingRequiresThePermission() throws Exception {
+        mockMvc.perform(get("/tasks").with(token(TENANT_A, false)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Access denied"));
+        mockMvc.perform(get("/whoami").with(token(TENANT_A, false))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void postTaskIsForbiddenWithoutWritePermission() throws Exception {
         mockMvc.perform(post("/tasks")
-                        .with(token("tenant-denied", false, "EXAMPLE_TASK_READ"))
+                        .with(token(TENANT_A, false, "EXAMPLE_TASK_READ"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Buy milk\"}"))
                 .andExpect(status().isForbidden())
@@ -103,19 +116,30 @@ class ExampleModuleWebTest {
     @Test
     void postTaskIsCreatedWithWritePermission() throws Exception {
         mockMvc.perform(post("/tasks")
-                        .with(token("tenant-write", false, "EXAMPLE_TASK_WRITE"))
+                        .with(token(TENANT_A, false, "EXAMPLE_TASK_WRITE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Buy milk\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("Buy milk"))
                 .andExpect(jsonPath("$.done").value(false))
-                .andExpect(jsonPath("$.createdBy").value("ada"));
+                .andExpect(jsonPath("$.createdBy").value("ada"))
+                .andExpect(jsonPath("$.createdById").value(TestTokens.ADA.toString()));
+    }
+
+    @Test
+    void blankTitleIsRejected() throws Exception {
+        mockMvc.perform(post("/tasks")
+                        .with(token(TENANT_A, false, "EXAMPLE_TASK_WRITE"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.title").exists());
     }
 
     @Test
     void rootBypassesTheWritePermission() throws Exception {
         mockMvc.perform(post("/tasks")
-                        .with(token("tenant-root", true))
+                        .with(token(TENANT_A, true))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Root task\"}"))
                 .andExpect(status().isCreated())
@@ -125,19 +149,25 @@ class ExampleModuleWebTest {
 
     @Test
     void whoamiEchoesTheToken() throws Exception {
-        mockMvc.perform(get("/whoami").with(token("default", true, "EXAMPLE_TASK_READ")))
+        mockMvc.perform(get("/whoami").with(token(TENANT_A, true, "EXAMPLE_TASK_READ")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("ada"))
-                .andExpect(jsonPath("$.tenant").value("default"))
+                .andExpect(jsonPath("$.tenant").value("tenant-a"))
+                .andExpect(jsonPath("$.tenantId").value(TENANT_A.toString()))
                 .andExpect(jsonPath("$.root").value(true))
                 .andExpect(jsonPath("$.perms[0]").value("EXAMPLE_TASK_READ"));
     }
 
-    private static JwtRequestPostProcessor token(String tenant, boolean root, String... perms) {
-        return jwt().jwt(builder -> builder
-                .claim("username", "ada")
-                .claim("tenant", tenant)
-                .claim("root", root)
-                .claim("perms", List.of(perms)));
+    @Test
+    void contextComesFromThePlatformClient() throws Exception {
+        TenantInfo tenant = new TenantInfo(TENANT_A, "tenant-a", "Tenant A", "teal");
+        when(platform.currentTenant()).thenReturn(tenant);
+        when(platform.currentUser()).thenReturn(new UserProfile(UUID.randomUUID(), "ada", "Ada", "ada@x.io", "pt-BR",
+                null, false, List.of("EXAMPLE_TASK_READ"), List.of("Staff"), tenant));
+
+        mockMvc.perform(get("/context").with(token(TENANT_A, false, "EXAMPLE_TASK_READ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenant.name").value("Tenant A"))
+                .andExpect(jsonPath("$.user.locale").value("pt-BR"));
     }
 }

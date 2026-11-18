@@ -20,7 +20,7 @@
       tenant: "Tenant",
       permissions: "EXAMPLE permissions",
       none: "None",
-      module: "Example Tasks is a demo plugin. It keeps a private task list for the tenant in the access token.",
+      module: "Example Tasks is a demo plugin. It stores tasks in its own database, isolated per tenant (the tenant you are signed into).",
       version: "Version",
       root: "Root access bypasses permission checks."
     },
@@ -44,7 +44,7 @@
       tenant: "Tenant",
       permissions: "Permissões EXAMPLE",
       none: "Nenhuma",
-      module: "Example Tasks é um plugin de demonstração. Ele guarda uma lista de tarefas privada do tenant do token.",
+      module: "Example Tasks é um plugin de demonstração. Ele guarda as tarefas no seu próprio banco de dados, isoladas por tenant (o tenant em que você entrou).",
       version: "Versão",
       root: "O acesso root ignora as verificações de permissão."
     }

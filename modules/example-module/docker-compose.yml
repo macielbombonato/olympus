@@ -1,25 +1,58 @@
-# Example module — its own Compose project, independent from the platform.
+# Example module — its own Compose project, independent from the platform, WITH ITS OWN DATABASE.
 # Start the platform first (it creates the external network "olympus-net" and auth-service), then from this folder:
-#   docker compose up -d --build      # start / update
-#   docker compose logs -f            # logs
-#   docker compose down               # stop (the platform and other modules keep running)
+#   cp .env.example .env              # module DB credentials (dev defaults) and base URL
+#   docker compose up -d --build      # start / update (module + its PostgreSQL)
+#   docker compose logs -f example-module   # look for "Register in Olympus with base URL: ..."
+#   docker compose down               # stop (data stays in the volume example-db-data; `down -v` deletes it)
 #
-# No host port is published: the module is reachable only on "olympus-net" (registry and gateway call
-# http://example-module:8090). Users reach it through the Olympus frontend/gateway at /api/modules/example/**.
+# Networks:
+#   - example-private: internal network shared ONLY by example-module and example-db. The database is not on
+#     olympus-net, so the platform and other modules cannot reach it, and it publishes no host port.
+#   - olympus-net (external): the module app only, so registry/gateway call http://example-module:8090.
 # Debug only (NOT the default): docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d --build
 name: olympus-example-module
 
 services:
+  example-db:
+    image: postgres:17-alpine
+    container_name: example-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-example}
+      POSTGRES_USER: ${DB_USER:-example}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dev-only-change-me}
+    volumes:
+      - example-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - example-private
+
   example-module:
-    build: .
+    build:
+      context: .
+      # olympus-module-sdk built from source (see Dockerfile). Outside the Olympus repo set OLYMPUS_SDK_DIR in .env.
+      additional_contexts:
+        olympus-sdk: ${OLYMPUS_SDK_DIR:-../../platform/olympus-module-sdk}
     image: olympus/example-module:${MODULE_VERSION:-latest}
     container_name: example-module
     restart: unless-stopped
     environment:
+      DB_URL: jdbc:postgresql://example-db:5432/${DB_NAME:-example}
+      DB_USERNAME: ${DB_USER:-example}
+      DB_PASSWORD: ${DB_PASSWORD:-dev-only-change-me}
       OLYMPUS_JWKS_URI: ${OLYMPUS_JWKS_URI:-http://auth-service:8081/.well-known/jwks.json}
       OLYMPUS_ISSUER: ${OLYMPUS_ISSUER:-olympus}
+      OLYMPUS_PLATFORM_URL: ${OLYMPUS_PLATFORM_URL:-http://auth-service:8081}
+      OLYMPUS_MODULE_BASE_URL: ${OLYMPUS_MODULE_BASE_URL:-http://example-module:8090}
     expose:
       - "8090"
+    depends_on:
+      example-db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health/liveness"]
       interval: 30s
@@ -28,8 +61,16 @@ services:
       retries: 3
     networks:
       - olympus-net
+      - example-private
+
+volumes:
+  example-db-data:
+    name: example-db-data
 
 networks:
   olympus-net:
     name: olympus-net
     external: true
+  example-private:
+    name: example-private
+    internal: true

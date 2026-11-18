@@ -15,29 +15,35 @@
     <artifactId>example-module</artifactId>
     <version>1.0.0</version>
     <name>Olympus :: Example Module</name>
-    <description>Standalone demo plugin: tasks API, manifest and host UI bridge</description>
+    <description>Standalone demo plugin: tenant-scoped tasks in its own PostgreSQL, built on olympus-module-sdk</description>
 
     <properties>
         <java.version>21</java.version>
+        <olympus-module-sdk.version>1.0.0</olympus-module-sdk.version>
     </properties>
 
+    <!--
+      Where olympus-module-sdk comes from (docs/adr/0009):
+        - local: `mvn -f <olympus>/platform/olympus-module-sdk/pom.xml install` (found in ~/.m2, no repository needed);
+        - CI / Docker without the Olympus sources: GitHub Packages below (needs a token in settings.xml, server id "olympus").
+    -->
+    <repositories>
+        <repository>
+            <id>olympus</id>
+            <url>https://maven.pkg.github.com/macielbombonato/olympus</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+    </repositories>
+
     <dependencies>
+        <!-- Security (JWT, tenant, permissions), tenant-scoped JPA, Flyway + PostgreSQL, manifest, platform client. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <groupId>net.bombonato.olympus</groupId>
+            <artifactId>olympus-module-sdk</artifactId>
+            <version>${olympus-module-sdk.version}</version>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
-        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -48,7 +54,13 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- WebMvcTest touches Mockito; the subclass maker does not need a JVM agent. -->
+        <!-- Tests run the real Flyway migrations on H2 in PostgreSQL mode; production is PostgreSQL only. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- WebMvc tests touch Mockito; the subclass maker does not need a JVM agent. -->
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-subclass</artifactId>
