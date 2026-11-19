@@ -19,12 +19,14 @@ import {
 import { isEmail, useForm } from '@mantine/form';
 import { useQuery } from '@tanstack/react-query';
 import { IconCamera, IconCrown, IconDeviceFloppy, IconKey } from '@tabler/icons-react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { authApi } from '../../api/auth';
+import { authApi, tenantsApi } from '../../api/auth';
 import { coreApi } from '../../api/core';
 import { getFieldErrors, getStatus } from '../../api/errors';
 import { qk, queryClient } from '../../api/queryClient';
 import type { CustomField } from '../../api/types';
+import { canMoveUsersBetweenTenants } from '../../auth/permissions';
 import { useMe } from '../../auth/useAuth';
 import { CustomFieldInput, validateCustomFields } from '../../components/CustomFieldInput';
 import { Detail } from '../../components/Detail';
@@ -32,6 +34,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { MIN_PASSWORD_LENGTH, PasswordStrength } from '../../components/PasswordStrength';
 import { RelativeTime } from '../../components/RelativeTime';
 import { UserAvatar } from '../../components/UserAvatar';
+import { activeTenants } from '../tenants/activeTenants';
 import { changeLanguage, isSupportedLanguage, LANGUAGES } from '../../i18n';
 import { notifyError, notifySuccess } from '../../lib/notify';
 
@@ -93,9 +96,7 @@ function AvatarCard() {
         </Badge>
       </Stack>
       <Stack gap="sm" mt="lg">
-        <Detail label={t('profile:fields.tenant')}>
-          {me.tenant.name} ({me.tenant.key})
-        </Detail>
+        <TenantHome />
         <Detail label={t('profile:stats.signInCount')}>{me.signInCount}</Detail>
         <Detail label={t('profile:stats.lastSignIn')}>
           <RelativeTime value={me.lastSignInAt} size="sm" />
@@ -107,6 +108,93 @@ function AvatarCard() {
         </Detail>
       </Stack>
     </Card>
+  );
+}
+
+function TenantHome() {
+  const { t } = useTranslation(['profile', 'users', 'common']);
+  const navigate = useNavigate();
+  const { me, applyTokenResponse, reloadMe, logout } = useMe();
+  const canMove = canMoveUsersBetweenTenants(me);
+  const tenantsQuery = useQuery({
+    queryKey: qk.tenantsAll,
+    queryFn: tenantsApi.all,
+    enabled: canMove,
+  });
+  const [tenantId, setTenantId] = useState(me.tenant.id);
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    setTenantId(me.tenant.id);
+  }, [me.tenant.id]);
+  const options = useMemo(
+    () => activeTenants(tenantsQuery.data).map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.key})` })),
+    [tenantsQuery.data],
+  );
+  const changing = canMove && tenantId !== '' && tenantId !== me.tenant.id;
+
+  const move = async () => {
+    setMoving(true);
+    let moved = false;
+    try {
+      await authApi.updateMe({
+        name: me.name,
+        email: me.email,
+        mobile: me.mobile,
+        locale: me.locale,
+        avatarFileId: me.avatarFileId,
+        tenantId,
+      });
+      moved = true;
+      const session = await authApi.reissueSession();
+      applyTokenResponse(session);
+      queryClient.removeQueries();
+      await reloadMe();
+      notifySuccess(t('users:form.tenantMoved', { name: session.user.name, tenant: session.user.tenant.name }));
+      navigate('/');
+    } catch (e) {
+      if (moved) {
+        notifyError(e, t('users:form.tenantSessionError'));
+        await logout();
+      } else {
+        notifyError(e);
+      }
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  if (!canMove) {
+    return (
+      <Detail label={t('profile:fields.tenant')}>
+        {me.tenant.name} ({me.tenant.key})
+      </Detail>
+    );
+  }
+
+  return (
+    <Stack gap="sm">
+      <Select
+        label={t('users:form.tenantMove')}
+        description={t('profile:moveTenantHint')}
+        searchable
+        allowDeselect={false}
+        nothingFoundMessage={t('common:table.noResults')}
+        disabled={tenantsQuery.isLoading || moving}
+        data={options}
+        value={options.some((option) => option.value === tenantId) ? tenantId : null}
+        onChange={(value) => {
+          if (value) setTenantId(value);
+        }}
+      />
+      {changing && (
+        <>
+          <Alert color="yellow">{t('profile:moveTenantConfirm')}</Alert>
+          <Button loading={moving} onClick={() => void move()}>
+            {t('profile:moveTenant')}
+          </Button>
+        </>
+      )}
+    </Stack>
   );
 }
 

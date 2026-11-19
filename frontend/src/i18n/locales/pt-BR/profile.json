@@ -8,6 +8,9 @@
     "locale": "Idioma",
     "tenant": "Tenant"
   },
+  "moveTenant": "Mover",
+  "moveTenantHint": "Grupos e permissões diretas permanecem. Sua sessão continua no novo tenant e a identidade visual atualiza na hora.",
+  "moveTenantConfirm": "Esta é a sua conta. Ao mover, esta sessão é renovada no novo tenant.",
   "form": { "title": "Informações pessoais" },
   "avatar": {
     "change": "Trocar foto",

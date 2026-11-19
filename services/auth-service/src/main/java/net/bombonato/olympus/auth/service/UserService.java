@@ -166,6 +166,18 @@ public class UserService {
         return toResponse(user);
     }
 
+    /**
+     * Moves {@code user}'s home tenant when {@code requestedTenantId} is a different active tenant.
+     * Omitted or unchanged ids do nothing. Groups, direct permissions and the account itself are left as they are.
+     * Callers without {@code TENANT_LIST} and {@code TENANT_EDIT} get 403 (root bypasses).
+     */
+    public void moveHomeTenant(OlympusPrincipal caller, AppUser user, UUID requestedTenantId) {
+        Tenant destination = resolveMoveTarget(caller, user, requestedTenantId);
+        if (destination != null) {
+            moveToTenant(caller, user, destination);
+        }
+    }
+
     /** Whether the caller can list AND edit tenants (root always can). Gate of the tenant move. */
     public static boolean mayMoveTenants(OlympusPrincipal caller) {
         return caller.has(MOVE_PERMISSION_VIEW) && caller.has(MOVE_PERMISSION_EDIT);
@@ -182,9 +194,6 @@ public class UserService {
         }
         if (!mayMoveTenants(caller)) {
             throw ApiException.forbidden("Moving a user to another tenant requires " + MOVE_PERMISSION_VIEW + " and " + MOVE_PERMISSION_EDIT);
-        }
-        if (user.isSystemUser()) {
-            throw ApiException.forbidden("rootuser cannot be moved to another tenant");
         }
         Tenant target = tenants.findById(requestedTenantId).orElseThrow(() -> ApiException.notFound("Tenant"));
         if (target.getStatus() != RecordStatus.ACTIVE) {

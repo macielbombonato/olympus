@@ -163,6 +163,35 @@ class AuthServiceTest {
         }
     }
 
+    @Test
+    void reissueHomeSessionWorksForRootuserAfterMovingToAnotherTenant() {
+        Tenant acme = new Tenant();
+        acme.setId(UUID.randomUUID());
+        acme.setKey("acme");
+        acme.setName("Acme");
+        acme.setStatus(RecordStatus.ACTIVE);
+        user.setUsername("rootuser");
+        user.setSystemUser(true);
+        user.setTenant(acme);
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        // The access token still names the previous tenant; reissue must follow the account's new home.
+        var principal = new net.bombonato.olympus.common.security.OlympusPrincipal(user.getId(), "rootuser", "Root",
+                "root@olympus.local", "default", tenant.getId(), true, java.util.Set.of(), java.util.List.of("Root Group"), "en");
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.TestingAuthenticationToken(principal, null));
+        try {
+            var response = service.reissueHomeSession("10.0.0.1", "junit");
+
+            assertThat(response.user().root()).isTrue();
+            assertThat(response.user().username()).isEqualTo("rootuser");
+            assertThat(response.user().tenant().key()).isEqualTo("acme");
+            verify(refreshTokens).issue(eq(user.getId()), eq(acme.getId()), nullable(UUID.class), any(), any(),
+                    nullable(String.class), nullable(String.class));
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
     private String message(String username, String password, String tenantKey) {
         try {
             service.login(username, password, tenantKey, "127.0.0.1", "junit");

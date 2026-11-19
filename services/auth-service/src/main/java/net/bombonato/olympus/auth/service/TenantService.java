@@ -53,9 +53,10 @@ public class TenantService {
         return PageResponse.of(result, this::toResponse);
     }
 
+    /** Active tenants, by name. Locked tenants stay on {@link #list} (the administration screen). */
     @Transactional(readOnly = true)
     public java.util.List<TenantResponse> all() {
-        return tenants.findAllByOrderByNameAsc().stream().map(this::toResponse).toList();
+        return tenants.findAllByStatusOrderByNameAsc(RecordStatus.ACTIVE).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)

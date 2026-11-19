@@ -39,7 +39,6 @@
     "tenantMoveHint": "Groups and direct permissions are kept. All of the user's sessions are revoked, so they must sign in again.",
     "tenantMoveSelfHint": "This is your own account: after saving, your session is renewed in the new tenant.",
     "tenantReadOnlyHint": "Only people who can view and edit tenants can move a user to another tenant.",
-    "tenantSystemHint": "The system user cannot be moved to another tenant.",
     "tenantMoved": "{{name}} was moved to {{tenant}}",
     "tenantSessionError": "The user was moved, but your session could not be renewed. Please sign in again."
   },

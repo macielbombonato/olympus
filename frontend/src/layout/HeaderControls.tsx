@@ -30,6 +30,7 @@ import { P } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import { getPalette } from '../branding/palettes';
 import { UserAvatar } from '../components/UserAvatar';
+import { activeTenants } from '../features/tenants/activeTenants';
 import { useSwitchTenant } from '../features/tenants/useSwitchTenant';
 import { LANGUAGES, changeLanguage, currentLanguage } from '../i18n';
 
@@ -108,6 +109,7 @@ export function TenantSwitcher() {
     queryKey: qk.tenantsAll,
     queryFn: tenantsApi.all,
     enabled: canSwitch && hasPermission(P.TENANT_LIST),
+    select: activeTenants,
   });
   if (!me) return null;
 

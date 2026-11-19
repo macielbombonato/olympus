@@ -11,5 +11,11 @@ public record UpdateMeRequest(
         @NotBlank @Email @Size(max = 320) String email,
         @Size(max = 40) String mobile,
         @Size(max = 16) String locale,
-        UUID avatarFileId) {
+        UUID avatarFileId,
+        /**
+         * Destination home tenant. Omitted or equal to the current one = no move.
+         * A different tenant requires TENANT_LIST + TENANT_EDIT (root bypasses) and the client must
+         * reissue the session afterwards; groups and direct permissions are not touched.
+         */
+        UUID tenantId) {
 }

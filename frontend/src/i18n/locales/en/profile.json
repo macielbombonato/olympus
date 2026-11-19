@@ -8,6 +8,9 @@
     "locale": "Language",
     "tenant": "Tenant"
   },
+  "moveTenant": "Move",
+  "moveTenantHint": "Groups and direct permissions stay. Your session continues in the new tenant, and branding updates immediately.",
+  "moveTenantConfirm": "This is your account. After you move, this session is renewed in the new tenant.",
   "form": { "title": "Personal information" },
   "avatar": {
     "change": "Change photo",

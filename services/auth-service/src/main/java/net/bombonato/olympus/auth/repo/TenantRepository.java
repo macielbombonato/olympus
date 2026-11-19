@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import net.bombonato.olympus.auth.domain.RecordStatus;
 import net.bombonato.olympus.auth.domain.Tenant;
 
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
@@ -18,7 +19,7 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
     boolean existsByKeyAndIdNot(String key, UUID id);
 
-    List<Tenant> findAllByOrderByNameAsc();
+    List<Tenant> findAllByStatusOrderByNameAsc(RecordStatus status);
 
     @Query("""
             select t from Tenant t

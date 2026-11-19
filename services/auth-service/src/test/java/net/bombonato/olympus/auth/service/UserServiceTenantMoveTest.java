@@ -157,17 +157,55 @@ class UserServiceTenantMoveTest {
     }
 
     @Test
-    void rootuserCannotBeMoved() {
-        AppUser rootuser = user("rootuser", home);
-        rootuser.setSystemUser(true);
-        when(users.findById(rootuser.getId())).thenReturn(Optional.of(rootuser));
+    void rootuserCanBeMovedByRootAndKeepsTheRootGroup() {
+        AppUser rootuser = rootuserWithRootGroup();
+        caller(UUID.randomUUID(), true);
+
+        var response = service.update(rootuser.getId(), moveRequest(rootuser, acme.getId()));
+
+        assertThat(response.tenantKey()).isEqualTo("acme");
+        assertThat(rootuser.getTenant()).isSameAs(acme);
+        assertThat(rootuser.isSystemUser()).isTrue();
+        assertThat(rootuser.getGroups()).extracting(PermissionGroup::getName).containsExactly("Root Group");
+        assertThat(rootuser.getPermissions()).containsExactly("USER_LIST");
+        verify(refreshTokens).revokeAllForUser(eq(rootuser.getId()), any());
+    }
+
+    @Test
+    void rootuserCanMoveThemselves() {
+        AppUser rootuser = rootuserWithRootGroup();
+        caller(rootuser.getId(), true);
+
+        service.update(rootuser.getId(), moveRequest(rootuser, acme.getId()));
+
+        assertThat(rootuser.getTenant()).isSameAs(acme);
+        assertThat(rootuser.getGroups()).extracting(PermissionGroup::getName).containsExactly("Root Group");
+        verify(refreshTokens).revokeAllForUser(eq(rootuser.getId()), any());
+    }
+
+    @Test
+    void movingRootuserRejectsAGroupOrPermissionChangeAndStaysPut() {
+        AppUser rootuser = rootuserWithRootGroup();
         caller(UUID.randomUUID(), true);
 
         assertThatThrownBy(() -> service.update(rootuser.getId(), request(rootuser, acme.getId())))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.FORBIDDEN);
-                    assertThat(e.getMessage()).contains("rootuser cannot be moved");
+                    assertThat(e.getMessage()).contains("groups and permissions");
                 });
+
+        assertThat(rootuser.getTenant()).isSameAs(home);
+        assertThat(rootuser.getGroups()).extracting(PermissionGroup::getName).containsExactly("Root Group");
+        verify(refreshTokens, never()).revokeAllForUser(any(), any());
+    }
+
+    @Test
+    void nonRootCallerStillCannotEditRootuser() {
+        AppUser rootuser = rootuserWithRootGroup();
+        caller(UUID.randomUUID(), false, "USER_VIEW_ALL_DATA", "USER_EDIT", "TENANT_LIST", "TENANT_EDIT");
+
+        assertThatThrownBy(() -> service.update(rootuser.getId(), moveRequest(rootuser, acme.getId())))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.FORBIDDEN));
 
         assertThat(rootuser.getTenant()).isSameAs(home);
         verify(refreshTokens, never()).revokeAllForUser(any(), any());
@@ -204,6 +242,27 @@ class UserServiceTenantMoveTest {
 
         assertForbidden(request(alice, acme.getId()));
         assertThat(alice.getTenant()).isSameAs(home);
+    }
+
+    private AppUser rootuserWithRootGroup() {
+        AppUser rootuser = user("rootuser", home);
+        rootuser.setSystemUser(true);
+        PermissionGroup rootGroup = new PermissionGroup();
+        rootGroup.setId(UUID.randomUUID());
+        rootGroup.setName("Root Group");
+        rootGroup.setRoot(true);
+        rootGroup.setSystemGroup(true);
+        rootuser.getGroups().add(rootGroup);
+        rootuser.getPermissions().add("USER_LIST");
+        when(users.findById(rootuser.getId())).thenReturn(Optional.of(rootuser));
+        when(groups.findByIdIn(List.of(rootGroup.getId()))).thenReturn(List.of(rootGroup));
+        return rootuser;
+    }
+
+    private UpdateUserRequest moveRequest(AppUser target, UUID tenantId) {
+        List<UUID> groupIds = target.getGroups().stream().map(PermissionGroup::getId).toList();
+        return new UpdateUserRequest(target.getName(), target.getEmail(), null, "en", groupIds,
+                List.copyOf(target.getPermissions()), null, tenantId);
     }
 
     private void assertForbidden(UpdateUserRequest request) {

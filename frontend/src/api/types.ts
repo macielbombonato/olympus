@@ -97,6 +97,8 @@ export interface UpdateMeRequest {
   mobile?: string | null;
   locale?: string | null;
   avatarFileId?: string | null;
+  /** Destination home tenant. Omitted or unchanged = no move; requires TENANT_LIST + TENANT_EDIT (else 403). */
+  tenantId?: string | null;
 }
 
 export interface User {
@@ -146,7 +148,7 @@ export interface UpdateUserRequest {
   groupIds: string[];
   permissions: string[];
   avatarFileId?: string | null;
-  /** Destination tenant; only honoured for callers with TENANT_LIST + TENANT_EDIT (else 403). */
+  /** Destination tenant; only honoured for callers with TENANT_LIST + TENANT_EDIT (else 403). rootuser may be moved. */
   tenantId?: string;
 }
 

@@ -28,15 +28,17 @@ public class MeService {
 
     private final UserRepository users;
     private final TenantRepository tenants;
+    private final UserService userService;
     private final PasswordEncoder encoder;
     private final PermissionResolver permissions;
     private final RefreshTokenService refreshTokens;
     private final AuditPublisher audit;
 
-    public MeService(UserRepository users, TenantRepository tenants, PasswordEncoder encoder,
+    public MeService(UserRepository users, TenantRepository tenants, UserService userService, PasswordEncoder encoder,
             PermissionResolver permissions, RefreshTokenService refreshTokens, AuditPublisher audit) {
         this.users = users;
         this.tenants = tenants;
+        this.userService = userService;
         this.encoder = encoder;
         this.permissions = permissions;
         this.refreshTokens = refreshTokens;
@@ -63,6 +65,8 @@ public class MeService {
         if (locale.length() > 16) {
             throw ApiException.badRequest("Locale is too long");
         }
+        // Reject a forbidden move before any profile field is written. Groups are not part of this request.
+        userService.moveHomeTenant(caller, user, request.tenantId());
         user.setName(request.name().trim());
         user.setEmail(email);
         user.setMobile(Texts.trimToNull(request.mobile()));

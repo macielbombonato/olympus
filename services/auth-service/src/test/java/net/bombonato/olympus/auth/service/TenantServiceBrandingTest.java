@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -19,6 +20,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import net.bombonato.olympus.auth.api.TenantRequest;
+import net.bombonato.olympus.auth.api.TenantResponse;
 import net.bombonato.olympus.auth.config.AuthProperties;
 import net.bombonato.olympus.auth.domain.RecordStatus;
 import net.bombonato.olympus.auth.domain.Tenant;
@@ -122,5 +124,17 @@ class TenantServiceBrandingTest {
         assertThat(service.publicBranding("").paletteId()).isEqualTo("olympus");
         assertThatThrownBy(() -> service.publicBranding("missing")).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> service.publicBranding("frozen")).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void allReturnsOnlyActiveTenants() {
+        Tenant acme = tenant("acme", "Acme", "olympus", RecordStatus.ACTIVE);
+        when(tenants.findAllByStatusOrderByNameAsc(RecordStatus.ACTIVE)).thenReturn(List.of(acme));
+        when(users.countByTenantId(acme.getId())).thenReturn(1L);
+
+        var listed = service.all();
+        assertThat(listed).extracting(TenantResponse::status).containsExactly("ACTIVE");
+        assertThat(listed).extracting(TenantResponse::key).containsExactly("acme");
+        verify(tenants).findAllByStatusOrderByNameAsc(RecordStatus.ACTIVE);
     }
 }

@@ -46,7 +46,7 @@ Effective permissions = union(direct user permissions, permissions of every ACTI
 | POST | `/auth/session/reissue` | authenticated | none — new session in the caller's home tenant (after a self tenant move) | `TokenResponse` |
 | POST | `/auth/switch-tenant` | `TENANT_MANAGER` | `{tenantId}` | `TokenResponse` |
 | GET  | `/me` | any | — | `Me` |
-| PUT  | `/me` | any | `{name, email, mobile, locale, avatarFileId}` | `Me` |
+| PUT  | `/me` | any | `{name, email, mobile, locale, avatarFileId, tenantId?}` | `Me` |
 | POST | `/me/password` | any | `{currentPassword, newPassword}` | 204 |
 | GET  | `/.well-known/jwks.json` | public | — | JWKS |
 | GET  | `/tenants/public/branding[?tenant={key}]` | public | branding for the login page (default tenant without `tenant`; 404 unknown/locked) | `Branding` |
@@ -74,7 +74,8 @@ Users are scoped to the caller's tenant unless the caller has `USER_VIEW_ALL_DAT
 #### Moving a user to another tenant
 `PUT /users/{id}` with a `tenantId` different from the user's current tenant moves the user. Omitted/`null`/same tenant = no move.
 - Caller must hold **`TENANT_LIST` and `TENANT_EDIT`** (root bypasses); otherwise `403` and nothing changes. Destination must exist (`404`) and be `ACTIVE` (`400`).
-- `rootuser` (system user) can never be moved (`403`).
+- `rootuser` may be moved by root (another root caller, or rootuser from **My profile**). The account is not deleted and group membership is not changed by the move. A request that also changes rootuser's groups or direct permissions is still `403`. Callers who are not root still cannot edit rootuser.
+- The same move is available on `PUT /me` with an optional `tenantId` (profile). Omitted or unchanged = no move. Groups and direct permissions are not part of that body, so they stay. The returned `Me.tenant` is still the session tenant until the client reissues.
 - Groups and direct permissions are platform-wide (not tenant-scoped) and are kept. Every refresh token of the moved user is revoked (their access token expires on its normal TTL). Audited as `MOVE_TENANT` (`from`, `to`, `by`).
 - Users with `TENANT_MANAGER` only switch *their own* working tenant (`/auth/switch-tenant`); that is a different feature.
 - After moving **themselves**, the client calls `POST /auth/session/reissue` (authenticated, no extra permission): new tokens in the caller's current home tenant (`TokenResponse`, audited `SESSION_REISSUE`).
@@ -102,7 +103,7 @@ Permissions: `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`; swi
 
 | Method | Path |
 |---|---|
-| GET | `/tenants?page&size&q` → `Page<Tenant>` ; `/tenants/all` → `Tenant[]` |
+| GET | `/tenants?page&size&q` → `Page<Tenant>` (administration: active and locked) ; `/tenants/all` → `Tenant[]` (**ACTIVE only**, for the move select and the header switcher) |
 | GET | `/tenants/{id}` |
 | POST | `/tenants` (body = Tenant fields + optional `smtpPassword`) |
 | PUT | `/tenants/{id}` |

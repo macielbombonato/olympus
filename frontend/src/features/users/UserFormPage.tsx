@@ -27,6 +27,7 @@ import { qk, queryClient } from '../../api/queryClient';
 import type { CustomField, User } from '../../api/types';
 import { canMoveUsersBetweenTenants, P } from '../../auth/permissions';
 import { useAuth } from '../../auth/useAuth';
+import { activeTenants } from '../tenants/activeTenants';
 import { CustomFieldInput, validateCustomFields } from '../../components/CustomFieldInput';
 import { PageHeader } from '../../components/PageHeader';
 import { PermissionPicker } from '../../components/PermissionPicker';
@@ -59,7 +60,7 @@ function UserForm({ user }: { user?: User }) {
   const navigate = useNavigate();
   const { me, hasPermission, applyTokenResponse, reloadMe, logout } = useAuth();
   const editing = !!user;
-  const canMoveTenant = editing && canMoveUsersBetweenTenants(me) && !user.systemUser;
+  const canMoveTenant = editing && canMoveUsersBetweenTenants(me);
   const [saving, setSaving] = useState(false);
 
   const groupsQuery = useQuery({ queryKey: qk.groupsAll, queryFn: groupsApi.all });
@@ -122,10 +123,8 @@ function UserForm({ user }: { user?: User }) {
 
   const tenantOptions = useMemo(
     () =>
-      (tenantsQuery.data ?? [])
-        .filter((tn) => tn.status === 'ACTIVE' || tn.id === user?.tenantId)
-        .map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.key})` })),
-    [tenantsQuery.data, user?.tenantId],
+      activeTenants(tenantsQuery.data).map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.key})` })),
+    [tenantsQuery.data],
   );
   const movingTenant = canMoveTenant && !!user && form.values.tenantId !== '' && form.values.tenantId !== user.tenantId;
   const movingSelf = movingTenant && user?.id === me?.id;
@@ -291,7 +290,7 @@ function UserForm({ user }: { user?: User }) {
                       {user.tenantName} ({user.tenantKey})
                     </Text>
                     <Text size="xs" c="dimmed" mt="xs">
-                      {user.systemUser ? t('users:form.tenantSystemHint') : t('users:form.tenantReadOnlyHint')}
+                      {t('users:form.tenantReadOnlyHint')}
                     </Text>
                   </>
                 )}

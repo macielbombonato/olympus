@@ -49,6 +49,7 @@ public class TenantController {
         return tenants.list(page, size, q);
     }
 
+    /** Active tenants only (move-user select and the header switcher). Administration uses {@link #list}. */
     @GetMapping("/all")
     @PreAuthorize("@perm.has('TENANT_LIST')")
     public List<TenantResponse> all() {
