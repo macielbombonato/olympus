@@ -26,7 +26,7 @@ import { SearchInput } from '../../components/SearchInput';
 import { usePagedQueryState } from '../../lib/usePagedQueryState';
 import { ActionBadge } from './auditUi';
 
-const COMMON_ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'LOCK', 'UNLOCK', 'SWITCH_TENANT', 'PASSWORD_RESET'];
+const COMMON_ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'LOCK', 'UNLOCK', 'SWITCH_TENANT', 'MOVE_TENANT', 'PASSWORD_RESET'];
 const COMMON_ENTITIES = ['User', 'Group', 'Tenant', 'Module', 'CustomField', 'File', 'Session'];
 
 function prettyDetails(details: string | null): string {

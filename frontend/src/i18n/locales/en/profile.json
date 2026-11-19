@@ -5,7 +5,8 @@
     "name": "Name",
     "email": "E-mail",
     "mobile": "Mobile",
-    "locale": "Language"
+    "locale": "Language",
+    "tenant": "Tenant"
   },
   "form": { "title": "Personal information" },
   "avatar": {

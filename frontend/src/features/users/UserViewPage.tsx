@@ -150,7 +150,7 @@ export function UserViewPage() {
               <Detail label={t('users:fields.email')}>{user.email}</Detail>
               <Detail label={t('users:fields.mobile')}>{user.mobile || '—'}</Detail>
               <Detail label={t('users:fields.locale')}>{user.locale || '—'}</Detail>
-              <Detail label={t('users:fields.tenant')}>{user.tenantKey}</Detail>
+              <Detail label={t('users:fields.tenant')}>{user.tenantName} ({user.tenantKey})</Detail>
               <Detail label={t('users:view.createdAt')}>{formatDateTime(user.createdAt)}</Detail>
               <Detail label={t('users:view.updatedAt')}>{formatDateTime(user.updatedAt)}</Detail>
             </Stack>

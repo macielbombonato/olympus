@@ -30,6 +30,8 @@ export const authApi = {
     api.post<void>(`${S}/password/reset`, { token, newPassword }),
   switchTenant: (tenantId: string) =>
     api.post<TokenResponse>(`${S}/switch-tenant`, { tenantId }).then((r) => r.data),
+  /** New session in the caller's home tenant (right after moving themselves to another tenant). */
+  reissueSession: () => api.post<TokenResponse>(`${S}/session/reissue`).then((r) => r.data),
   /** Public: branding of the tenant `key` (404 if unknown/locked), or of the default tenant without a key. */
   publicBranding: (key?: string) =>
     api

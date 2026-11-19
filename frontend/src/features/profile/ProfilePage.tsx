@@ -93,6 +93,9 @@ function AvatarCard() {
         </Badge>
       </Stack>
       <Stack gap="sm" mt="lg">
+        <Detail label={t('profile:fields.tenant')}>
+          {me.tenant.name} ({me.tenant.key})
+        </Detail>
         <Detail label={t('profile:stats.signInCount')}>{me.signInCount}</Detail>
         <Detail label={t('profile:stats.lastSignIn')}>
           <RelativeTime value={me.lastSignInAt} size="sm" />

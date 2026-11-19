@@ -32,7 +32,16 @@
     "customFields": "Informações adicionais",
     "noCustomFields": "Este tenant não possui campos personalizados.",
     "directPermissions": "Permissões diretas",
-    "directPermissionsHint": "Concedidas a este usuário além das permissões dos seus grupos."
+    "directPermissionsHint": "Concedidas a este usuário além das permissões dos seus grupos.",
+    "tenantTitle": "Tenant",
+    "tenantCurrent": "Pertence a",
+    "tenantMove": "Mover para outro tenant",
+    "tenantMoveHint": "Grupos e permissões diretas são mantidos. Todas as sessões do usuário são revogadas, então ele precisa entrar novamente.",
+    "tenantMoveSelfHint": "Esta é a sua própria conta: ao salvar, sua sessão é renovada no novo tenant.",
+    "tenantReadOnlyHint": "Somente quem pode ver e editar tenants pode mover um usuário para outro tenant.",
+    "tenantSystemHint": "O usuário de sistema não pode ser movido para outro tenant.",
+    "tenantMoved": "{{name}} foi movido para {{tenant}}",
+    "tenantSessionError": "O usuário foi movido, mas não foi possível renovar sua sessão. Entre novamente."
   },
   "view": {
     "root": "Root",

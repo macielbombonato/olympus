@@ -45,6 +45,11 @@ export function hasAnyPermission(
   return permissions.some((p) => subject.permissions.includes(p));
 }
 
+/** Moving a user to another tenant needs both listing and editing tenants (root always can). */
+export function canMoveUsersBetweenTenants(subject: PermissionSubject | null | undefined): boolean {
+  return hasPermission(subject, P.TENANT_LIST) && hasPermission(subject, P.TENANT_EDIT);
+}
+
 /** Effective permissions = direct ∪ permissions of every ACTIVE group (mirrors the backend rule). */
 export function effectivePermissions(
   direct: readonly string[],

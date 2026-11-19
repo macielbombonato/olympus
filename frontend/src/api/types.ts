@@ -111,6 +111,7 @@ export interface User {
   root: boolean;
   tenantId: string;
   tenantKey: string;
+  tenantName: string;
   groupIds: string[];
   groups: IdName[];
   permissions: string[];
@@ -145,6 +146,8 @@ export interface UpdateUserRequest {
   groupIds: string[];
   permissions: string[];
   avatarFileId?: string | null;
+  /** Destination tenant; only honoured for callers with TENANT_LIST + TENANT_EDIT (else 403). */
+  tenantId?: string;
 }
 
 export interface Group {

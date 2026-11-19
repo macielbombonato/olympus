@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Button,
   Card,
   Grid,
@@ -19,12 +20,12 @@ import { useQuery } from '@tanstack/react-query';
 import { IconDeviceFloppy, IconForms } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { groupsApi, usersApi } from '../../api/auth';
+import { authApi, groupsApi, tenantsApi, usersApi } from '../../api/auth';
 import { coreApi } from '../../api/core';
 import { getFieldErrors } from '../../api/errors';
 import { qk, queryClient } from '../../api/queryClient';
 import type { CustomField, User } from '../../api/types';
-import { P } from '../../auth/permissions';
+import { canMoveUsersBetweenTenants, P } from '../../auth/permissions';
 import { useAuth } from '../../auth/useAuth';
 import { CustomFieldInput, validateCustomFields } from '../../components/CustomFieldInput';
 import { PageHeader } from '../../components/PageHeader';
@@ -56,11 +57,13 @@ export function UserFormPage() {
 function UserForm({ user }: { user?: User }) {
   const { t } = useTranslation(['users', 'common']);
   const navigate = useNavigate();
-  const { hasPermission } = useAuth();
+  const { me, hasPermission, applyTokenResponse, reloadMe, logout } = useAuth();
   const editing = !!user;
+  const canMoveTenant = editing && canMoveUsersBetweenTenants(me) && !user.systemUser;
   const [saving, setSaving] = useState(false);
 
   const groupsQuery = useQuery({ queryKey: qk.groupsAll, queryFn: groupsApi.all });
+  const tenantsQuery = useQuery({ queryKey: qk.tenantsAll, queryFn: tenantsApi.all, enabled: canMoveTenant });
   const fieldsQuery = useQuery({ queryKey: qk.customFields, queryFn: coreApi.customFields });
   const valuesQuery = useQuery({
     queryKey: qk.customFieldValues(user?.id ?? ''),
@@ -96,6 +99,7 @@ function UserForm({ user }: { user?: User }) {
       locale: user?.locale ?? 'en',
       groupIds: user?.groupIds ?? [],
       permissions: user?.permissions ?? [],
+      tenantId: user?.tenantId ?? '',
     },
     validate: {
       username: (v) =>
@@ -116,6 +120,16 @@ function UserForm({ user }: { user?: User }) {
     return [...set];
   }, [form.values.groupIds, groupsQuery.data]);
 
+  const tenantOptions = useMemo(
+    () =>
+      (tenantsQuery.data ?? [])
+        .filter((tn) => tn.status === 'ACTIVE' || tn.id === user?.tenantId)
+        .map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.key})` })),
+    [tenantsQuery.data, user?.tenantId],
+  );
+  const movingTenant = canMoveTenant && !!user && form.values.tenantId !== '' && form.values.tenantId !== user.tenantId;
+  const movingSelf = movingTenant && user?.id === me?.id;
+
   const selectedRootGroup = groupsQuery.data?.some((g) => g.root && form.values.groupIds.includes(g.id));
 
   const submit = form.onSubmit(async (values) => {
@@ -134,7 +148,11 @@ function UserForm({ user }: { user?: User }) {
         permissions: values.permissions,
       };
       const saved = editing
-        ? await usersApi.update(user.id, { ...base, avatarFileId: user.avatarFileId })
+        ? await usersApi.update(user.id, {
+            ...base,
+            avatarFileId: user.avatarFileId,
+            ...(movingTenant ? { tenantId: values.tenantId } : {}),
+          })
         : await usersApi.create({ ...base, username: values.username.trim(), password: values.password });
 
       if (fields.length) {
@@ -150,7 +168,25 @@ function UserForm({ user }: { user?: User }) {
       await queryClient.invalidateQueries({ queryKey: ['users'] });
       await queryClient.invalidateQueries({ queryKey: qk.customFieldValues(saved.id) });
       notifySuccess(editing ? t('users:toast.updated', { name: saved.name }) : t('users:toast.created', { name: saved.name }));
-      navigate(hasPermission(P.USER_VIEW) ? `/users/${saved.id}` : '/users');
+      if (movingTenant) {
+        notifySuccess(t('users:form.tenantMoved', { name: saved.name, tenant: saved.tenantName }));
+      }
+      if (movingSelf) {
+        // The move revoked our refresh tokens and the access token still names the old tenant: renew the session.
+        try {
+          applyTokenResponse(await authApi.reissueSession());
+          queryClient.removeQueries();
+          await reloadMe();
+          navigate('/');
+        } catch (e) {
+          notifyError(e, t('users:form.tenantSessionError'));
+          await logout();
+        }
+        return;
+      }
+      // A caller who cannot see other tenants' users no longer sees the moved user.
+      const stillVisible = !movingTenant || hasPermission(P.USER_VIEW_ALL_DATA);
+      navigate(hasPermission(P.USER_VIEW) && stillVisible ? `/users/${saved.id}` : '/users');
     } catch (e) {
       form.setErrors(getFieldErrors(e));
       notifyError(e);
@@ -223,6 +259,45 @@ function UserForm({ user }: { user?: User }) {
 
         <Grid.Col span={{ base: 12, lg: 5 }}>
           <Stack gap="lg">
+            {editing && (
+              <Card padding="lg">
+                <Title order={4} mb="md">
+                  {t('users:form.tenantTitle')}
+                </Title>
+                {canMoveTenant ? (
+                  <>
+                    <Select
+                      label={t('users:form.tenantMove')}
+                      description={t('users:form.tenantMoveHint')}
+                      searchable
+                      allowDeselect={false}
+                      nothingFoundMessage={t('common:table.noResults')}
+                      disabled={tenantsQuery.isLoading}
+                      data={tenantOptions}
+                      {...form.getInputProps('tenantId')}
+                    />
+                    {movingSelf && (
+                      <Alert color="yellow" mt="sm">
+                        {t('users:form.tenantMoveSelfHint')}
+                      </Alert>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Text size="xs" tt="uppercase" fw={700} c="dimmed">
+                      {t('users:form.tenantCurrent')}
+                    </Text>
+                    <Text size="sm" mt={2}>
+                      {user.tenantName} ({user.tenantKey})
+                    </Text>
+                    <Text size="xs" c="dimmed" mt="xs">
+                      {user.systemUser ? t('users:form.tenantSystemHint') : t('users:form.tenantReadOnlyHint')}
+                    </Text>
+                  </>
+                )}
+              </Card>
+            )}
+
             <Card padding="lg">
               <Title order={4} mb="md">
                 {t('users:form.groups')}

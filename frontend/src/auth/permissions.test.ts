@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectivePermissions, hasAnyPermission, hasPermission } from './permissions';
+import { canMoveUsersBetweenTenants, effectivePermissions, hasAnyPermission, hasPermission } from './permissions';
 
 describe('hasPermission', () => {
   it('denies when there is no subject', () => {
@@ -42,5 +42,19 @@ describe('effectivePermissions', () => {
       ],
     );
     expect(result).toEqual(['GROUP_LIST', 'USER_LIST']);
+  });
+});
+
+describe('canMoveUsersBetweenTenants', () => {
+  it('needs both TENANT_LIST and TENANT_EDIT', () => {
+    expect(canMoveUsersBetweenTenants({ root: false, permissions: ['TENANT_LIST', 'TENANT_EDIT'] })).toBe(true);
+    expect(canMoveUsersBetweenTenants({ root: false, permissions: ['TENANT_LIST'] })).toBe(false);
+    expect(canMoveUsersBetweenTenants({ root: false, permissions: ['TENANT_EDIT'] })).toBe(false);
+    expect(canMoveUsersBetweenTenants({ root: false, permissions: ['TENANT_MANAGER', 'USER_EDIT'] })).toBe(false);
+    expect(canMoveUsersBetweenTenants(null)).toBe(false);
+  });
+
+  it('is always allowed for root', () => {
+    expect(canMoveUsersBetweenTenants({ root: true, permissions: [] })).toBe(true);
   });
 });
