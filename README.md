@@ -182,11 +182,12 @@ kubectl apply -k k8s/overlays/dev
 
 ## Branding
 
-The shell's application name (header, sign-in page, browser tab) and color palette are platform settings stored by
-core-service. Edit them under **Platform → Branding** (permission `BRANDING_MANAGE`; root bypasses it). Four palettes
-ship with the UI (Olympus, Forest, Sunset, Slate), each with its own light and dark colors, independent of the
-light/dark toggle. `GET /api/core/branding` is public and returns only `{ appName, paletteId }`; `PUT` needs the
-permission. Palette hexes and the API are documented in [docs/branding.md](docs/branding.md).
+Branding belongs to the tenant: each tenant has its own application name (header, sign-in page, browser tab) and
+color palette, set on **Administration → Tenants → New / Edit → Branding** (`TENANT_CREATE` / `TENANT_EDIT`). Switching
+tenant re-brands the shell at once; before sign-in the typed tenant key (or the default tenant) is used. Four palettes
+ship with the UI (Olympus, Forest, Sunset, Slate), each with its own light and dark colors; the light/dark toggle stays
+a user preference. `GET /api/auth/tenants/public/branding[?tenant=key]` is public and returns only
+`{ appName, paletteId }`. Details in [docs/branding.md](docs/branding.md).
 
 ## Building a module
 

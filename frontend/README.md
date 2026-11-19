@@ -33,7 +33,7 @@ src/
   i18n/           i18next setup + locales/<lang>/<namespace>.json
   layout/         AppShell, header controls, collapsible sidebar, tabler icon map
   modules-host/   module iframe host page, postMessage bridge, module i18n bundles
-  theme.ts        Mantine theme factory (tenant theme → primaryColor)
+  theme.ts        Mantine theme factory (tenant palette → brand/accent colors)
   router.tsx      routes + permission guards
 ```
 

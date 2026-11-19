@@ -48,11 +48,11 @@ Effective permissions = union(direct user permissions, permissions of every ACTI
 | PUT  | `/me` | any | `{name, email, mobile, locale, avatarFileId}` | `Me` |
 | POST | `/me/password` | any | `{currentPassword, newPassword}` | 204 |
 | GET  | `/.well-known/jwks.json` | public | — | JWKS |
-| GET  | `/tenants/public/{key}` | public | branding for login page | `{key, name, theme}` |
+| GET  | `/tenants/public/branding[?tenant={key}]` | public | branding for the login page (default tenant without `tenant`; 404 unknown/locked) | `Branding` |
 
 `TokenResponse` = `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn (seconds), user: Me }`
 
-`Me` = `{ id, username, name, email, mobile, locale, avatarFileId, root, permissions: string[], groups: [{id,name}], tenant: {id, key, name, theme, showAds, adClient, adSlot, analyticsId}, signInCount, lastSignInAt, lastSignInIp }`
+`Me` = `{ id, username, name, email, mobile, locale, avatarFileId, root, permissions: string[], groups: [{id,name}], tenant: {id, key, name, appName, paletteId, showAds, adClient, adSlot, analyticsId}, signInCount, lastSignInAt, lastSignInIp }`
 
 ### Users — `/users`
 Permissions: list `USER_LIST`, get `USER_VIEW`, create `USER_CREATE`, update `USER_EDIT`, delete `USER_REMOVE`, lock/unlock `USER_LOCK`.
@@ -89,7 +89,7 @@ Permissions: `GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`.
 ### Tenants — `/tenants`
 Permissions: `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`; switching requires `TENANT_MANAGER`.
 
-`Tenant` = `{ id, key, name, theme (Mantine color: blue, indigo, teal, grape, orange, red, green, cyan, violet, pink), status: "ACTIVE"|"LOCKED", showAds, adClient, adSlot, analyticsId, sendAuthEmail, emailUseTenantConfig, emailFrom, smtpHost, smtpPort, smtpUsername, smtpPasswordSet (bool; password is write-only via `smtpPassword`), smtpTls, userCount, createdAt, updatedAt }`
+`Tenant` = `{ id, key, name, appName (1–40 chars, trimmed, no control characters; default "Olympus"), paletteId ("olympus"|"forest"|"sunset"|"slate"; default "olympus"), status: "ACTIVE"|"LOCKED", showAds, adClient, adSlot, analyticsId, sendAuthEmail, emailUseTenantConfig, emailFrom, smtpHost, smtpPort, smtpUsername, smtpPasswordSet (bool; password is write-only via `smtpPassword`), smtpTls, userCount, createdAt, updatedAt }`
 
 | Method | Path |
 |---|---|
@@ -165,20 +165,17 @@ Module permission keys must start with `<KEY_UPPERCASE>_` (the registry rejects 
 | GET | `/custom-fields/values/{userId}` → `[{fieldId, value}]` (`USER_VIEW` or self) |
 | PUT | `/custom-fields/values/{userId}` body `[{fieldId, value}]` (`USER_EDIT` or self); multi-values joined with `,` like the original |
 
-### Branding (platform-wide) — update requires `BRANDING_MANAGE`
-`Branding` = `{ appName: string (1–40 chars, trimmed, no control characters), paletteId: "olympus"|"forest"|"sunset"|"slate" }`
-
-| Method | Path |
-|---|---|
-| GET | `/branding` → `Branding` (**public**, no token needed: the login page and the tab title are branded before sign-in; exposes only these two fields) |
-| PUT | `/branding` body `Branding` → `Branding` (`BRANDING_MANAGE`; unknown `paletteId` or invalid name → 400; audited as `branding` / `UPDATE`) |
+### Branding — per tenant
+`Branding` = `{ appName, paletteId }`, the same values as on `Tenant`. Set on `POST /tenants` / `PUT /tenants/{id}`
+(blank or omitted keeps the current value on update; unknown `paletteId` or invalid name → 400). Read publicly via
+`GET /api/auth/tenants/public/branding[?tenant={key}]`; there is no core-service branding endpoint.
 
 ## Core permission catalog
 
 `USER_LIST, USER_VIEW, USER_CREATE, USER_EDIT, USER_REMOVE, USER_LOCK, USER_VIEW_ALL_DATA,
 GROUP_LIST, GROUP_CREATE, GROUP_EDIT, GROUP_REMOVE,
 TENANT_LIST, TENANT_CREATE, TENANT_EDIT, TENANT_REMOVE, TENANT_MANAGER,
-MODULE_LIST, MODULE_MANAGE, AUDIT_LIST, CUSTOM_FIELD_MANAGE, FILE_UPLOAD, BRANDING_MANAGE`
+MODULE_LIST, MODULE_MANAGE, AUDIT_LIST, CUSTOM_FIELD_MANAGE, FILE_UPLOAD`
 
 ## Module UI bridge (iframe + postMessage)
 
