@@ -1,8 +1,0 @@
-# DEBUG ONLY — not the default. Publishes the module port on the host so you can hit it directly
-# (actuator, manifest, curl with a token). Normal access is only through the Olympus gateway.
-#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
-# Back to the default (no published port): docker compose up -d --force-recreate
-services:
-  example-module:
-    ports:
-      - "127.0.0.1:${MODULE_HOST_PORT:-8090}:8090"
