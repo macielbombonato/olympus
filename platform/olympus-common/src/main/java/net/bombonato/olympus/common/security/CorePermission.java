@@ -29,8 +29,7 @@ public enum CorePermission {
 
     AUDIT_LIST("audit", "Browse the audit trail"),
     CUSTOM_FIELD_MANAGE("users", "Manage custom user fields"),
-    FILE_UPLOAD("files", "Upload and delete files"),
-    BRANDING_MANAGE("platform", "Change the application name and colour palette");
+    FILE_UPLOAD("files", "Upload and delete files");
 
     private final String category;
     private final String description;

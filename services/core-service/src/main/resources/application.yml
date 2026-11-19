@@ -40,9 +40,6 @@ olympus:
   internal-key: ${OLYMPUS_INTERNAL_KEY:dev-internal-key-change-me}
   public-paths:
     - "/files/*/content"
-  # Only GET: the login page and the browser tab are branded before sign-in (name + palette id only).
-  public-get-paths:
-    - "/branding"
 
 core:
   files-dir: ${OLYMPUS_FILES_DIR:./data/files}
