@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Anchor, Breadcrumbs, Group, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useBrandedTitle } from '../branding/usePlatformBranding';
+import { useBrandedTitle } from '../branding/appBranding';
 
 export interface Crumb {
   label: string;

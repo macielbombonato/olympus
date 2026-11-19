@@ -28,6 +28,7 @@ import { authApi, tenantsApi } from '../api/auth';
 import { qk } from '../api/queryClient';
 import { P } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
+import { getPalette } from '../branding/palettes';
 import { UserAvatar } from '../components/UserAvatar';
 import { useSwitchTenant } from '../features/tenants/useSwitchTenant';
 import { LANGUAGES, changeLanguage, currentLanguage } from '../i18n';
@@ -141,7 +142,7 @@ export function TenantSwitcher() {
           <Menu.Item
             key={tn.id}
             disabled={tn.status === 'LOCKED' || switchTenant.isPending}
-            leftSection={<Avatar size={22} color={tn.theme} radius="sm">{tn.key.slice(0, 2).toUpperCase()}</Avatar>}
+            leftSection={<Avatar size={22} color={getPalette(tn.paletteId).light.primary} radius="sm">{tn.key.slice(0, 2).toUpperCase()}</Avatar>}
             rightSection={tn.id === me.tenant.id ? <IconCheck size={14} /> : null}
             onClick={() => tn.id !== me.tenant.id && switchTenant.mutate(tn.id)}
           >

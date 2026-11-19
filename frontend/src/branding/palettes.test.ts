@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PALETTES, PALETTE_IDS, buildScale, getPalette, isPaletteId, previewSurface } from './palettes';
-import { createAppTheme, resolveTenantPrimary } from '../theme';
+import { createAppTheme } from '../theme';
 
 function channel(v: number): number {
   const c = v / 255;
@@ -69,12 +69,9 @@ describe('palettes', () => {
 });
 
 describe('theme', () => {
-  it('uses the palette as primary unless the tenant picked its own color', () => {
+  it('always takes the primary color from the palette', () => {
     expect(createAppTheme(getPalette('forest')).primaryColor).toBe('brand');
-    expect(createAppTheme(getPalette('forest'), 'red').primaryColor).toBe('red');
-    expect(resolveTenantPrimary('blue')).toBeNull();
-    expect(resolveTenantPrimary('red')).toBe('red');
-    expect(resolveTenantPrimary('not-a-color')).toBeNull();
-    expect(resolveTenantPrimary(undefined)).toBeNull();
+    expect(createAppTheme(getPalette('sunset')).colors?.brand?.[6]).toBe('#c2410c');
+    expect(createAppTheme(getPalette('sunset')).colors?.brand?.[5]).toBe('#ff922b');
   });
 });

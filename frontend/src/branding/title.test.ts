@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatTitle } from './title';
-import { sanitizeBranding } from './usePlatformBranding';
+import { sanitizeBranding } from './appBranding';
 
 describe('formatTitle', () => {
   it('suffixes the application name on inner pages', () => {

@@ -22,6 +22,7 @@ import { P } from '../../auth/permissions';
 import { useAuth } from '../../auth/useAuth';
 import { confirmAction } from '../../components/confirm';
 import { DataTable, type Column } from '../../components/DataTable';
+import { getPalette } from '../../branding/palettes';
 import { Empty } from '../../components/Empty';
 import { PageHeader } from '../../components/PageHeader';
 import { SearchInput } from '../../components/SearchInput';
@@ -74,7 +75,7 @@ export function TenantsPage() {
       sortValue: (tn) => tn.name,
       render: (tn) => (
         <Group gap="sm" wrap="nowrap">
-          <Avatar color={tn.theme} radius="md" variant="filled">
+          <Avatar color={getPalette(tn.paletteId).light.primary} radius="md" variant="filled">
             {tn.key.slice(0, 2).toUpperCase()}
           </Avatar>
           <div>

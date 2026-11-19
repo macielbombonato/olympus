@@ -34,7 +34,8 @@ export interface MeTenant {
   id: string;
   key: string;
   name: string;
-  theme: string;
+  appName: string;
+  paletteId: string;
   showAds: boolean;
   adClient: string | null;
   adSlot: string | null;
@@ -96,12 +97,6 @@ export interface UpdateMeRequest {
   mobile?: string | null;
   locale?: string | null;
   avatarFileId?: string | null;
-}
-
-export interface PublicTenant {
-  key: string;
-  name: string;
-  theme: string;
 }
 
 export interface User {
@@ -171,24 +166,12 @@ export interface GroupRequest {
   permissions: string[];
 }
 
-export const TENANT_THEMES = [
-  'blue',
-  'indigo',
-  'teal',
-  'grape',
-  'orange',
-  'red',
-  'green',
-  'cyan',
-  'violet',
-  'pink',
-] as const;
-
 export interface Tenant {
   id: string;
   key: string;
   name: string;
-  theme: string;
+  appName: string;
+  paletteId: string;
   status: Status;
   showAds: boolean;
   adClient: string | null;
@@ -365,9 +348,8 @@ export interface CustomFieldValue {
   value: string | null;
 }
 
+/** Tenant branding: application name + palette id (public pre-login read and `Me.tenant`). */
 export interface Branding {
   appName: string;
   paletteId: string;
 }
-
-export type BrandingRequest = Branding;

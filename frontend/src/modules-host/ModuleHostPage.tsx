@@ -13,7 +13,7 @@ import {
   Tooltip,
   useComputedColorScheme,
 } from '@mantine/core';
-import { useBrandedTitle } from '../branding/usePlatformBranding';
+import { useBrandedTitle } from '../branding/appBranding';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconPlugConnected, IconPlugConnectedX, IconRefresh } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';

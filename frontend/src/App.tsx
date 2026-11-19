@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MantineProvider, localStorageColorSchemeManager } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { ModalsProvider } from '@mantine/modals';
@@ -7,32 +7,54 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from './api/queryClient';
+import type { Branding } from './api/types';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
-import { BrandingContext } from './components/branding';
+import { BrandingContext } from './branding/BrandingContext';
 import { dayjsLocaleFor } from './i18n';
 import { router } from './router';
 import { getPalette } from './branding/palettes';
-import { useBaseDocumentTitle, usePlatformBranding } from './branding/usePlatformBranding';
-import { createAppTheme, createCssVariablesResolver, resolveTenantPrimary } from './theme';
+import {
+  readSessionBrandingCache,
+  resolveBranding,
+  useBaseDocumentTitle,
+  usePublicBranding,
+  writeSessionBrandingCache,
+} from './branding/appBranding';
+import { createAppTheme, createCssVariablesResolver } from './theme';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'olympus.color-scheme' });
 
 function ThemedProviders({ children }: { children: ReactNode }) {
-  const { me } = useAuth();
+  const { me, status } = useAuth();
   const { t, i18n } = useTranslation('common');
-  // Login page can preview a tenant's branding before authentication.
-  const [loginTheme, setLoginTheme] = useState<string | null>(null);
-  const { paletteId } = usePlatformBranding();
-  useBaseDocumentTitle();
+  const [loginPreview, setLoginPreview] = useState<Branding | null>(null);
+  const [sessionCache] = useState(readSessionBrandingCache);
+  const defaultTenant = usePublicBranding('', !me);
+
+  const sessionTenant = me?.tenant ?? null;
+  useEffect(() => {
+    if (sessionTenant) writeSessionBrandingCache({ appName: sessionTenant.appName, paletteId: sessionTenant.paletteId });
+    else if (status === 'anonymous') writeSessionBrandingCache(null);
+  }, [sessionTenant, status]);
+
+  const branding = resolveBranding({
+    sessionTenant,
+    sessionResuming: status === 'loading',
+    sessionCache,
+    loginPreview,
+    defaultTenant: defaultTenant.data,
+  });
+  const { appName, paletteId } = branding;
+  useBaseDocumentTitle(appName);
+
   const palette = getPalette(paletteId);
-  const tenantPrimary = resolveTenantPrimary(me?.tenant.theme ?? loginTheme);
-  const theme = useMemo(() => createAppTheme(palette, tenantPrimary), [palette, tenantPrimary]);
+  const theme = useMemo(() => createAppTheme(palette), [palette]);
   const cssVariablesResolver = useMemo(() => createCssVariablesResolver(palette), [palette]);
-  const branding = useMemo(() => ({ setLoginTheme }), []);
+  const context = useMemo(() => ({ branding: { appName, paletteId }, setLoginPreview }), [appName, paletteId]);
 
   return (
-    <BrandingContext.Provider value={branding}>
+    <BrandingContext.Provider value={context}>
       <MantineProvider
         theme={theme}
         cssVariablesResolver={cssVariablesResolver}

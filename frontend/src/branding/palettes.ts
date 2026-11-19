@@ -13,7 +13,7 @@ export interface SchemeColors {
 }
 
 export interface Palette {
-  /** Persisted id (must match the ids accepted by core-service `BrandingPalettes`). */
+  /** Persisted id (must match the ids accepted by auth-service `TenantBranding`). */
   id: PaletteId;
   light: SchemeColors;
   dark: SchemeColors;

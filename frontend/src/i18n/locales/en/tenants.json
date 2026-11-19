@@ -4,7 +4,6 @@
     "keyHelp": "Lowercase letters, numbers and dashes. Used at sign-in.",
     "keyImmutable": "The key cannot be changed",
     "name": "Name",
-    "theme": "Theme color",
     "status": "Status",
     "users": "Users",
     "features": "Features",
@@ -28,8 +27,12 @@
   },
   "tabs": {
     "general": "General",
+    "branding": "Branding",
     "email": "E-mail",
     "ads": "Ads & Analytics"
+  },
+  "branding": {
+    "help": "Application name and colors shown to the users of this tenant (header, sign-in page and browser tab)."
   },
   "list": {
     "title": "Tenants",

@@ -1,11 +1,11 @@
 import { Group, Text, ThemeIcon } from '@mantine/core';
 import { IconBuildingBank } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { usePlatformBranding } from '../branding/usePlatformBranding';
+import { useAppBranding } from '../branding/appBranding';
 
 export function Logo({ withTagline = true, size = 'md' }: { withTagline?: boolean; size?: 'md' | 'lg' }) {
   const { t } = useTranslation('common');
-  const { appName } = usePlatformBranding();
+  const { appName } = useAppBranding();
   const big = size === 'lg';
   return (
     <Group gap={10} wrap="nowrap">

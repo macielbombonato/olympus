@@ -20,7 +20,6 @@ export const P = {
   AUDIT_LIST: 'AUDIT_LIST',
   CUSTOM_FIELD_MANAGE: 'CUSTOM_FIELD_MANAGE',
   FILE_UPLOAD: 'FILE_UPLOAD',
-  BRANDING_MANAGE: 'BRANDING_MANAGE',
 } as const;
 
 export type CorePermission = (typeof P)[keyof typeof P];

@@ -1,8 +1,6 @@
 import { api } from './client';
 import type {
   AuditEvent,
-  Branding,
-  BrandingRequest,
   AuditParams,
   CustomField,
   CustomFieldRequest,
@@ -13,10 +11,6 @@ import type {
 
 export const coreApi = {
   audit: (params: AuditParams) => api.get<Page<AuditEvent>>('/core/audit', { params }).then((r) => r.data),
-
-  /** Public (no token required): name + palette id, so the login page can be branded. */
-  branding: () => api.get<Branding>('/core/branding').then((r) => r.data),
-  updateBranding: (body: BrandingRequest) => api.put<Branding>('/core/branding', body).then((r) => r.data),
 
   uploadFile: (file: File, entity: string, entityId: string, publicRead = false) => {
     const form = new FormData();

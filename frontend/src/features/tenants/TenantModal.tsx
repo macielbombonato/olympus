@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import {
   Button,
-  CheckIcon,
-  ColorSwatch,
   Group,
   Modal,
   NumberInput,
@@ -14,50 +12,18 @@ import {
   Tabs,
   Text,
   TextInput,
-  Tooltip,
-  useMantineTheme,
 } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
-import { IconAd2, IconMail, IconSettings } from '@tabler/icons-react';
+import { IconAd2, IconMail, IconPalette, IconSettings } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { tenantsApi } from '../../api/auth';
 import { getFieldErrors } from '../../api/errors';
 import { queryClient } from '../../api/queryClient';
-import { TENANT_THEMES, type Status, type Tenant, type TenantRequest } from '../../api/types';
+import type { Status, Tenant, TenantRequest } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
+import { PalettePicker } from '../../branding/PalettePicker';
+import { DEFAULT_APP_NAME, DEFAULT_PALETTE_ID, MAX_APP_NAME_LENGTH } from '../../branding/palettes';
 import { notifyError, notifySuccess } from '../../lib/notify';
-
-function ThemeSwatches({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  const theme = useMantineTheme();
-  const { t } = useTranslation('tenants');
-  return (
-    <div>
-      <Text size="sm" fw={500} mb={6} id="tenant-theme-label">
-        {t('tenants:fields.theme')}
-      </Text>
-      <Group gap="xs" role="radiogroup" aria-labelledby="tenant-theme-label">
-        {TENANT_THEMES.map((c) => (
-          <Tooltip key={c} label={c}>
-            <ColorSwatch
-              component="button"
-              type="button"
-              role="radio"
-              aria-checked={value === c}
-              aria-label={c}
-              color={theme.colors[c][6]}
-              size={30}
-              disabled={disabled}
-              onClick={() => onChange(c)}
-              style={{ color: '#fff', cursor: disabled ? 'not-allowed' : 'pointer' }}
-            >
-              {value === c && <CheckIcon size={12} />}
-            </ColorSwatch>
-          </Tooltip>
-        ))}
-      </Group>
-    </div>
-  );
-}
 
 type FormValues = Omit<TenantRequest, 'smtpPort'> & { smtpPort: number | string };
 
@@ -71,7 +37,7 @@ export function TenantModal({ tenant, opened, onClose }: { tenant: Tenant | null
 }
 
 function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () => void }) {
-  const { t } = useTranslation(['tenants', 'common']);
+  const { t } = useTranslation(['tenants', 'branding', 'common']);
   const { me, reloadMe } = useAuth();
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<string | null>('general');
@@ -80,7 +46,8 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
     initialValues: {
       key: tenant?.key ?? '',
       name: tenant?.name ?? '',
-      theme: tenant?.theme ?? 'indigo',
+      appName: tenant?.appName ?? DEFAULT_APP_NAME,
+      paletteId: tenant?.paletteId ?? DEFAULT_PALETTE_ID,
       status: tenant?.status ?? 'ACTIVE',
       showAds: tenant?.showAds ?? false,
       adClient: tenant?.adClient ?? '',
@@ -98,6 +65,11 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
     validate: {
       key: (v) => (/^[a-z0-9][a-z0-9-]{1,62}$/.test(v) ? null : t('tenants:validation.key')),
       name: (v) => (v.trim().length >= 2 ? null : t('tenants:validation.name')),
+      appName: (v) => {
+        const name = v.trim();
+        if (!name) return t('branding:name.required');
+        return name.length > MAX_APP_NAME_LENGTH ? t('branding:name.tooLong', { max: MAX_APP_NAME_LENGTH }) : null;
+      },
       emailFrom: (v, values) => (values.emailUseTenantConfig && v ? isEmail(t('tenants:validation.email'))(v) : null),
       smtpHost: (v, values) => (values.emailUseTenantConfig && !v?.trim() ? t('common:validation.required') : null),
       adClient: (v, values) => (values.showAds && !v?.trim() ? t('common:validation.required') : null),
@@ -112,6 +84,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
       const body: TenantRequest = {
         ...values,
         name: values.name.trim(),
+        appName: values.appName.trim(),
         adClient: blankToNull(values.adClient),
         adSlot: blankToNull(values.adSlot),
         analyticsId: blankToNull(values.analyticsId),
@@ -125,7 +98,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
       try {
         const saved = tenant ? await tenantsApi.update(tenant.id, body) : await tenantsApi.create(body);
         await queryClient.invalidateQueries({ queryKey: ['tenants'] });
-        if (saved.id === me?.tenant.id) await reloadMe(); // theme/ads/analytics of the current tenant
+        if (saved.id === me?.tenant.id) await reloadMe(); // branding/ads/analytics of the current tenant
         notifySuccess(tenant ? t('tenants:toast.updated', { name: saved.name }) : t('tenants:toast.created', { name: saved.name }));
         onClose();
       } catch (e) {
@@ -138,6 +111,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
     (errors) => {
       const first = Object.keys(errors)[0];
       if (['key', 'name'].includes(first)) setTab('general');
+      else if (['appName', 'paletteId'].includes(first)) setTab('branding');
       else if (first?.startsWith('smtp') || first === 'emailFrom') setTab('email');
       else if (first) setTab('ads');
     },
@@ -151,6 +125,9 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
         <Tabs.List mb="md">
           <Tabs.Tab value="general" leftSection={<IconSettings size={16} />}>
             {t('tenants:tabs.general')}
+          </Tabs.Tab>
+          <Tabs.Tab value="branding" leftSection={<IconPalette size={16} />}>
+            {t('tenants:tabs.branding')}
           </Tabs.Tab>
           <Tabs.Tab value="email" leftSection={<IconMail size={16} />}>
             {t('tenants:tabs.email')}
@@ -174,7 +151,6 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
               />
               <TextInput label={t('tenants:fields.name')} required {...form.getInputProps('name')} />
             </SimpleGrid>
-            <ThemeSwatches value={form.values.theme} onChange={(v) => form.setFieldValue('theme', v)} />
             <div>
               <Text size="sm" fw={500} mb={6}>
                 {t('tenants:fields.status')}
@@ -188,6 +164,24 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
                 ]}
               />
             </div>
+          </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="branding">
+          <Stack>
+            <Text size="sm" c="dimmed">
+              {t('tenants:branding.help')}
+            </Text>
+            <TextInput
+              label={t('branding:name.label')}
+              description={t('branding:name.help', { max: MAX_APP_NAME_LENGTH })}
+              placeholder={t('branding:name.placeholder')}
+              maxLength={MAX_APP_NAME_LENGTH + 10}
+              required
+              maw={420}
+              {...form.getInputProps('appName')}
+            />
+            <PalettePicker value={form.values.paletteId} onChange={(v) => form.setFieldValue('paletteId', v)} />
           </Stack>
         </Tabs.Panel>
 

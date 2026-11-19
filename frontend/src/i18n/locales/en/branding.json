@@ -1,16 +1,14 @@
 {
-  "title": "Branding",
-  "description": "Choose the application name and the color palette shown to every user of this platform.",
   "name": {
     "label": "Application name",
-    "help": "Shown in the header, on the sign-in page and in the browser tab. Up to {{max}} characters.",
+    "help": "Shown in the header, on the sign-in page and in the browser tab for this tenant. Up to {{max}} characters.",
     "placeholder": "Olympus",
     "required": "Enter an application name",
     "tooLong": "Use at most {{max}} characters"
   },
   "palette": {
     "label": "Color palette",
-    "help": "Each palette has its own light and dark colors. The light/dark toggle in the header keeps working independently.",
+    "help": "Each palette has its own light and dark colors. The light/dark toggle in the header stays a personal choice of each user.",
     "light": "Light",
     "dark": "Dark",
     "primary": "Primary",
@@ -21,15 +19,5 @@
     "forest": { "name": "Forest", "description": "Greens with a teal accent and a soft green header." },
     "sunset": { "name": "Sunset", "description": "Warm orange with a pink accent and a peach header." },
     "slate": { "name": "Slate", "description": "Calm steel blue with a cyan accent and a gray header." }
-  },
-  "preview": {
-    "tenantNote": "Tenants that picked their own theme color keep that color as their primary; the rest of the palette still applies."
-  },
-  "actions": {
-    "reset": "Restore defaults",
-    "save": "Save branding"
-  },
-  "toast": {
-    "saved": "Branding saved."
   }
 }

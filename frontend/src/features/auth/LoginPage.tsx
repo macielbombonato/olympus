@@ -15,22 +15,20 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
-import { useQuery } from '@tanstack/react-query';
 import { IconAlertCircle, IconAt, IconBuildingSkyscraper, IconChevronDown, IconChevronRight, IconLock } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { authApi } from '../../api/auth';
 import { getErrorMessage, getStatus } from '../../api/errors';
 import { useAuth } from '../../auth/useAuth';
-import { usePlatformBranding } from '../../branding/usePlatformBranding';
-import { useBranding } from '../../components/branding';
+import { usePublicBranding } from '../../branding/appBranding';
+import { useBrandingContext } from '../../branding/BrandingContext';
 import { AuthLayout } from './AuthLayout';
 
 export function LoginPage() {
   const { t } = useTranslation(['auth', 'common']);
   const { login } = useAuth();
-  const { setLoginTheme } = useBranding();
-  const { appName } = usePlatformBranding();
+  const { branding: current, setLoginPreview } = useBrandingContext();
+  const { appName } = current;
   const [params] = useSearchParams();
   const initialTenant = params.get('tenant') ?? '';
   const [advanced, setAdvanced] = useState(!!initialTenant);
@@ -45,19 +43,14 @@ export function LoginPage() {
     },
   });
 
-  const [tenantKey] = useDebouncedValue(form.values.tenant.trim(), 400);
-  const branding = useQuery({
-    queryKey: ['public-tenant', tenantKey],
-    queryFn: () => authApi.publicTenant(tenantKey),
-    enabled: tenantKey.length > 0,
-    retry: false,
-    staleTime: 5 * 60_000,
-  });
+  const [tenantKey] = useDebouncedValue(form.values.tenant.trim().toLowerCase(), 400);
+  const branding = usePublicBranding(tenantKey, tenantKey.length > 0);
 
+  // Typed tenant → its branding; empty or unknown key → the default tenant's branding.
   useEffect(() => {
-    setLoginTheme(tenantKey && branding.data ? branding.data.theme : null);
-  }, [tenantKey, branding.data, setLoginTheme]);
-  useEffect(() => () => setLoginTheme(null), [setLoginTheme]);
+    setLoginPreview(tenantKey && branding.data ? branding.data : null);
+  }, [tenantKey, branding.data, setLoginPreview]);
+  useEffect(() => () => setLoginPreview(null), [setLoginPreview]);
 
   const [submitting, setSubmitting] = useState(false);
   const submit = form.onSubmit(async (values) => {
@@ -137,7 +130,7 @@ export function LoginPage() {
             />
             {tenantKey && branding.data && (
               <Badge mt="xs" variant="light" size="lg" style={{ textTransform: 'none' }}>
-                {branding.data.name}
+                {branding.data.appName}
               </Badge>
             )}
             {tenantKey && branding.isError && (

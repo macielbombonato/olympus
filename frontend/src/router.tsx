@@ -1,5 +1,5 @@
 import { lazy, type ReactNode } from 'react';
-import { createBrowserRouter, Outlet } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { P } from './auth/permissions';
 import { RedirectIfAuthenticated, RequireAuth, RequirePermission } from './auth/guards';
 import { NotFoundPage } from './features/errors/NotFoundPage';
@@ -20,7 +20,6 @@ const CustomFieldsPage = lazy(() =>
 );
 const AuditPage = lazy(() => import('./features/audit/AuditPage').then((m) => ({ default: m.AuditPage })));
 const ModulesPage = lazy(() => import('./features/modules/ModulesPage').then((m) => ({ default: m.ModulesPage })));
-const BrandingPage = lazy(() => import('./features/branding/BrandingPage').then((m) => ({ default: m.BrandingPage })));
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const ModuleHostPage = lazy(() =>
   import('./modules-host/ModuleHostPage').then((m) => ({ default: m.ModuleHostPage })),
@@ -54,7 +53,8 @@ export const router = createBrowserRouter([
           { path: 'custom-fields', element: guard(P.CUSTOM_FIELD_MANAGE, <CustomFieldsPage />) },
           { path: 'audit', element: guard(P.AUDIT_LIST, <AuditPage />) },
           { path: 'modules', element: guard(P.MODULE_LIST, <ModulesPage />) },
-          { path: 'branding', element: guard(P.BRANDING_MANAGE, <BrandingPage />) },
+          // Branding is edited per tenant now (Tenants → edit → Branding tab).
+          { path: 'branding', element: <Navigate to="/tenants" replace /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: 'm/:moduleKey/*', element: <ModuleHostPage /> },
           { path: '*', element: <NotFoundPage /> },

@@ -29,7 +29,7 @@ export const qk = {
   tenants: (params: unknown) => ['tenants', params] as const,
   tenantsAll: ['tenants', 'all'] as const,
   audit: (params: unknown) => ['audit', params] as const,
-  branding: ['core', 'branding'] as const,
+  publicBranding: (tenantKey: string) => ['public-branding', tenantKey] as const,
   customFields: ['custom-fields'] as const,
   customFieldValues: (userId: string) => ['custom-fields', 'values', userId] as const,
 };

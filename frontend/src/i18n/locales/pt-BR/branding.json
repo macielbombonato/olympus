@@ -1,16 +1,14 @@
 {
-  "title": "Identidade visual",
-  "description": "Escolha o nome da aplicação e a paleta de cores exibidos para todos os usuários desta plataforma.",
   "name": {
     "label": "Nome da aplicação",
-    "help": "Exibido no cabeçalho, na tela de login e na aba do navegador. Até {{max}} caracteres.",
+    "help": "Exibido no cabeçalho, na tela de login e na aba do navegador para este tenant. Até {{max}} caracteres.",
     "placeholder": "Olympus",
     "required": "Informe o nome da aplicação",
     "tooLong": "Use no máximo {{max}} caracteres"
   },
   "palette": {
     "label": "Paleta de cores",
-    "help": "Cada paleta tem cores próprias para o tema claro e para o escuro. O botão claro/escuro do cabeçalho continua funcionando de forma independente.",
+    "help": "Cada paleta tem cores próprias para o tema claro e para o escuro. O botão claro/escuro do cabeçalho continua sendo uma escolha pessoal de cada usuário.",
     "light": "Claro",
     "dark": "Escuro",
     "primary": "Primária",
@@ -21,15 +19,5 @@
     "forest": { "name": "Floresta", "description": "Tons de verde com destaque turquesa e cabeçalho verde suave." },
     "sunset": { "name": "Pôr do sol", "description": "Laranja quente com destaque rosa e cabeçalho pêssego." },
     "slate": { "name": "Ardósia", "description": "Azul aço sereno com destaque ciano e cabeçalho cinza." }
-  },
-  "preview": {
-    "tenantNote": "Tenants que escolheram uma cor de tema própria mantêm essa cor como primária; o restante da paleta continua valendo."
-  },
-  "actions": {
-    "reset": "Restaurar padrão",
-    "save": "Salvar identidade visual"
-  },
-  "toast": {
-    "saved": "Identidade visual salva."
   }
 }

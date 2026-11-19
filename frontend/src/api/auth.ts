@@ -1,5 +1,6 @@
 import { api, AUTH_SESSION_BASE } from './client';
 import type {
+  Branding,
   CreateUserRequest,
   Group,
   GroupRequest,
@@ -7,7 +8,6 @@ import type {
   Me,
   Page,
   PageParams,
-  PublicTenant,
   Tenant,
   TenantRequest,
   TokenResponse,
@@ -30,8 +30,11 @@ export const authApi = {
     api.post<void>(`${S}/password/reset`, { token, newPassword }),
   switchTenant: (tenantId: string) =>
     api.post<TokenResponse>(`${S}/switch-tenant`, { tenantId }).then((r) => r.data),
-  publicTenant: (key: string) =>
-    api.get<PublicTenant>(`/auth/tenants/public/${encodeURIComponent(key)}`).then((r) => r.data),
+  /** Public: branding of the tenant `key` (404 if unknown/locked), or of the default tenant without a key. */
+  publicBranding: (key?: string) =>
+    api
+      .get<Branding>('/auth/tenants/public/branding', { params: key ? { tenant: key } : undefined })
+      .then((r) => r.data),
 
   me: () => api.get<Me>('/auth/me').then((r) => r.data),
   updateMe: (body: UpdateMeRequest) => api.put<Me>('/auth/me', body).then((r) => r.data),

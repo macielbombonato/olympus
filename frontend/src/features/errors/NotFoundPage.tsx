@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useBrandedTitle } from '../../branding/usePlatformBranding';
+import { useBrandedTitle } from '../../branding/appBranding';
 import { IconMapSearch } from '@tabler/icons-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

@@ -4,7 +4,6 @@
     "keyHelp": "Letras minúsculas, números e hífens. Usada no login.",
     "keyImmutable": "A chave não pode ser alterada",
     "name": "Nome",
-    "theme": "Cor do tema",
     "status": "Situação",
     "users": "Usuários",
     "features": "Recursos",
@@ -28,8 +27,12 @@
   },
   "tabs": {
     "general": "Geral",
+    "branding": "Identidade visual",
     "email": "E-mail",
     "ads": "Anúncios e Analytics"
+  },
+  "branding": {
+    "help": "Nome da aplicação e cores exibidos aos usuários deste tenant (cabeçalho, tela de login e aba do navegador)."
   },
   "list": {
     "title": "Tenants",

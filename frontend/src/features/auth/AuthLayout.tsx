@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Box, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { IconApps, IconLanguage, IconShieldCheck, IconUsersGroup } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { useBrandedTitle, usePlatformBranding } from '../../branding/usePlatformBranding';
+import { useBrandedTitle, useAppBranding } from '../../branding/appBranding';
 import { Logo } from '../../components/Logo';
 import { ColorSchemeToggle, LanguageSwitcher } from '../../layout/HeaderControls';
 
@@ -28,7 +28,7 @@ function Illustration() {
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const { t } = useTranslation(['auth', 'common']);
-  const { appName } = usePlatformBranding();
+  const { appName } = useAppBranding();
   useBrandedTitle(title);
 
   const features = [
