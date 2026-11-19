@@ -87,7 +87,8 @@ public class HttpPlatformClient implements PlatformClient {
             throw new PlatformUnavailableException("auth-service returned an empty profile");
         }
         TenantInfo tenant = me.tenant() == null ? null
-                : new TenantInfo(me.tenant().id(), me.tenant().key(), me.tenant().name(), me.tenant().theme());
+                : new TenantInfo(me.tenant().id(), me.tenant().key(), me.tenant().name(), me.tenant().appName(),
+                        me.tenant().paletteId());
         List<String> groups = me.groups() == null ? List.of()
                 : me.groups().stream().map(GroupRef::name).filter(Objects::nonNull).toList();
         return new UserProfile(me.id(), me.username(), me.name(), me.email(), me.locale(), me.avatarFileId(),
@@ -119,7 +120,7 @@ public class HttpPlatformClient implements PlatformClient {
     record GroupRef(UUID id, String name) {
     }
 
-    record MeTenant(UUID id, String key, String name, String theme) {
+    record MeTenant(UUID id, String key, String name, String appName, String paletteId) {
     }
 
     record MeResponse(UUID id, String username, String name, String email, String locale, UUID avatarFileId,

@@ -39,7 +39,7 @@ class HttpPlatformClientTest {
             {"id":"22222222-2222-2222-2222-222222222222","username":"ada","name":"Ada","email":"ada@x.io",
              "mobile":null,"locale":"pt-BR","avatarFileId":null,"root":false,"permissions":["EXAMPLE_TASK_READ"],
              "groups":[{"id":"33333333-3333-3333-3333-333333333333","name":"Staff"}],
-             "tenant":{"id":"11111111-1111-1111-1111-111111111111","key":"acme","name":"ACME","theme":"teal",
+             "tenant":{"id":"11111111-1111-1111-1111-111111111111","key":"acme","name":"ACME","appName":"Acme Portal","paletteId":"forest",
                        "showAds":false,"adClient":null,"adSlot":null,"analyticsId":null},
              "signInCount":3}
             """;
@@ -76,7 +76,7 @@ class HttpPlatformClientTest {
         assertThat(user.locale()).isEqualTo("pt-BR");
         assertThat(user.groups()).containsExactly("Staff");
         assertThat(user.permissions()).containsExactly("EXAMPLE_TASK_READ");
-        assertThat(tenant).isEqualTo(new TenantInfo(TENANT, "acme", "ACME", "teal"));
+        assertThat(tenant).isEqualTo(new TenantInfo(TENANT, "acme", "ACME", "Acme Portal", "forest"));
         server.verify();
     }
 

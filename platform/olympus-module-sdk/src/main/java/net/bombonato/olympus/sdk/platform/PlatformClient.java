@@ -9,7 +9,7 @@ package net.bombonato.olympus.sdk.platform;
  */
 public interface PlatformClient {
 
-    /** Tenant the caller is signed into (id, key, name, theme). */
+    /** Tenant the caller is signed into (id, key, name, appName, paletteId). */
     TenantInfo currentTenant();
 
     /** Profile of the caller (name, email, locale, groups, permissions…). */

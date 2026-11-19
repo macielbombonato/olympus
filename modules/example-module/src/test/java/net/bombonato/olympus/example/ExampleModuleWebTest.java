@@ -160,7 +160,7 @@ class ExampleModuleWebTest {
 
     @Test
     void contextComesFromThePlatformClient() throws Exception {
-        TenantInfo tenant = new TenantInfo(TENANT_A, "tenant-a", "Tenant A", "teal");
+        TenantInfo tenant = new TenantInfo(TENANT_A, "tenant-a", "Tenant A", "Olympus", "olympus");
         when(platform.currentTenant()).thenReturn(tenant);
         when(platform.currentUser()).thenReturn(new UserProfile(UUID.randomUUID(), "ada", "Ada", "ada@x.io", "pt-BR",
                 null, false, List.of("EXAMPLE_TASK_READ"), List.of("Staff"), tenant));

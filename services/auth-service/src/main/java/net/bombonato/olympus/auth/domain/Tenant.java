@@ -16,8 +16,11 @@ public class Tenant extends AuditedEntity {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(nullable = false, length = 32)
-    private String theme = "blue";
+    @Column(name = "app_name", nullable = false, length = 40)
+    private String appName = TenantBranding.DEFAULT_APP_NAME;
+
+    @Column(name = "palette_id", nullable = false, length = 32)
+    private String paletteId = TenantBranding.DEFAULT_PALETTE_ID;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -74,12 +77,20 @@ public class Tenant extends AuditedEntity {
         this.name = name;
     }
 
-    public String getTheme() {
-        return theme;
+    public String getAppName() {
+        return appName;
     }
 
-    public void setTheme(String theme) {
-        this.theme = theme;
+    public void setAppName(String appName) {
+        this.appName = appName;
+    }
+
+    public String getPaletteId() {
+        return paletteId;
+    }
+
+    public void setPaletteId(String paletteId) {
+        this.paletteId = paletteId;
     }
 
     public RecordStatus getStatus() {

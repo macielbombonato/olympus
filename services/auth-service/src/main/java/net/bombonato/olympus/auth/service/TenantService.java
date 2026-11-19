@@ -2,7 +2,6 @@ package net.bombonato.olympus.auth.service;
 
 import java.time.Instant;
 import java.util.Locale;
-import java.util.Set;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -14,6 +13,7 @@ import net.bombonato.olympus.auth.api.TenantResponse;
 import net.bombonato.olympus.auth.config.AuthProperties;
 import net.bombonato.olympus.auth.domain.RecordStatus;
 import net.bombonato.olympus.auth.domain.Tenant;
+import net.bombonato.olympus.auth.domain.TenantBranding;
 import net.bombonato.olympus.auth.repo.TenantRepository;
 import net.bombonato.olympus.auth.repo.UserRepository;
 import net.bombonato.olympus.auth.security.CryptoService;
@@ -29,8 +29,6 @@ import net.bombonato.olympus.common.web.PageResponse;
 public class TenantService {
 
     private static final String SERVICE = "auth-service";
-    private static final Set<String> THEMES = Set.of(
-            "blue", "indigo", "teal", "grape", "orange", "red", "green", "cyan", "violet", "pink");
 
     private final TenantRepository tenants;
     private final UserRepository users;
@@ -65,10 +63,12 @@ public class TenantService {
         return toResponse(require(id));
     }
 
+    /** Pre-login branding of the tenant {@code key}, or of the default tenant when no key is given. */
     @Transactional(readOnly = true)
-    public PublicTenantResponse publicByKey(String key) {
+    public PublicTenantResponse publicBranding(String key) {
         String normalized = Texts.lower(key);
-        Tenant tenant = normalized == null ? null : tenants.findByKey(normalized).orElse(null);
+        String lookup = normalized == null ? Texts.lower(props.getDefaultTenant()) : normalized;
+        Tenant tenant = lookup == null ? null : tenants.findByKey(lookup).orElse(null);
         if (tenant == null || tenant.getStatus() != RecordStatus.ACTIVE) {
             throw ApiException.notFound("Tenant");
         }
@@ -87,12 +87,12 @@ public class TenantService {
         Tenant tenant = new Tenant();
         tenant.setKey(key);
         tenant.setName(request.name().trim());
-        tenant.setTheme(theme(request.theme(), "blue"));
+        applyBranding(tenant, request, true);
         tenant.setStatus(RecordStatus.ACTIVE);
         apply(tenant, request, true);
         tenant.setCreatedBy(CurrentUser.get().username());
         tenants.save(tenant);
-        audit.record(SERVICE, "Tenant", tenant.getId(), "CREATE", "key=" + key);
+        audit.record(SERVICE, "Tenant", tenant.getId(), "CREATE", "key=" + key + brandingDetail(tenant));
         return toResponse(tenant);
     }
 
@@ -111,10 +111,10 @@ public class TenantService {
         }
         tenant.setKey(key);
         tenant.setName(request.name().trim());
-        tenant.setTheme(theme(request.theme(), tenant.getTheme()));
+        applyBranding(tenant, request, false);
         apply(tenant, request, false);
         tenant.setUpdatedBy(CurrentUser.get().username());
-        audit.record(SERVICE, "Tenant", tenant.getId(), "UPDATE", "key=" + key);
+        audit.record(SERVICE, "Tenant", tenant.getId(), "UPDATE", "key=" + key + brandingDetail(tenant));
         return toResponse(tenant);
     }
 
@@ -197,15 +197,31 @@ public class TenantService {
         }
     }
 
-    private String theme(String requested, String fallback) {
-        if (requested == null || requested.isBlank()) {
-            return fallback == null ? "blue" : fallback;
+    /** Blank values keep the current branding on update and take the defaults on create. */
+    private void applyBranding(Tenant tenant, TenantRequest request, boolean create) {
+        if (!Texts.blank(request.appName())) {
+            String name = TenantBranding.cleanAppName(request.appName());
+            if (name == null) {
+                throw ApiException.badRequest("appName must have 1-" + TenantBranding.MAX_APP_NAME_LENGTH
+                        + " characters and no control characters");
+            }
+            tenant.setAppName(name);
+        } else if (create) {
+            tenant.setAppName(TenantBranding.DEFAULT_APP_NAME);
         }
-        String value = requested.trim().toLowerCase(Locale.ROOT);
-        if (!THEMES.contains(value)) {
-            throw ApiException.badRequest("Unknown theme");
+        if (!Texts.blank(request.paletteId())) {
+            String palette = request.paletteId().trim().toLowerCase(Locale.ROOT);
+            if (!TenantBranding.isPalette(palette)) {
+                throw ApiException.badRequest("Unknown paletteId '" + request.paletteId() + "'");
+            }
+            tenant.setPaletteId(palette);
+        } else if (create) {
+            tenant.setPaletteId(TenantBranding.DEFAULT_PALETTE_ID);
         }
-        return value;
+    }
+
+    private static String brandingDetail(Tenant tenant) {
+        return ", appName=" + tenant.getAppName() + ", paletteId=" + tenant.getPaletteId();
     }
 
     private boolean isDefault(Tenant tenant) {

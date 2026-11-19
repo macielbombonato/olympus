@@ -88,7 +88,8 @@ public final class Views {
                 tenant.getId(),
                 tenant.getKey(),
                 tenant.getName(),
-                tenant.getTheme(),
+                tenant.getAppName(),
+                tenant.getPaletteId(),
                 tenant.getStatus() == null ? RecordStatus.ACTIVE.name() : tenant.getStatus().name(),
                 tenant.isShowAds(),
                 tenant.getAdClient(),
@@ -108,7 +109,7 @@ public final class Views {
     }
 
     public static PublicTenantResponse publicTenant(Tenant tenant) {
-        return new PublicTenantResponse(tenant.getKey(), tenant.getName(), tenant.getTheme());
+        return new PublicTenantResponse(tenant.getAppName(), tenant.getPaletteId());
     }
 
     public static MeTenant tenant(Tenant tenant) {
@@ -116,7 +117,8 @@ public final class Views {
                 tenant.getId(),
                 tenant.getKey(),
                 tenant.getName(),
-                tenant.getTheme(),
+                tenant.getAppName(),
+                tenant.getPaletteId(),
                 tenant.isShowAds(),
                 tenant.getAdClient(),
                 tenant.getAdSlot(),

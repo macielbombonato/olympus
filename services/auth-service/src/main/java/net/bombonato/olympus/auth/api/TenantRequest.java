@@ -9,7 +9,8 @@ import jakarta.validation.constraints.Size;
 public record TenantRequest(
         @NotBlank @Size(max = 64) @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9-]{0,62}$") String key,
         @NotBlank @Size(max = 200) String name,
-        @Size(max = 32) String theme,
+        @Size(max = 40) String appName,
+        @Size(max = 32) String paletteId,
         Boolean showAds,
         @Size(max = 200) String adClient,
         @Size(max = 200) String adSlot,

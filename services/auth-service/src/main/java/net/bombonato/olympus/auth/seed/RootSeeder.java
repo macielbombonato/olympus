@@ -72,7 +72,6 @@ public class RootSeeder implements ApplicationRunner {
             Tenant tenant = new Tenant();
             tenant.setKey(tenantKey);
             tenant.setName("Default");
-            tenant.setTheme("blue");
             tenant.setStatus(RecordStatus.ACTIVE);
             tenant.setCreatedBy("system");
             tenants.save(tenant);

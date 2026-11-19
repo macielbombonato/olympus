@@ -67,7 +67,6 @@ class AuthServiceTest {
         tenant.setId(UUID.randomUUID());
         tenant.setKey("default");
         tenant.setName("Default");
-        tenant.setTheme("blue");
         tenant.setStatus(RecordStatus.ACTIVE);
         tenant.setSendAuthEmail(true);
 
