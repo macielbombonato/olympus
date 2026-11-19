@@ -36,6 +36,7 @@ export interface MeTenant {
   name: string;
   appName: string;
   paletteId: string;
+  iconId: string;
   showAds: boolean;
   adClient: string | null;
   adSlot: string | null;
@@ -177,6 +178,7 @@ export interface Tenant {
   name: string;
   appName: string;
   paletteId: string;
+  iconId: string;
   status: Status;
   showAds: boolean;
   adClient: string | null;
@@ -353,8 +355,9 @@ export interface CustomFieldValue {
   value: string | null;
 }
 
-/** Tenant branding: application name + palette id (public pre-login read and `Me.tenant`). */
+/** Tenant branding: application name, palette and icon (public pre-login read and `Me.tenant`). */
 export interface Branding {
   appName: string;
   paletteId: string;
+  iconId: string;
 }

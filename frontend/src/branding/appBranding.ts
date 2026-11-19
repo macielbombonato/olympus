@@ -4,6 +4,7 @@ import { authApi } from '../api/auth';
 import { qk } from '../api/queryClient';
 import type { Branding } from '../api/types';
 import { useBrandingContext } from './BrandingContext';
+import { DEFAULT_ICON_ID, isAppIconId } from './icons';
 import { DEFAULT_APP_NAME, DEFAULT_PALETTE_ID, MAX_APP_NAME_LENGTH, isPaletteId } from './palettes';
 import { formatTitle } from './title';
 
@@ -12,16 +13,22 @@ const DEFAULT_CACHE_KEY = 'olympus.branding.default';
 /** Branding of the signed-in tenant, used only while the session is resuming after a reload. */
 const SESSION_CACHE_KEY = 'olympus.branding.session';
 
-export const DEFAULT_BRANDING: Branding = { appName: DEFAULT_APP_NAME, paletteId: DEFAULT_PALETTE_ID };
+export const DEFAULT_BRANDING: Branding = {
+  appName: DEFAULT_APP_NAME,
+  paletteId: DEFAULT_PALETTE_ID,
+  iconId: DEFAULT_ICON_ID,
+};
 
 /** Defensive parse of whatever the server (or localStorage) gave us. */
 export function sanitizeBranding(value: unknown): Branding {
   if (!value || typeof value !== 'object') return DEFAULT_BRANDING;
   const v = value as Record<string, unknown>;
   const name = typeof v.appName === 'string' ? v.appName.trim().slice(0, MAX_APP_NAME_LENGTH) : '';
+  const icon = typeof v.iconId === 'string' ? v.iconId.trim().toLowerCase() : '';
   return {
     appName: name || DEFAULT_APP_NAME,
     paletteId: isPaletteId(v.paletteId) ? v.paletteId : DEFAULT_PALETTE_ID,
+    iconId: isAppIconId(icon) ? icon : DEFAULT_ICON_ID,
   };
 }
 
@@ -91,7 +98,7 @@ export function usePublicBranding(tenantKey: string, enabled = true) {
   });
 }
 
-/** Branding currently applied to the shell (application name + palette id). */
+/** Branding currently applied to the shell (application name, icon and palette). */
 export function useAppBranding(): Branding {
   return useBrandingContext().branding;
 }

@@ -11,6 +11,7 @@ public record TenantRequest(
         @NotBlank @Size(max = 200) String name,
         @Size(max = 40) String appName,
         @Size(max = 32) String paletteId,
+        @Size(max = 32) String iconId,
         Boolean showAds,
         @Size(max = 200) String adClient,
         @Size(max = 200) String adSlot,

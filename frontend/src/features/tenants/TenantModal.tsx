@@ -21,6 +21,8 @@ import { getFieldErrors } from '../../api/errors';
 import { queryClient } from '../../api/queryClient';
 import type { Status, Tenant, TenantRequest } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
+import { IconPicker } from '../../branding/IconPicker';
+import { DEFAULT_ICON_ID, isAppIconId } from '../../branding/icons';
 import { PalettePicker } from '../../branding/PalettePicker';
 import { DEFAULT_APP_NAME, DEFAULT_PALETTE_ID, MAX_APP_NAME_LENGTH } from '../../branding/palettes';
 import { notifyError, notifySuccess } from '../../lib/notify';
@@ -48,6 +50,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
       name: tenant?.name ?? '',
       appName: tenant?.appName ?? DEFAULT_APP_NAME,
       paletteId: tenant?.paletteId ?? DEFAULT_PALETTE_ID,
+      iconId: isAppIconId(tenant?.iconId) ? tenant.iconId : DEFAULT_ICON_ID,
       status: tenant?.status ?? 'ACTIVE',
       showAds: tenant?.showAds ?? false,
       adClient: tenant?.adClient ?? '',
@@ -85,6 +88,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
         ...values,
         name: values.name.trim(),
         appName: values.appName.trim(),
+        iconId: values.iconId,
         adClient: blankToNull(values.adClient),
         adSlot: blankToNull(values.adSlot),
         analyticsId: blankToNull(values.analyticsId),
@@ -111,7 +115,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
     (errors) => {
       const first = Object.keys(errors)[0];
       if (['key', 'name'].includes(first)) setTab('general');
-      else if (['appName', 'paletteId'].includes(first)) setTab('branding');
+      else if (['appName', 'paletteId', 'iconId'].includes(first)) setTab('branding');
       else if (first?.startsWith('smtp') || first === 'emailFrom') setTab('email');
       else if (first) setTab('ads');
     },
@@ -181,6 +185,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
               maw={420}
               {...form.getInputProps('appName')}
             />
+            <IconPicker value={form.values.iconId} onChange={(v) => form.setFieldValue('iconId', v)} />
             <PalettePicker value={form.values.paletteId} onChange={(v) => form.setFieldValue('paletteId', v)} />
           </Stack>
         </Tabs.Panel>

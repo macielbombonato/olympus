@@ -32,7 +32,7 @@
     "ads": "Anúncios e Analytics"
   },
   "branding": {
-    "help": "Nome da aplicação e cores exibidos aos usuários deste tenant (cabeçalho, tela de login e aba do navegador)."
+    "help": "Nome da aplicação, ícone e cores exibidos aos usuários deste tenant (cabeçalho, tela de login e aba do navegador)."
   },
   "list": {
     "title": "Tenants",

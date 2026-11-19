@@ -22,6 +22,9 @@ public class Tenant extends AuditedEntity {
     @Column(name = "palette_id", nullable = false, length = 32)
     private String paletteId = TenantBranding.DEFAULT_PALETTE_ID;
 
+    @Column(name = "icon_id", nullable = false, length = 32)
+    private String iconId = TenantBranding.DEFAULT_ICON_ID;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private RecordStatus status = RecordStatus.ACTIVE;
@@ -91,6 +94,14 @@ public class Tenant extends AuditedEntity {
 
     public void setPaletteId(String paletteId) {
         this.paletteId = paletteId;
+    }
+
+    public String getIconId() {
+        return iconId;
+    }
+
+    public void setIconId(String iconId) {
+        this.iconId = iconId;
     }
 
     public RecordStatus getStatus() {

@@ -39,10 +39,10 @@ Legend: ✅ ported · ➕ ported and extended · 🔁 replaced by an equivalent 
 
 | Apolo | Olympus | Status |
 |---|---|---|
-| Tenant CRUD (`url`, `name`, `theme`, `status`) | `/api/auth/tenants` (`key`, `name`, `appName`, `paletteId`, `status`), lock/unlock | ✅ |
+| Tenant CRUD (`url`, `name`, `theme`, `status`) | `/api/auth/tenants` (`key`, `name`, `appName`, `paletteId`, `iconId`, `status`), lock/unlock | ✅ |
 | `changeTenant/{id}` (`TENANT_MANAGER`) | `POST /auth/switch-tenant` issues new tokens for the target tenant | ✅ |
 | URL-prefixed tenant routes (`/{tenant-url}/user`) | Tenant comes from the JWT (`tenant`/`tid` claims); optional tenant on login | 🔁 |
-| Per-tenant theme | Tenant branding = `appName` + `paletteId` (see [branding.md](branding.md)); public `/tenants/public/branding?tenant={key}` brands the login page | ✅ |
+| Per-tenant theme | Tenant branding = `appName` + `paletteId` + `iconId` (see [branding.md](branding.md)); public `/tenants/public/branding?tenant={key}` brands the login page | ✅ |
 | Per-tenant SMTP (`emailFrom`, `smtpHost/Port`, `useTLS`, `emailUseTenantConfig`, `sendAuthEmail`) | Same fields; SMTP password encrypted with AES-GCM (`OLYMPUS_ENCRYPTION_KEY`) | ✅ |
 | Google AdSense per tenant (`showAds`, ad client, **3** ad slots) | `showAds`, `adClient`, **1** `adSlot`; `AdSlot` component renders only when enabled | ✅ (one slot; see below) |
 | Google Analytics per tenant | `analyticsId`; loaded by the UI only when set | ✅ |

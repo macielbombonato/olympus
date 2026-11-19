@@ -3,6 +3,7 @@ import { Box, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@m
 import { IconApps, IconLanguage, IconShieldCheck, IconUsersGroup } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useBrandedTitle, useAppBranding } from '../../branding/appBranding';
+import { getAppIcon } from '../../branding/icons';
 import { Logo } from '../../components/Logo';
 import { ColorSchemeToggle, LanguageSwitcher } from '../../layout/HeaderControls';
 
@@ -28,7 +29,8 @@ function Illustration() {
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const { t } = useTranslation(['auth', 'common']);
-  const { appName } = useAppBranding();
+  const { appName, iconId } = useAppBranding();
+  const Mark = getAppIcon(iconId).Icon;
   useBrandedTitle(title);
 
   const features = [
@@ -50,8 +52,9 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         }}
       >
         <Stack justify="space-between" h="100%">
-          <Group gap="xs">
-            <Text fw={800} fz={22}>
+          <Group gap="xs" wrap="nowrap">
+            <Mark size={26} color="#fff" stroke={1.75} aria-hidden />
+            <Text fw={800} fz={22} lineClamp={1}>
               {appName}
             </Text>
           </Group>

@@ -34,7 +34,7 @@ public class TenantController {
         this.tenants = tenants;
     }
 
-    /** Public: {@code {appName, paletteId}} of {@code ?tenant=<key>} (404 if unknown or locked) or the default tenant. */
+    /** Public: {@code {appName, paletteId, iconId}} of {@code ?tenant=<key>} (404 if unknown or locked) or the default tenant. */
     @GetMapping("/public/branding")
     public PublicTenantResponse branding(@RequestParam(required = false) String tenant) {
         return tenants.publicBranding(tenant);

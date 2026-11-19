@@ -24,7 +24,16 @@ const bestText = (bg: string) => Math.max(contrast(bg, '#ffffff'), contrast(bg, 
 describe('palettes', () => {
   it('declares the ids accepted by the backend, each exactly once', () => {
     expect(PALETTES.map((p) => p.id)).toEqual([...PALETTE_IDS]);
-    expect(PALETTES.length).toBeGreaterThanOrEqual(4);
+    expect([...PALETTE_IDS]).toEqual([
+      'olympus',
+      'forest',
+      'sunset',
+      'slate',
+      'ocean',
+      'amber',
+      'violet',
+      'crimson',
+    ]);
   });
 
   it('is accessible in both color schemes', () => {

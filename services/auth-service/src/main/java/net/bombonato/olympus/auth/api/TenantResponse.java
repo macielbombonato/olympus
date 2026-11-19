@@ -9,6 +9,7 @@ public record TenantResponse(
         String name,
         String appName,
         String paletteId,
+        String iconId,
         String status,
         boolean showAds,
         String adClient,

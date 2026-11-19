@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBranding } from './appBranding';
 
-const tenantA = { appName: 'Acme', paletteId: 'forest' };
-const tenantB = { appName: 'Globex', paletteId: 'sunset' };
-const defaults = { appName: 'Olympus', paletteId: 'olympus' };
+const tenantA = { appName: 'Acme', paletteId: 'forest', iconId: 'leaf' };
+const tenantB = { appName: 'Globex', paletteId: 'sunset', iconId: 'rocket' };
+const defaults = { appName: 'Olympus', paletteId: 'olympus', iconId: 'olympus' };
 
 describe('resolveBranding', () => {
   it('uses the signed-in tenant over every other source', () => {
@@ -24,17 +24,24 @@ describe('resolveBranding', () => {
 
   it('before login shows the typed tenant, otherwise the default tenant', () => {
     expect(resolveBranding({ loginPreview: tenantB, defaultTenant: defaults })).toEqual(tenantB);
-    expect(resolveBranding({ loginPreview: null, defaultTenant: { appName: 'Default Co', paletteId: 'slate' } })).toEqual({
+    expect(resolveBranding({ loginPreview: null, defaultTenant: { appName: 'Default Co', paletteId: 'slate', iconId: 'compass' } })).toEqual({
       appName: 'Default Co',
       paletteId: 'slate',
+      iconId: 'compass',
     });
     expect(resolveBranding({})).toEqual(defaults);
   });
 
-  it('sanitizes unknown palettes coming from the server', () => {
-    expect(resolveBranding({ sessionTenant: { appName: 'Acme', paletteId: 'neon' } })).toEqual({
+  it('sanitizes unknown palettes and icons coming from the server', () => {
+    expect(resolveBranding({ sessionTenant: { appName: 'Acme', paletteId: 'neon', iconId: 'tabler-bolt' } })).toEqual({
       appName: 'Acme',
       paletteId: 'olympus',
+      iconId: 'olympus',
+    });
+    expect(resolveBranding({ sessionTenant: { appName: 'Acme', paletteId: 'ocean', iconId: '  SPARK ' } })).toEqual({
+      appName: 'Acme',
+      paletteId: 'ocean',
+      iconId: 'spark',
     });
   });
 });

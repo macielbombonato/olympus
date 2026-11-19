@@ -1,11 +1,12 @@
 import { Group, Text, ThemeIcon } from '@mantine/core';
-import { IconBuildingBank } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useAppBranding } from '../branding/appBranding';
+import { getAppIcon } from '../branding/icons';
 
 export function Logo({ withTagline = true, size = 'md' }: { withTagline?: boolean; size?: 'md' | 'lg' }) {
   const { t } = useTranslation('common');
-  const { appName } = useAppBranding();
+  const { appName, iconId } = useAppBranding();
+  const Mark = getAppIcon(iconId).Icon;
   const big = size === 'lg';
   return (
     <Group gap={10} wrap="nowrap">
@@ -16,7 +17,7 @@ export function Logo({ withTagline = true, size = 'md' }: { withTagline?: boolea
         gradient={{ from: 'var(--mantine-primary-color-7)', to: 'var(--mantine-color-accent-7)', deg: 135 }}
         aria-hidden
       >
-        <IconBuildingBank size={big ? 26 : 20} />
+        <Mark size={big ? 26 : 20} />
       </ThemeIcon>
       <div style={{ lineHeight: 1.1 }}>
         <Text fw={800} lineClamp={1} maw={220} fz={big ? 26 : 19} style={{ letterSpacing: '-0.02em' }}>

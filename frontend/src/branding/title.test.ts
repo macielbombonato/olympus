@@ -16,12 +16,20 @@ describe('formatTitle', () => {
 
 describe('sanitizeBranding', () => {
   it('falls back to Olympus / olympus for missing or invalid data', () => {
-    expect(sanitizeBranding(null)).toEqual({ appName: 'Olympus', paletteId: 'olympus' });
-    expect(sanitizeBranding({ appName: '   ', paletteId: 'neon' })).toEqual({ appName: 'Olympus', paletteId: 'olympus' });
+    expect(sanitizeBranding(null)).toEqual({ appName: 'Olympus', paletteId: 'olympus', iconId: 'olympus' });
+    expect(sanitizeBranding({ appName: '   ', paletteId: 'neon', iconId: 'nope' })).toEqual({
+      appName: 'Olympus',
+      paletteId: 'olympus',
+      iconId: 'olympus',
+    });
   });
 
   it('keeps valid values, trimmed and capped at 40 characters', () => {
-    expect(sanitizeBranding({ appName: '  Acme  ', paletteId: 'sunset' })).toEqual({ appName: 'Acme', paletteId: 'sunset' });
+    expect(sanitizeBranding({ appName: '  Acme  ', paletteId: 'sunset', iconId: 'leaf' })).toEqual({
+      appName: 'Acme',
+      paletteId: 'sunset',
+      iconId: 'leaf',
+    });
     expect(sanitizeBranding({ appName: 'x'.repeat(60), paletteId: 'slate' }).appName).toHaveLength(40);
   });
 });

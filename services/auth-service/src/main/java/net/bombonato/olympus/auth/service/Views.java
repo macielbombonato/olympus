@@ -14,6 +14,7 @@ import net.bombonato.olympus.auth.domain.AppUser;
 import net.bombonato.olympus.auth.domain.PermissionGroup;
 import net.bombonato.olympus.auth.domain.RecordStatus;
 import net.bombonato.olympus.auth.domain.Tenant;
+import net.bombonato.olympus.auth.domain.TenantBranding;
 import net.bombonato.olympus.auth.security.EffectivePermissions;
 import net.bombonato.olympus.auth.support.Texts;
 
@@ -91,6 +92,7 @@ public final class Views {
                 tenant.getName(),
                 tenant.getAppName(),
                 tenant.getPaletteId(),
+                TenantBranding.resolveIcon(tenant.getIconId()),
                 tenant.getStatus() == null ? RecordStatus.ACTIVE.name() : tenant.getStatus().name(),
                 tenant.isShowAds(),
                 tenant.getAdClient(),
@@ -110,7 +112,8 @@ public final class Views {
     }
 
     public static PublicTenantResponse publicTenant(Tenant tenant) {
-        return new PublicTenantResponse(tenant.getAppName(), tenant.getPaletteId());
+        return new PublicTenantResponse(tenant.getAppName(), tenant.getPaletteId(),
+                TenantBranding.resolveIcon(tenant.getIconId()));
     }
 
     public static MeTenant tenant(Tenant tenant) {
@@ -120,6 +123,7 @@ public final class Views {
                 tenant.getName(),
                 tenant.getAppName(),
                 tenant.getPaletteId(),
+                TenantBranding.resolveIcon(tenant.getIconId()),
                 tenant.isShowAds(),
                 tenant.getAdClient(),
                 tenant.getAdSlot(),

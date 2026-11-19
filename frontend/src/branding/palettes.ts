@@ -19,7 +19,7 @@ export interface Palette {
   dark: SchemeColors;
 }
 
-export const PALETTE_IDS = ['olympus', 'forest', 'sunset', 'slate'] as const;
+export const PALETTE_IDS = ['olympus', 'forest', 'sunset', 'slate', 'ocean', 'amber', 'violet', 'crimson'] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 
 export const DEFAULT_PALETTE_ID: PaletteId = 'olympus';
@@ -50,6 +50,26 @@ export const PALETTES: readonly Palette[] = [
     id: 'slate',
     light: { primary: '#3d5a80', accent: '#0c8599', header: '#e9edf2', navbar: '#f3f5f8' },
     dark: { primary: '#8fb0d9', accent: '#66d9e8', header: '#1a2029', navbar: '#141a22' },
+  },
+  {
+    id: 'ocean',
+    light: { primary: '#0b7285', accent: '#364fc7', header: '#e3f6f8', navbar: '#f2fbfc' },
+    dark: { primary: '#3bc9db', accent: '#91a7ff', header: '#102428', navbar: '#0c1c1e' },
+  },
+  {
+    id: 'amber',
+    light: { primary: '#ad4e00', accent: '#862e9c', header: '#fff4e0', navbar: '#fffaf2' },
+    dark: { primary: '#fcc419', accent: '#e599f7', header: '#2a1e0c', navbar: '#21180a' },
+  },
+  {
+    id: 'violet',
+    light: { primary: '#6741d9', accent: '#087f5b', header: '#f3eefe', navbar: '#f8f5ff' },
+    dark: { primary: '#b197fc', accent: '#63e6be', header: '#1b1428', navbar: '#15101f' },
+  },
+  {
+    id: 'crimson',
+    light: { primary: '#b42318', accent: '#ad4e00', header: '#fdecea', navbar: '#fff6f5' },
+    dark: { primary: '#ff6b6b', accent: '#fcc419', header: '#2a1212', navbar: '#210e0e' },
   },
 ];
 

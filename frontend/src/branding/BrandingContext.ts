@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Branding } from '../api/types';
+import { DEFAULT_ICON_ID } from './icons';
 import { DEFAULT_APP_NAME, DEFAULT_PALETTE_ID } from './palettes';
 
 export interface BrandingContextValue {
@@ -10,7 +11,7 @@ export interface BrandingContextValue {
 }
 
 export const BrandingContext = createContext<BrandingContextValue>({
-  branding: { appName: DEFAULT_APP_NAME, paletteId: DEFAULT_PALETTE_ID },
+  branding: { appName: DEFAULT_APP_NAME, paletteId: DEFAULT_PALETTE_ID, iconId: DEFAULT_ICON_ID },
   setLoginPreview: () => undefined,
 });
 

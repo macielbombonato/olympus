@@ -219,10 +219,20 @@ public class TenantService {
         } else if (create) {
             tenant.setPaletteId(TenantBranding.DEFAULT_PALETTE_ID);
         }
+        if (!Texts.blank(request.iconId())) {
+            String icon = request.iconId().trim().toLowerCase(Locale.ROOT);
+            if (!TenantBranding.isIcon(icon)) {
+                throw ApiException.badRequest("Unknown iconId '" + request.iconId() + "'");
+            }
+            tenant.setIconId(icon);
+        } else if (create) {
+            tenant.setIconId(TenantBranding.DEFAULT_ICON_ID);
+        }
     }
 
     private static String brandingDetail(Tenant tenant) {
-        return ", appName=" + tenant.getAppName() + ", paletteId=" + tenant.getPaletteId();
+        return ", appName=" + tenant.getAppName() + ", paletteId=" + tenant.getPaletteId()
+                + ", iconId=" + tenant.getIconId();
     }
 
     private boolean isDefault(Tenant tenant) {

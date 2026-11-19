@@ -21,6 +21,7 @@ import {
   usePublicBranding,
   writeSessionBrandingCache,
 } from './branding/appBranding';
+import { BrandFavicon } from './branding/BrandFavicon';
 import { createAppTheme, createCssVariablesResolver } from './theme';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'olympus.color-scheme' });
@@ -34,7 +35,13 @@ function ThemedProviders({ children }: { children: ReactNode }) {
 
   const sessionTenant = me?.tenant ?? null;
   useEffect(() => {
-    if (sessionTenant) writeSessionBrandingCache({ appName: sessionTenant.appName, paletteId: sessionTenant.paletteId });
+    if (sessionTenant) {
+      writeSessionBrandingCache({
+        appName: sessionTenant.appName,
+        paletteId: sessionTenant.paletteId,
+        iconId: sessionTenant.iconId,
+      });
+    }
     else if (status === 'anonymous') writeSessionBrandingCache(null);
   }, [sessionTenant, status]);
 
@@ -45,13 +52,16 @@ function ThemedProviders({ children }: { children: ReactNode }) {
     loginPreview,
     defaultTenant: defaultTenant.data,
   });
-  const { appName, paletteId } = branding;
+  const { appName, paletteId, iconId } = branding;
   useBaseDocumentTitle(appName);
 
   const palette = getPalette(paletteId);
   const theme = useMemo(() => createAppTheme(palette), [palette]);
   const cssVariablesResolver = useMemo(() => createCssVariablesResolver(palette), [palette]);
-  const context = useMemo(() => ({ branding: { appName, paletteId }, setLoginPreview }), [appName, paletteId]);
+  const context = useMemo(
+    () => ({ branding: { appName, paletteId, iconId }, setLoginPreview }),
+    [appName, paletteId, iconId],
+  );
 
   return (
     <BrandingContext.Provider value={context}>
@@ -61,6 +71,7 @@ function ThemedProviders({ children }: { children: ReactNode }) {
         colorSchemeManager={colorSchemeManager}
         defaultColorScheme="auto"
       >
+        <BrandFavicon />
         <DatesProvider settings={{ locale: dayjsLocaleFor(i18n.resolvedLanguage ?? 'en') }}>
           <ModalsProvider labels={{ confirm: t('actions.confirm'), cancel: t('actions.cancel') }}>
             <Notifications position="top-right" limit={5} />

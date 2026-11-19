@@ -6,6 +6,7 @@ public record MeTenant(
         String name,
         String appName,
         String paletteId,
+        String iconId,
         boolean showAds,
         String adClient,
         String adSlot,

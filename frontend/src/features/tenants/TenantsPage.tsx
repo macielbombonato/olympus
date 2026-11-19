@@ -22,6 +22,7 @@ import { P } from '../../auth/permissions';
 import { useAuth } from '../../auth/useAuth';
 import { confirmAction } from '../../components/confirm';
 import { DataTable, type Column } from '../../components/DataTable';
+import { getAppIcon } from '../../branding/icons';
 import { getPalette } from '../../branding/palettes';
 import { Empty } from '../../components/Empty';
 import { PageHeader } from '../../components/PageHeader';
@@ -73,28 +74,31 @@ export function TenantsPage() {
       key: 'name',
       header: t('tenants:fields.name'),
       sortValue: (tn) => tn.name,
-      render: (tn) => (
-        <Group gap="sm" wrap="nowrap">
-          <Avatar color={getPalette(tn.paletteId).light.primary} radius="md" variant="filled">
-            {tn.key.slice(0, 2).toUpperCase()}
-          </Avatar>
-          <div>
-            <Group gap={6}>
-              <Text size="sm" fw={600}>
-                {tn.name}
+      render: (tn) => {
+        const Mark = getAppIcon(tn.iconId).Icon;
+        return (
+          <Group gap="sm" wrap="nowrap">
+            <Avatar color={getPalette(tn.paletteId).light.primary} radius="md" variant="filled" aria-hidden>
+              <Mark size={18} />
+            </Avatar>
+            <div>
+              <Group gap={6}>
+                <Text size="sm" fw={600}>
+                  {tn.name}
+                </Text>
+                {tn.id === me?.tenant.id && (
+                  <Badge size="xs" variant="light">
+                    {t('tenants:list.current')}
+                  </Badge>
+                )}
+              </Group>
+              <Text size="xs" c="dimmed" ff="monospace">
+                {tn.key}
               </Text>
-              {tn.id === me?.tenant.id && (
-                <Badge size="xs" variant="light">
-                  {t('tenants:list.current')}
-                </Badge>
-              )}
-            </Group>
-            <Text size="xs" c="dimmed" ff="monospace">
-              {tn.key}
-            </Text>
-          </div>
-        </Group>
-      ),
+            </div>
+          </Group>
+        );
+      },
     },
     { key: 'users', header: t('tenants:fields.users'), sortValue: (tn) => tn.userCount, render: (tn) => <Badge variant="light" color="gray">{tn.userCount}</Badge> },
     {
