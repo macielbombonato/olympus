@@ -199,6 +199,23 @@ public class AuthService {
         return tokens(user, target, refresh);
     }
 
+    /**
+     * New session for the caller in their CURRENT home tenant. Used right after a user moved themselves to another
+     * tenant (the move revokes their refresh tokens and the access token still names the old tenant).
+     */
+    @Transactional
+    public TokenResponse reissueHomeSession(String ip, String userAgent) {
+        OlympusPrincipal caller = CurrentUser.get();
+        AppUser user = users.findById(caller.userId()).orElseThrow(AuthService::invalidRefresh);
+        Tenant home = user.getTenant();
+        if (user.getStatus() != RecordStatus.ACTIVE || home == null || home.getStatus() != RecordStatus.ACTIVE) {
+            throw invalidRefresh();
+        }
+        IssuedRefresh refresh = refreshTokens.issue(user.getId(), home.getId(), null, props.getRefreshTokenTtl(), Instant.now(), userAgent, ip);
+        audit.record(SERVICE, "User", user.getId(), "SESSION_REISSUE", "tenant=" + home.getKey());
+        return tokens(user, home, refresh);
+    }
+
     private TokenResponse tokens(AppUser user, Tenant tenant, IssuedRefresh refresh) {
         var access = permissions.resolve(user);
         ActiveKey key = keys.current();

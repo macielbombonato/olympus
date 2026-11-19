@@ -43,6 +43,7 @@ Effective permissions = union(direct user permissions, permissions of every ACTI
 | POST | `/auth/logout` | public | `{refreshToken}` — revokes the session family | 204 |
 | POST | `/auth/password/forgot` | public | `{email}` — always 202; sends reset e-mail (or logs link if no SMTP) | 202 |
 | POST | `/auth/password/reset` | public | `{token, newPassword}` | 204 |
+| POST | `/auth/session/reissue` | authenticated | none — new session in the caller's home tenant (after a self tenant move) | `TokenResponse` |
 | POST | `/auth/switch-tenant` | `TENANT_MANAGER` | `{tenantId}` | `TokenResponse` |
 | GET  | `/me` | any | — | `Me` |
 | PUT  | `/me` | any | `{name, email, mobile, locale, avatarFileId}` | `Me` |
@@ -63,12 +64,20 @@ Users are scoped to the caller's tenant unless the caller has `USER_VIEW_ALL_DAT
 | GET | `/users?page&size&q&allTenants` | → `Page<User>` |
 | GET | `/users/{id}` | → `User` |
 | POST | `/users` | `{username, name, email, mobile?, password, locale?, groupIds: [], permissions: [], tenantId?}` → `User` |
-| PUT | `/users/{id}` | `{name, email, mobile?, locale?, groupIds, permissions, avatarFileId?}` → `User` |
+| PUT | `/users/{id}` | `{name, email, mobile?, locale?, groupIds, permissions, avatarFileId?, tenantId?}` → `User` (see *Moving a user to another tenant*) |
 | PUT | `/users/{id}/password` | `{newPassword}` → 204 (`USER_EDIT`) |
 | PATCH | `/users/{id}/lock` / `/users/{id}/unlock` | → `User` |
 | DELETE | `/users/{id}` | 204 (rootuser cannot be deleted/locked) |
 
-`User` = `{ id, username, name, email, mobile, locale, status: "ACTIVE"|"LOCKED", systemUser (true for rootuser), root, tenantId, tenantKey, groupIds: [], groups: [{id,name}], permissions: [] (direct), effectivePermissions: [], avatarFileId, signInCount, currentSignInAt, currentSignInIp, lastSignInAt, lastSignInIp, createdAt, updatedAt }`
+`User` = `{ id, username, name, email, mobile, locale, status: "ACTIVE"|"LOCKED", systemUser (true for rootuser), root, tenantId, tenantKey, tenantName, groupIds: [], groups: [{id,name}], permissions: [] (direct), effectivePermissions: [], avatarFileId, signInCount, currentSignInAt, currentSignInIp, lastSignInAt, lastSignInIp, createdAt, updatedAt }`
+
+#### Moving a user to another tenant
+`PUT /users/{id}` with a `tenantId` different from the user's current tenant moves the user. Omitted/`null`/same tenant = no move.
+- Caller must hold **`TENANT_LIST` and `TENANT_EDIT`** (root bypasses); otherwise `403` and nothing changes. Destination must exist (`404`) and be `ACTIVE` (`400`).
+- `rootuser` (system user) can never be moved (`403`).
+- Groups and direct permissions are platform-wide (not tenant-scoped) and are kept. Every refresh token of the moved user is revoked (their access token expires on its normal TTL). Audited as `MOVE_TENANT` (`from`, `to`, `by`).
+- Users with `TENANT_MANAGER` only switch *their own* working tenant (`/auth/switch-tenant`); that is a different feature.
+- After moving **themselves**, the client calls `POST /auth/session/reissue` (authenticated, no extra permission): new tokens in the caller's current home tenant (`TokenResponse`, audited `SESSION_REISSUE`).
 
 ### Groups — `/groups`
 Permissions: `GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`.

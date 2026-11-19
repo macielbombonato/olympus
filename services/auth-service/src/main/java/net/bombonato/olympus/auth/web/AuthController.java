@@ -63,4 +63,11 @@ public class AuthController {
     public TokenResponse switchTenant(@Valid @RequestBody SwitchTenantRequest request, HttpServletRequest http) {
         return auth.switchTenant(request.tenantId(), ClientAddress.ip(http), ClientAddress.userAgent(http));
     }
+
+    /** Authenticated: fresh session in the caller's home tenant (after moving themselves to another tenant). */
+    @PostMapping("/session/reissue")
+    @PreAuthorize("isAuthenticated()")
+    public TokenResponse reissue(HttpServletRequest http) {
+        return auth.reissueHomeSession(ClientAddress.ip(http), ClientAddress.userAgent(http));
+    }
 }

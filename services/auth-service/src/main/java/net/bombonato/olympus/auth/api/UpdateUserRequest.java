@@ -15,5 +15,7 @@ public record UpdateUserRequest(
         @Size(max = 16) String locale,
         @NotNull List<UUID> groupIds,
         @NotNull List<String> permissions,
-        UUID avatarFileId) {
+        UUID avatarFileId,
+        /** Destination tenant. Omitted or equal to the current one = no move; requires TENANT_LIST + TENANT_EDIT otherwise. */
+        UUID tenantId) {
 }

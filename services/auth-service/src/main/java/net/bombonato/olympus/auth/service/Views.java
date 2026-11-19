@@ -54,6 +54,7 @@ public final class Views {
                 access.root(),
                 user.getTenant() == null ? null : user.getTenant().getId(),
                 user.getTenant() == null ? null : user.getTenant().getKey(),
+                user.getTenant() == null ? null : user.getTenant().getName(),
                 groups.stream().map(PermissionGroup::getId).toList(),
                 groups.stream().map(g -> new GroupRef(g.getId(), g.getName())).toList(),
                 Texts.permissions(user.getPermissions()),

@@ -16,6 +16,7 @@ public record UserResponse(
         boolean root,
         UUID tenantId,
         String tenantKey,
+        String tenantName,
         List<UUID> groupIds,
         List<GroupRef> groups,
         List<String> permissions,

@@ -41,6 +41,8 @@ public class UserService {
 
     private static final String SERVICE = "auth-service";
     private static final String ROOT_USERNAME = "rootuser";
+    private static final String MOVE_PERMISSION_VIEW = CorePermission.TENANT_LIST.name();
+    private static final String MOVE_PERMISSION_EDIT = CorePermission.TENANT_EDIT.name();
 
     private final UserRepository users;
     private final TenantRepository tenants;
@@ -131,6 +133,7 @@ public class UserService {
         if (users.existsByEmailAndIdNot(email, user.getId())) {
             throw ApiException.conflict("Email already exists");
         }
+        Tenant destination = resolveMoveTarget(caller, user, request.tenantId());
         List<PermissionGroup> membership = resolveGroups(request.groupIds());
         List<String> direct = Texts.permissions(request.permissions());
         if (user.isSystemUser() && (groupsChanged(user, membership) || !new HashSet<>(direct).equals(new HashSet<>(user.getPermissions())))) {
@@ -157,7 +160,49 @@ public class UserService {
         replaceGroups(user, membership);
         replacePermissions(user, direct);
         audit.record(SERVICE, "User", user.getId(), "UPDATE", "username=" + user.getUsername());
+        if (destination != null) {
+            moveToTenant(caller, user, destination);
+        }
         return toResponse(user);
+    }
+
+    /** Whether the caller can list AND edit tenants (root always can). Gate of the tenant move. */
+    public static boolean mayMoveTenants(OlympusPrincipal caller) {
+        return caller.has(MOVE_PERMISSION_VIEW) && caller.has(MOVE_PERMISSION_EDIT);
+    }
+
+    /**
+     * Validates a requested tenant move before anything is changed. Returns the destination tenant, or
+     * {@code null} when no move was requested (omitted or same tenant).
+     */
+    private Tenant resolveMoveTarget(OlympusPrincipal caller, AppUser user, UUID requestedTenantId) {
+        UUID current = user.getTenant() == null ? null : user.getTenant().getId();
+        if (requestedTenantId == null || requestedTenantId.equals(current)) {
+            return null;
+        }
+        if (!mayMoveTenants(caller)) {
+            throw ApiException.forbidden("Moving a user to another tenant requires " + MOVE_PERMISSION_VIEW + " and " + MOVE_PERMISSION_EDIT);
+        }
+        if (user.isSystemUser()) {
+            throw ApiException.forbidden("rootuser cannot be moved to another tenant");
+        }
+        Tenant target = tenants.findById(requestedTenantId).orElseThrow(() -> ApiException.notFound("Tenant"));
+        if (target.getStatus() != RecordStatus.ACTIVE) {
+            throw ApiException.badRequest("Tenant is not active");
+        }
+        return target;
+    }
+
+    /**
+     * Groups and direct permissions are platform-wide (not tenant-scoped) so they are kept. Every session of the
+     * user is revoked, so no refresh token keeps acting in the old tenant (access tokens expire on their own TTL).
+     */
+    private void moveToTenant(OlympusPrincipal caller, AppUser user, Tenant target) {
+        String from = user.getTenant() == null ? "?" : user.getTenant().getKey();
+        user.setTenant(target);
+        refreshTokens.revokeAllForUser(user.getId(), Instant.now());
+        audit.record(SERVICE, "User", user.getId(), "MOVE_TENANT",
+                "username=" + user.getUsername() + ", from=" + from + ", to=" + target.getKey() + ", by=" + caller.username());
     }
 
     @Transactional
