@@ -26,12 +26,18 @@
         <module>services/registry-service</module>
         <module>services/core-service</module>
         <module>services/gateway</module>
+        <!-- Aggregate JaCoCo report only (no code); must stay last so every module's exec data exists. -->
+        <module>coverage</module>
     </modules>
 
     <properties>
         <java.version>21</java.version>
         <spring-cloud.version>2025.0.3</spring-cloud.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <jacoco.version>0.8.13</jacoco.version>
+        <!-- Coverage gate enforced by `mvn verify` in every module (override per module only with a documented TODO). -->
+        <coverage.line.minimum>0.90</coverage.line.minimum>
+        <coverage.branch.minimum>0.80</coverage.branch.minimum>
     </properties>
 
     <dependencyManagement>
@@ -65,7 +71,75 @@
                         </execution>
                     </executions>
                 </plugin>
+                <!--
+                  JaCoCo: per-module XML+HTML at target/site/jacoco/ (SonarQube reads **/target/site/jacoco/jacoco.xml)
+                  and a LINE >= 90% / BRANCH >= 80% gate on `verify`. Skip the gate locally with -Djacoco.haltOnFailure=false.
+                  Exclusions (no testable logic, documented in README "Tests & coverage"):
+                    - **/*Application.class: Spring Boot entry points (SpringApplication.run in main).
+                    - **/*Properties.class: @ConfigurationProperties holders (field defaults + getters/setters only).
+                  Flyway SQL and generated sources are not bytecode, so they never count.
+                -->
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.version}</version>
+                    <configuration>
+                        <excludes>
+                            <exclude>**/*Application.class</exclude>
+                            <exclude>**/*Properties.class</exclude>
+                            <exclude>**/*Properties$*.class</exclude>
+                        </excludes>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>prepare-agent</id>
+                            <goals>
+                                <goal>prepare-agent</goal>
+                            </goals>
+                        </execution>
+                        <execution>
+                            <id>report</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>report</goal>
+                            </goals>
+                        </execution>
+                        <execution>
+                            <id>check</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                            <configuration>
+                                <rules>
+                                    <rule>
+                                        <element>BUNDLE</element>
+                                        <limits>
+                                            <limit>
+                                                <counter>LINE</counter>
+                                                <value>COVEREDRATIO</value>
+                                                <minimum>${coverage.line.minimum}</minimum>
+                                            </limit>
+                                            <limit>
+                                                <counter>BRANCH</counter>
+                                                <value>COVEREDRATIO</value>
+                                                <minimum>${coverage.branch.minimum}</minimum>
+                                            </limit>
+                                        </limits>
+                                    </rule>
+                                </rules>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
             </plugins>
         </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
     </build>
+
 </project>
