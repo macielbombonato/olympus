@@ -6,6 +6,13 @@ x-java-service: &java-service
   restart: unless-stopped
   networks: [olympus-net]
 
+# Optional build-time security gate (docs/quality-security.md). Off by default: the built images are unchanged.
+#   OLYMPUS_SECURITY_SCAN=true docker compose build      (OLYMPUS_SECURITY_SCAN_LEVEL=fast|full, _SEVERITY=HIGH)
+x-security-scan-args: &security-scan-args
+  SECURITY_SCAN: ${OLYMPUS_SECURITY_SCAN:-false}
+  SECURITY_SCAN_LEVEL: ${OLYMPUS_SECURITY_SCAN_LEVEL:-fast}
+  SECURITY_SCAN_SEVERITY: ${OLYMPUS_SECURITY_SCAN_SEVERITY:-HIGH}
+
 x-common-env: &common-env
   OLYMPUS_ISSUER: olympus
   OLYMPUS_INTERNAL_KEY: ${OLYMPUS_INTERNAL_KEY:-dev-internal-key-change-me}
@@ -43,7 +50,7 @@ services:
     build:
       context: .
       dockerfile: docker/service.Dockerfile
-      args: { SERVICE: auth-service }
+      args: { <<: *security-scan-args, SERVICE: auth-service }
     image: olympus/auth-service:latest
     environment:
       <<: *common-env
@@ -76,7 +83,7 @@ services:
     build:
       context: .
       dockerfile: docker/service.Dockerfile
-      args: { SERVICE: core-service }
+      args: { <<: *security-scan-args, SERVICE: core-service }
     image: olympus/core-service:latest
     environment:
       <<: *common-env
@@ -96,7 +103,7 @@ services:
     build:
       context: .
       dockerfile: docker/service.Dockerfile
-      args: { SERVICE: registry-service }
+      args: { <<: *security-scan-args, SERVICE: registry-service }
     image: olympus/registry-service:latest
     environment:
       <<: *common-env
@@ -113,7 +120,7 @@ services:
     build:
       context: .
       dockerfile: docker/service.Dockerfile
-      args: { SERVICE: gateway }
+      args: { <<: *security-scan-args, SERVICE: gateway }
     image: olympus/gateway:latest
     environment:
       OLYMPUS_ISSUER: olympus
@@ -137,6 +144,7 @@ services:
   frontend:
     build:
       context: ./frontend
+      args: *security-scan-args
     image: olympus/frontend:latest
     restart: unless-stopped
     environment:

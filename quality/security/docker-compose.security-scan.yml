@@ -1,0 +1,28 @@
+# Compose override: build the WHOLE stack with the build-time security gate enabled, passing the optional
+# NVD API key as a BuildKit secret (never as a build arg, so it does not end up in the image history).
+#   NVD_API_KEY_FILE=~/.config/olympus/nvd_api_key \
+#     docker compose -f docker-compose.yml -f quality/security/docker-compose.security-scan.yml build
+#   OLYMPUS_SECURITY_SCAN_LEVEL=full ... (adds SpotBugs/FindSecBugs; frontend audits dev dependencies too)
+# Shortcut that writes $NVD_API_KEY to a temporary secret file for you: scripts/build-secure.sh [services...]
+# Paths are relative to the project directory (the folder of the first -f file, i.e. the repository root).
+x-scan-args: &scan-args
+  SECURITY_SCAN: "true"
+  SECURITY_SCAN_LEVEL: ${OLYMPUS_SECURITY_SCAN_LEVEL:-fast}
+  SECURITY_SCAN_SEVERITY: ${OLYMPUS_SECURITY_SCAN_SEVERITY:-HIGH}
+
+services:
+  auth-service:
+    build: { args: { <<: *scan-args }, secrets: [nvd_api_key] }
+  core-service:
+    build: { args: { <<: *scan-args }, secrets: [nvd_api_key] }
+  registry-service:
+    build: { args: { <<: *scan-args }, secrets: [nvd_api_key] }
+  gateway:
+    build: { args: { <<: *scan-args }, secrets: [nvd_api_key] }
+  frontend:
+    build: { args: { <<: *scan-args } }
+
+secrets:
+  # Empty file when NVD_API_KEY_FILE is not set: Dependency-Check then runs without a key (slow first update).
+  nvd_api_key:
+    file: ${NVD_API_KEY_FILE:-/dev/null}

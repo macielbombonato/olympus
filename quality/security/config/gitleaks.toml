@@ -1,0 +1,31 @@
+# Gitleaks config: the default ruleset plus an allowlist for the DOCUMENTED development defaults that are
+# committed on purpose (.env.example, docker-compose fallbacks, smoke tests, ProdSecretsGuard deny-lists).
+# The production guards in the services refuse to start with these values, so they are not secrets.
+# Add an entry only for a value that is (a) a published dev default and (b) rejected in prod; never for a real key.
+title = "olympus"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Published development defaults (rejected by ProdSecretsGuard in prod)"
+regexTarget = "match"
+regexes = [
+  '''dev-internal-key-change-me''',
+  '''Olympus#Dev2026''',
+  '''Olympus#Sonar2026''',
+  '''b2x5bXB1cy1kZXYtZW5jcnlwdGlvbi1rZXktMzJiISE=''',
+  '''dev-only-change-me''',
+  '''sonar-dev-only-change-me''',
+  '''Reader#12345''',
+]
+
+[[allowlists]]
+description = "Generated reports, dependencies and build output"
+paths = [
+  '''quality/reports/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)target/''',
+  '''(^|/)dist/''',
+  '''frontend/package-lock\.json''',
+]

@@ -1,0 +1,7 @@
+# Hadolint configuration (quality/security/scan-dockerfiles.sh). The failure threshold is passed on the
+# command line from $SEVERITY (CRITICAL/HIGH -> error, MEDIUM -> warning, LOW -> info).
+# Add a rule to `ignored` only with a comment explaining why it does not apply.
+ignored:
+  # DL3018: pin versions in `apk add`. Alpine drops old package versions from its mirrors, so exact pins break
+  # rebuilds; base images are pinned by tag and rebuilt regularly instead (Trivy scans the result).
+  - DL3018

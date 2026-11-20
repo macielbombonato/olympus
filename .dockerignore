@@ -9,3 +9,9 @@ docs
 data
 *.md
 .env
+quality/reports
+quality/sonarqube/.token
+quality/**/.env
+.dependency-check
+dependency-check-data
+**/.scannerwork

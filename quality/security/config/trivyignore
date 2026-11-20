@@ -1,0 +1,4 @@
+# Trivy ignore file (vulnerability IDs and misconfiguration IDs, one per line), used by scan-iac.sh and
+# scan-images.sh. Every entry needs a comment with the reason and an expiry, e.g.:
+#   # base image CVE without fix, not reachable (no shell use); re-check 2027-01-31
+#   CVE-2026-00000 exp:2027-01-31

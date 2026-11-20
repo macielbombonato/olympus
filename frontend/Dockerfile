@@ -8,6 +8,21 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
+# Optional build-time security gate (docs/quality-security.md), off by default. Declared after the build so
+# its args never invalidate the cache; with SECURITY_SCAN=false this RUN is a no-op and the runtime image is
+# unchanged. fast = production dependencies only (--omit=dev), full = every dependency.
+#   docker build --build-arg SECURITY_SCAN=true [--build-arg SECURITY_SCAN_LEVEL=full] -t olympus/frontend frontend
+ARG SECURITY_SCAN=false
+ARG SECURITY_SCAN_LEVEL=fast
+ARG SECURITY_SCAN_SEVERITY=HIGH
+RUN if [ "$SECURITY_SCAN" = "true" ]; then \
+      set -e; \
+      level=$(echo "$SECURITY_SCAN_SEVERITY" | tr 'A-Z' 'a-z'); [ "$level" = medium ] && level=moderate; \
+      omit="--omit=dev"; [ "$SECURITY_SCAN_LEVEL" = "full" ] && omit=""; \
+      echo "SECURITY_SCAN: npm audit $omit --audit-level=$level"; \
+      npm audit $omit --audit-level="$level"; \
+    fi
+
 # ---- runtime ----
 FROM nginx:1.28-alpine
 # Upstream for /api/** (no trailing slash: the /api prefix must be forwarded as-is).

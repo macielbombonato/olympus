@@ -1,0 +1,160 @@
+# Minimal, hand-written OpenAPI contract of the Olympus gateway, ONLY for DAST (ZAP API scan imports it).
+# The services do not ship springdoc; keep this in sync with docs/api-contract.md and the @*Mapping controllers.
+# Gateway prefixes: /api/auth -> auth-service, /api/registry -> registry-service, /api/core -> core-service.
+# Example ids are random UUIDs so active scans hit 404 paths instead of real records.
+openapi: 3.0.3
+info:
+  title: Olympus gateway (DAST contract)
+  version: 1.0.0
+servers:
+  - url: http://localhost:8088
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid, example: 00000000-0000-4000-8000-000000000001 } }
+    UserId: { name: userId, in: path, required: true, schema: { type: string, format: uuid, example: 00000000-0000-4000-8000-000000000002 } }
+    Page: { name: page, in: query, schema: { type: integer, example: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, example: 20 } }
+    Q: { name: q, in: query, schema: { type: string, example: test } }
+  schemas:
+    Login:
+      type: object
+      properties:
+        username: { type: string, example: scanner }
+        password: { type: string, example: not-the-password }
+        tenant: { type: string, example: default }
+    Refresh:
+      type: object
+      properties: { refreshToken: { type: string, example: invalid-refresh-token } }
+    Email:
+      type: object
+      properties: { email: { type: string, example: nobody@olympus.local } }
+    Group:
+      type: object
+      properties:
+        name: { type: string, example: dast-group }
+        description: { type: string, example: created by DAST }
+        permissions: { type: array, items: { type: string }, example: [USER_LIST] }
+    CustomField:
+      type: object
+      properties:
+        name: { type: string, example: dast_field }
+        label: { type: string, example: DAST field }
+        type: { type: string, example: TEXT }
+    ManifestPreview:
+      type: object
+      properties: { baseUrl: { type: string, example: http://example-module:8090 } }
+    Me:
+      type: object
+      properties:
+        name: { type: string, example: Root }
+        email: { type: string, example: root@olympus.local }
+        locale: { type: string, example: en }
+paths:
+  # ---------- auth-service ----------
+  /api/auth/auth/login:
+    post:
+      security: []
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Login' } } } }
+      responses: { '200': { description: tokens }, '401': { description: bad credentials } }
+  /api/auth/auth/refresh:
+    post:
+      security: []
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Refresh' } } } }
+      responses: { '200': { description: tokens }, '401': { description: invalid } }
+  /api/auth/auth/password/forgot:
+    post:
+      security: []
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Email' } } } }
+      responses: { '202': { description: accepted } }
+  /api/auth/.well-known/jwks.json:
+    get: { security: [], responses: { '200': { description: JWKS } } }
+  /api/auth/tenants/public/branding:
+    get:
+      security: []
+      parameters: [{ name: tenant, in: query, schema: { type: string, example: default } }]
+      responses: { '200': { description: branding } }
+  /api/auth/me:
+    get: { responses: { '200': { description: current user } } }
+    put:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+      responses: { '200': { description: updated } }
+  /api/auth/users:
+    get:
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }, { $ref: '#/components/parameters/Q' }]
+      responses: { '200': { description: page of users } }
+  /api/auth/users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: user }, '404': { description: not found } } }
+  /api/auth/groups:
+    get:
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }, { $ref: '#/components/parameters/Q' }]
+      responses: { '200': { description: page of groups } }
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Group' } } } }
+      responses: { '200': { description: created } }
+  /api/auth/groups/all:
+    get: { responses: { '200': { description: all groups } } }
+  /api/auth/groups/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: group }, '404': { description: not found } } }
+  /api/auth/groups/{id}/members:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: members } } }
+  /api/auth/tenants:
+    get:
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }, { $ref: '#/components/parameters/Q' }]
+      responses: { '200': { description: page of tenants } }
+  /api/auth/tenants/all:
+    get: { responses: { '200': { description: active tenants } } }
+  /api/auth/tenants/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: tenant }, '404': { description: not found } } }
+  # ---------- registry-service ----------
+  /api/registry/modules:
+    get: { responses: { '200': { description: modules } } }
+  /api/registry/modules/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: module }, '404': { description: not found } } }
+  /api/registry/modules/manifest-preview:
+    post:
+      description: Server-side fetch of {baseUrl}/.well-known/module-manifest (SSRF-relevant).
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ManifestPreview' } } } }
+      responses: { '200': { description: manifest }, '400': { description: invalid } }
+  /api/registry/permissions:
+    get: { responses: { '200': { description: permission catalog } } }
+  /api/registry/ui/modules:
+    get: { responses: { '200': { description: sidebar modules } } }
+  # ---------- core-service ----------
+  /api/core/audit:
+    get:
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: entity, in: query, schema: { type: string, example: user } }
+        - { name: action, in: query, schema: { type: string, example: UPDATE } }
+      responses: { '200': { description: page of audit events } }
+  /api/core/files:
+    get:
+      parameters:
+        - { name: entity, in: query, schema: { type: string, example: user } }
+        - { name: entityId, in: query, schema: { type: string, example: 00000000-0000-4000-8000-000000000003 } }
+      responses: { '200': { description: file metadata } }
+  /api/core/files/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: file metadata }, '404': { description: not found } } }
+  /api/core/files/{id}/content:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { responses: { '200': { description: file bytes }, '404': { description: not found } } }
+  /api/core/custom-fields:
+    get: { responses: { '200': { description: custom fields } } }
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/CustomField' } } } }
+      responses: { '200': { description: created } }
+  /api/core/custom-fields/values/{userId}:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    get: { responses: { '200': { description: values } } }

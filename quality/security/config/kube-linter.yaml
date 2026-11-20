@@ -1,0 +1,14 @@
+# kube-linter configuration (quality/security/scan-kube-linter.sh). The script renders k8s/overlays/* and
+# templates/module/k8s with `kubectl kustomize` (using the *.example secret files) and lints the rendered
+# manifests; without kubectl it lints the raw k8s/base and templates/module/k8s.
+checks:
+  addAllBuiltIn: true
+  exclude:
+    # The dev overlay uses locally built `:latest` images on purpose (kind/minikube); prod pins newTag per release.
+    - latest-tag
+    # The nginx frontend writes to /var/cache/nginx and /var/run; documented in k8s/base/frontend.yaml
+    # (switch to nginx-unprivileged to enable readOnlyRootFilesystem). Java services already set it.
+    - no-read-only-root-fs
+    # Organisation metadata conventions not used by this project.
+    - required-annotation-email
+    - required-label-owner

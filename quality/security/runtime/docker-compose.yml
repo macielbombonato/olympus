@@ -1,0 +1,68 @@
+# Run-time security tools (DAST / pentest) against the RUNNING Olympus stack. Nothing here starts with `up`:
+# quality/security/runtime/run.sh invokes each tool with `docker compose run --rm <tool> ...`.
+# Containers join the platform network olympus-net (so in-network URLs like http://gateway:8080 work) and resolve
+# host.docker.internal on Linux too (default targets are the published ports :3000 / :8088).
+# ONLY scan stacks you own (local/test). Image tags mirror quality/versions.env — update both together.
+name: olympus-security-runtime
+
+x-tool: &tool
+  profiles: [tools]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  networks: [olympus-net]
+
+services:
+  zap:
+    <<: *tool
+    image: ${ZAP_IMAGE:-zaproxy/zap-stable:2.17.0}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/zap:/zap/wrk:rw
+      - ./openapi:/zap/openapi:ro
+    environment:
+      ZAP_AUTH_HEADER: Authorization
+      ZAP_AUTH_HEADER_VALUE: ${ZAP_AUTH_HEADER_VALUE:-}
+      ZAP_AUTH_HEADER_SITE: ${ZAP_AUTH_HEADER_SITE:-}
+
+  nuclei:
+    <<: *tool
+    image: ${NUCLEI_IMAGE:-projectdiscovery/nuclei:v3.11.1}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/nuclei:/reports:rw
+      - nuclei-home:/root
+
+  nikto:
+    <<: *tool
+    image: ${NIKTO_IMAGE:-ghcr.io/sullo/nikto:2.6.1}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/nikto:/reports:rw
+
+  # --- pentest level (opt-in, noisy) ---
+  ffuf:
+    <<: *tool
+    image: ${FFUF_IMAGE:-secsi/ffuf:2.3.0}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/ffuf:/reports:rw
+      - ./wordlists:/wordlists:ro
+
+  sqlmap:
+    <<: *tool
+    image: olympus-security/sqlmap:${SQLMAP_VERSION:-1.10.11}
+    build:
+      dockerfile_inline: |
+        ARG PYTHON_IMAGE
+        FROM $${PYTHON_IMAGE}
+        ARG SQLMAP_VERSION
+        RUN pip install --no-cache-dir "sqlmap==$${SQLMAP_VERSION}" && adduser -D -u 1000 scanner
+        USER scanner
+        ENTRYPOINT ["sqlmap"]
+      args:
+        PYTHON_IMAGE: ${SQLMAP_PYTHON_IMAGE:-python:3.13.13-alpine}
+        SQLMAP_VERSION: ${SQLMAP_VERSION:-1.10.11}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/sqlmap:/reports:rw
+
+volumes:
+  nuclei-home:
+
+networks:
+  olympus-net:
+    external: true

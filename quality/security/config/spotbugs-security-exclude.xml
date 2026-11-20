@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs exclude filter for scan-spotbugs.sh and the Docker SECURITY_SCAN_LEVEL=full build.
+  Every exclusion needs a reason (docs/quality-security.md → "Triage").
+  Prefer a narrow <Class>/<Method> match over excluding a pattern globally.
+-->
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+
+    <!-- Informational: FindSecBugs reports EVERY Spring controller method so a reviewer can list the attack
+         surface. Endpoint authorization is enforced and tested (permission checks, gateway auth filter). -->
+    <Match>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+
+    <!-- Spring Security CSRF protection is disabled on purpose: the APIs are stateless, bearer-token only
+         (no cookies, no session), see docs/adr/0005-tokens-and-key-management.md. -->
+    <Match>
+        <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
+    </Match>
+</FindBugsFilter>

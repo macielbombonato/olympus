@@ -4,6 +4,7 @@
 # Requires: curl, jq. Defaults match `docker compose up`. The module steps need a module generated from
 # templates/module (`./scripts/new-module.sh <dest> <key>`) running on olympus-net; when MODULE_URL does not serve
 # a manifest with key MODULE_KEY they are skipped and only the platform checks run.
+# Ends with the API security assertions (quality/security/runtime/api-smoke.sh) unless SKIP_SECURITY=1.
 set -euo pipefail
 
 GATEWAY=${GATEWAY:-http://localhost:${OLYMPUS_GATEWAY_PORT:-8088}}
@@ -134,3 +135,10 @@ expect "custom field rejects unknown option" 400 \
   "$(status "${AUTH[@]}" -X PUT -H 'Content-Type: application/json' -d "$BAD" "$GATEWAY/api/core/custom-fields/values/$ME")"
 expect "/internal blocked at the gateway" 404 "$(status "$GATEWAY/api/registry/internal/routes")"
 echo "All smoke checks passed."
+
+if [ "${SKIP_SECURITY:-0}" != 1 ]; then
+  echo
+  echo "9. API security assertions (quality/security/runtime/api-smoke.sh; SKIP_SECURITY=1 skips)"
+  GATEWAY_URL="$GATEWAY" OLYMPUS_SCAN_USER="$ROOT_USER" OLYMPUS_SCAN_PASSWORD="$ROOT_PASSWORD" \
+    "$(dirname "$0")/../quality/security/runtime/api-smoke.sh"
+fi

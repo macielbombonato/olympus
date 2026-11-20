@@ -37,3 +37,12 @@ data/
 
 # Editor agent state
 .cursor/hooks/state/
+
+# Quality & security (quality/, docs/quality-security.md): generated reports, local tokens and caches
+quality/reports/
+quality/sonarqube/.token
+quality/**/.env
+.dependency-check/
+dependency-check-data/
+**/dependency-check-report.*
+**/.scannerwork/

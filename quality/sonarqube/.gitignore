@@ -1,0 +1,3 @@
+# Local configuration and the generated analysis token never leave this machine.
+.env
+.token

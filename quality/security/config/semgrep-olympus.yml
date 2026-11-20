@@ -1,0 +1,39 @@
+# Project-specific Semgrep rules, run by quality/security/scan-sast.sh together with the registry rulesets
+# ($SEMGREP_RULESETS). Severities: WARNING -> MEDIUM, INFO -> LOW, so they report without failing at HIGH.
+rules:
+  - id: olympus-native-query-without-tenant
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Native SQL bypasses the tenant Hibernate filter (docs/adr/0009). Make sure the statement has an explicit
+      tenant predicate, or use JPQL/derived queries on a TenantScopedEntity.
+    patterns:
+      - pattern: '@Query(..., nativeQuery = true, ...)'
+      - pattern-not-regex: '(?i)tenant'
+    metadata:
+      category: security
+      cwe: "CWE-639: Authorization Bypass Through User-Controlled Key"
+
+  - id: olympus-permit-all-outside-public-paths
+    languages: [java]
+    severity: WARNING
+    message: >-
+      permitAll() opens an endpoint without a token. Only manifest/health/JWKS/public branding/login paths should be
+      public; document the reason next to the matcher.
+    pattern: $X.permitAll()
+    metadata:
+      category: security
+      cwe: "CWE-862: Missing Authorization"
+
+  - id: olympus-token-in-local-storage
+    languages: [typescript]
+    severity: INFO
+    message: >-
+      Tokens in localStorage are readable by any script on the origin. The refresh token must stay out of
+      localStorage unless the CSP keeps third-party scripts out (frontend/nginx/security-headers.conf).
+    pattern-either:
+      - pattern: localStorage.setItem($K, <... $T.refreshToken ...>)
+      - pattern: localStorage.setItem("=~/(?i)refresh/", $V)
+    metadata:
+      category: security
+      cwe: "CWE-922: Insecure Storage of Sensitive Information"
