@@ -16,6 +16,7 @@
 # Exit:  0 all clean, 1 findings >= threshold in any check, 2 a tool could not run.
 # Reports: quality/reports/<tool>/ ; summary table at the end. Docs: docs/quality-security.md
 set -euo pipefail
+if [ "${SKIP_SECURITY:-0}" = 1 ]; then echo "build-time security checks skipped (SKIP_SECURITY=1)"; exit 0; fi
 . "$(dirname "$0")/../lib/common.sh"
 HERE="$QUALITY_ROOT/security"
 

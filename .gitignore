@@ -46,3 +46,5 @@ quality/**/.env
 dependency-check-data/
 **/dependency-check-report.*
 **/.scannerwork/
+# Frontend coverage output (npm run test:coverage)
+frontend/coverage/

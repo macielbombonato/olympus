@@ -1,0 +1,23 @@
+# Editor settings matching the existing code (quality/README.md). Editors apply them to new edits only.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{java,xml}]
+indent_size = 4
+max_line_length = 120
+
+[*.{sh,bash}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[{Makefile,*.mk,*.tsv}]
+indent_style = tab

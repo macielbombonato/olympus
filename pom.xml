@@ -38,6 +38,13 @@
         <!-- Coverage gate enforced by `mvn verify` in every module (override per module only with a documented TODO). -->
         <coverage.line.minimum>0.90</coverage.line.minimum>
         <coverage.branch.minimum>0.80</coverage.branch.minimum>
+        <!-- Quality & security tooling (quality/README.md). -->
+        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+        <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
+        <findsecbugs.version>1.14.0</findsecbugs.version>
+        <dependency-check.version>13.0.0</dependency-check.version>
+        <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
+        <checkstyle.version>14.4.0</checkstyle.version>
     </properties>
 
     <dependencyManagement>
@@ -70,6 +77,12 @@
                             </goals>
                         </execution>
                     </executions>
+                </plugin>
+                <!-- `mvn sonar:sonar` used by quality/sonarqube/analyze.sh. -->
+                <plugin>
+                    <groupId>org.sonarsource.scanner.maven</groupId>
+                    <artifactId>sonar-maven-plugin</artifactId>
+                    <version>${sonar-maven-plugin.version}</version>
                 </plugin>
                 <!--
                   JaCoCo: per-module XML+HTML at target/site/jacoco/ (SonarQube reads **/target/site/jacoco/jacoco.xml)
@@ -142,4 +155,132 @@
         </plugins>
     </build>
 
+    <profiles>
+        <!--
+          Build-time security checks (quality/README.md; scripted variant: quality/security/build-time.sh). Not part of the default `verify` because
+          Dependency-Check needs the NVD feed (network; first sync takes minutes).
+            mvn -Psecurity verify                      SpotBugs + Find Security Bugs (offline) + OWASP Dependency-Check
+            mvn -Psecurity verify -Dsecurity.skip=true  profile active but every security plugin skipped
+            mvn -Psecurity verify -Ddependency-check.skip=true   SpotBugs only (offline)
+          NVD API key (optional, much faster sync): export NVD_API_KEY=...  — never commit it.
+        -->
+        <profile>
+            <id>security</id>
+            <properties>
+                <security.skip>false</security.skip>
+                <security.failOnCvss>7</security.failOnCvss>
+                <dependency-check.skip>${security.skip}</dependency-check.skip>
+                <spotbugs.skip>${security.skip}</spotbugs.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>${spotbugs-maven-plugin.version}</version>
+                        <configuration>
+                            <effort>Max</effort>
+                            <threshold>Medium</threshold>
+                            <xmlOutput>true</xmlOutput>
+                            <sarifOutput>true</sarifOutput>
+                            <includeFilterFile>${maven.multiModuleProjectDirectory}/quality/security/config/spotbugs-security-include.xml</includeFilterFile>
+                            <excludeFilterFile>${maven.multiModuleProjectDirectory}/quality/security/config/spotbugs-security-exclude.xml</excludeFilterFile>
+                            <plugins>
+                                <plugin>
+                                    <groupId>com.h3xstream.findsecbugs</groupId>
+                                    <artifactId>findsecbugs-plugin</artifactId>
+                                    <version>${findsecbugs.version}</version>
+                                </plugin>
+                            </plugins>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>spotbugs-security</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.owasp</groupId>
+                        <artifactId>dependency-check-maven</artifactId>
+                        <version>${dependency-check.version}</version>
+                        <inherited>false</inherited>
+                        <configuration>
+                            <failBuildOnCVSS>${security.failOnCvss}</failBuildOnCVSS>
+                            <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+                            <suppressionFiles>
+                                <suppressionFile>${maven.multiModuleProjectDirectory}/quality/security/config/dependency-check-suppressions.xml</suppressionFile>
+                            </suppressionFiles>
+                            <formats>
+                                <format>HTML</format>
+                                <format>JSON</format>
+                                <format>SARIF</format>
+                            </formats>
+                            <outputDirectory>${maven.multiModuleProjectDirectory}/quality/reports/dependency-check</outputDirectory>
+                            <skipTestScope>true</skipTestScope>
+                            <!-- Frontend dependencies are covered by `npm audit`; these analyzers need extra services/credentials. -->
+                            <nodeAnalyzerEnabled>false</nodeAnalyzerEnabled>
+                            <nodeAuditAnalyzerEnabled>false</nodeAuditAnalyzerEnabled>
+                            <retireJsAnalyzerEnabled>false</retireJsAnalyzerEnabled>
+                            <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
+                            <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>dependency-check</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>aggregate</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+          Reporting-only style checks (quality/README.md): Checkstyle never fails the build.
+            mvn -Pquality verify   → target/checkstyle-result.xml per module
+        -->
+        <profile>
+            <id>quality</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-checkstyle-plugin</artifactId>
+                        <version>${checkstyle-plugin.version}</version>
+                        <configuration>
+                            <configLocation>${maven.multiModuleProjectDirectory}/quality/checkstyle/checkstyle.xml</configLocation>
+                            <consoleOutput>false</consoleOutput>
+                            <failOnViolation>false</failOnViolation>
+                            <failsOnError>false</failsOnError>
+                            <violationSeverity>error</violationSeverity>
+                            <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                        </configuration>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.puppycrawl.tools</groupId>
+                                <artifactId>checkstyle</artifactId>
+                                <version>${checkstyle.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>checkstyle-report</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
