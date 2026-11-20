@@ -329,3 +329,8 @@ docs/                      API contract, configuration, ADRs, feature parity
 ## License
 
 Apache License 2.0, like the original Apolo (see [LICENSE](LICENSE)).
+
+## Tests & coverage
+
+- Backend: `mvn verify` runs the tests and JaCoCo. A module fails the build below **90% line / 80% branch** coverage (root `pom.xml`, `coverage.line.minimum` / `coverage.branch.minimum`; the module SDK sets the same values in its own POM). Excluded from coverage: `*Application` (Spring Boot `main`) and `*Properties` (configuration holders). Reports: `<module>/target/site/jacoco/` (`index.html`, `jacoco.xml`) and the aggregate in `target/site/jacoco-aggregate/`. Use `-Djacoco.haltOnFailure=false` to see the numbers without failing.
+- Frontend: `cd frontend && npm run test:coverage` (vitest + v8, thresholds 90% lines/statements/functions, 80% branches). Reports in `frontend/coverage/` (`index.html`, `lcov.info`).
