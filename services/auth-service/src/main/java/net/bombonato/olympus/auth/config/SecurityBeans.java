@@ -1,5 +1,6 @@
 package net.bombonato.olympus.auth.config;
 
+import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,6 +18,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 import net.bombonato.olympus.auth.security.CryptoService;
 import net.bombonato.olympus.auth.security.JwtService;
+import net.bombonato.olympus.auth.security.LoginAttemptLimiter;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.PrivilegeGuard;
 import net.bombonato.olympus.auth.security.SigningKeyProvider;
@@ -44,6 +46,11 @@ public class SecurityBeans {
     @Bean
     public PrivilegeGuard privilegeGuard() {
         return new PrivilegeGuard();
+    }
+
+    @Bean
+    public LoginAttemptLimiter loginAttemptLimiter(LoginSecurityProperties login) {
+        return new LoginAttemptLimiter(login.getMaxAttempts(), login.getWindow(), login.getMaxKeys(), Clock.systemUTC());
     }
 
     @Bean

@@ -1,6 +1,8 @@
 # Production profile: no usable secret defaults. ProdSecretsCheck refuses to start with dev values.
 olympus:
   internal-key: ${OLYMPUS_INTERNAL_KEY:}
+  security:
+    hsts-enabled: true
 
 management:
   endpoint:

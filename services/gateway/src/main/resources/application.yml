@@ -35,6 +35,9 @@ olympus:
   jwks-uri: ${OLYMPUS_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
   issuer: ${OLYMPUS_ISSUER:olympus}
   routes-refresh: ${OLYMPUS_ROUTES_REFRESH:PT10S}
+  security:
+    # Off for local HTTP. application-prod.yml turns this on.
+    hsts-enabled: ${OLYMPUS_HSTS_ENABLED:false}
 
 management:
   endpoints:

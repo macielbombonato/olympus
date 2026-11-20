@@ -1,5 +1,7 @@
 package net.bombonato.olympus.auth.web;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,23 +18,39 @@ import net.bombonato.olympus.auth.api.RefreshRequest;
 import net.bombonato.olympus.auth.api.ResetPasswordRequest;
 import net.bombonato.olympus.auth.api.SwitchTenantRequest;
 import net.bombonato.olympus.auth.api.TokenResponse;
+import net.bombonato.olympus.auth.security.LoginAttemptLimiter;
 import net.bombonato.olympus.auth.service.AuthService;
 import net.bombonato.olympus.auth.support.ClientAddress;
+import net.bombonato.olympus.common.web.ApiException;
 
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
     private final AuthService auth;
+    private final LoginAttemptLimiter loginAttempts;
 
-    public AuthController(AuthService auth) {
+    @Autowired
+    public AuthController(AuthService auth, LoginAttemptLimiter loginAttempts) {
         this.auth = auth;
+        this.loginAttempts = loginAttempts;
     }
 
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return auth.login(request.username(), request.password(), request.tenant(),
-                ClientAddress.ip(http), ClientAddress.userAgent(http));
+        String ip = ClientAddress.ip(http);
+        String userAgent = ClientAddress.userAgent(http);
+        loginAttempts.checkAllowed(request.username(), ip);
+        try {
+            TokenResponse tokens = auth.login(request.username(), request.password(), request.tenant(), ip, userAgent);
+            loginAttempts.reset(request.username(), ip);
+            return tokens;
+        } catch (ApiException ex) {
+            if (ex.status() == HttpStatus.UNAUTHORIZED) {
+                loginAttempts.recordFailure(request.username(), ip);
+            }
+            throw ex;
+        }
     }
 
     @PostMapping("/refresh")

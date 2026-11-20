@@ -61,3 +61,8 @@ olympus:
       password: ${SMTP_PASSWORD:}
       from: ${SMTP_FROM:noreply@olympus.local}
       tls: ${SMTP_TLS:true}
+  security:
+    login:
+      max-attempts: ${OLYMPUS_LOGIN_MAX_ATTEMPTS:10}
+      window: ${OLYMPUS_LOGIN_WINDOW:PT5M}
+      max-keys: ${OLYMPUS_LOGIN_MAX_KEYS:10000}
