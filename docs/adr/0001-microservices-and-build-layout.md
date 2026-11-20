@@ -19,7 +19,7 @@ should scale and deploy per concern.
   - `olympus-parent` (root `pom.xml`) pins Spring Boot, Spring Cloud and plugin versions.
   - `platform/olympus-common` is a small auto-configured library. It carries the JWT → principal mapping, `@perm` checks, the internal-key filter, problem details and the audit publisher.
 - Each service is its own artifact and its own image (`docker/service.Dockerfile` with `--build-arg SERVICE=`).
-- Modules live outside the reactor. `modules/example-module` uses `spring-boot-starter-parent` and does not depend on `olympus-common`, which proves that a module only needs the public contract: JWKS, claims, manifest. It does not need our code.
+- Modules live outside the reactor (in their own repositories). The module template `templates/module` uses `spring-boot-starter-parent` and does not depend on `olympus-common`, which proves that a module only needs the public contract: JWKS, claims, manifest. It does not need our code.
 
 ## Alternatives
 

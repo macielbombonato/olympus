@@ -14,7 +14,7 @@ Every service is configured exclusively through environment variables (12-factor
 | `core-service`     | `olympus/core-service`         | 8083           | same |
 | `gateway`          | `olympus/gateway`              | 8080           | same |
 | `frontend`         | `olympus/frontend` (nginx)     | 80             | `GET /healthz` |
-| `example-module`   | `olympus/example-module`       | 8090           | `/actuator/health/liveness`, `/actuator/health/readiness` |
+| a module (own repo, from `templates/module`) | `olympus/<key>-module` | 8090 (or the `new-module.sh` port) | `/actuator/health/liveness`, `/actuator/health/readiness` |
 
 Databases (one Postgres instance in dev, one database per service): `olympus_auth`, `olympus_registry`, `olympus_core`.
 

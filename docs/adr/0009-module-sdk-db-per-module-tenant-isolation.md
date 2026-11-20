@@ -25,7 +25,7 @@ a cross-tenant leak.
 - Module data never lives in `olympus_auth`, `olympus_registry` or `olympus_core`; the SDK's
   `PlatformDatabaseGuard` stops startup if the datasource catalog starts with `olympus_`.
 - `scripts/new-module.sh` generates all of the above from the key. On Kubernetes the module brings a
-  StatefulSet + NetworkPolicy admitting only its own pods (`k8s/examples/example-module/example-db.yaml`).
+  StatefulSet + NetworkPolicy admitting only its own pods (`templates/module/k8s/db.yaml`).
 
 ### 2. `olympus-module-sdk` enforces isolation and access control
 

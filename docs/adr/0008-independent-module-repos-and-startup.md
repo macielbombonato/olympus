@@ -13,9 +13,10 @@ restart or update one module without touching the platform or the other modules.
 - **One repository per module.** A module depends on nothing in this repo except the versioned
   `olympus-module-sdk` artifact ([ADR 0009](0009-module-sdk-db-per-module-tenant-isolation.md)): its `pom.xml` uses
   `spring-boot-starter-parent` (no reactor parent / `relativePath`), it validates tokens with the platform
-  JWKS, and it ships its own `Dockerfile`, `docker-compose.yml` and README. `modules/example-module` is the
-  reference copy; `scripts/new-module.sh <dest> <key> [port]` copies it anywhere and renames key, route
-  prefix, permission prefix (`EXAMPLE_` → `<KEY>_`), Java package, compose project/service and port.
+  JWKS, and it ships its own `Dockerfile`, `docker-compose.yml` and README. The Olympus repo keeps no running
+  module: `templates/module` is the template, and `scripts/new-module.sh <dest> <key> [port]` copies it into a
+  new folder (the module's own repository) and renames key, route prefix, permission prefix
+  (`EXAMPLE_` → `<KEY>_`), Java package, compose project/service, database and port.
 - **One Compose project per module.** The platform compose (`name: olympus`) creates the Docker network
   `olympus-net` with that fixed name. Each module compose has its own project name
   (`name: olympus-<key>-module`) and joins `olympus-net` as an **external** network, so
@@ -32,7 +33,8 @@ restart or update one module without touching the platform or the other modules.
   under **Modules**. Self-registration on startup is not implemented (see "Next steps").
 - **Kubernetes:** each module is its own Deployment + Service in the platform namespace, labelled
   `app.kubernetes.io/part-of: olympus` and `app.kubernetes.io/component: module`
-  (`k8s/examples/example-module`). It is applied and rolled out on its own (`kubectl apply -k`).
+  (manifests in the module's own `k8s/`, generated from `templates/module/k8s`). It is applied and rolled out on
+  its own (`kubectl apply -k k8s`).
 
 ## Commands (Docker)
 
@@ -47,9 +49,8 @@ A module that lives elsewhere does not need to be `cd`'d into:
 `docker compose -f ~/code/olympus-billing/docker-compose.yml up -d --build`
 (`--project-directory` is inferred from the file location).
 
-`docker-compose.example-module.yml` remains as a shortcut that starts the example module inside the
-platform project (`docker compose -f docker-compose.yml -f docker-compose.example-module.yml up -d --build`).
-It is not the default: there, `docker compose down` stops the module together with the platform.
+There is no in-repo shortcut that runs a module inside the platform project (the former
+`docker-compose.example-module.yml` was removed together with `modules/example-module`).
 
 ### One command for everything (optional)
 

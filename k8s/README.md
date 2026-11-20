@@ -10,8 +10,10 @@ k8s/
   overlays/dev/              namespace olympus-dev, in-cluster Postgres, 1 replica, no HPA, host olympus.local
   overlays/prod/             namespace olympus, external managed Postgres, SPRING_PROFILES_ACTIVE=prod,
                              2+ replicas, HPA, PDB minAvailable 1, TLS
-  examples/example-module/   demo plugin (Deployment + Service)
 ```
+
+Module manifests are not part of the platform: every module generated from `templates/module`
+(`./scripts/new-module.sh`) carries its own `k8s/` (Deployment + Service + own Postgres + NetworkPolicy).
 
 ```mermaid
 flowchart LR
@@ -42,12 +44,12 @@ either way; in Kubernetes the Ingress saves that extra hop. Uploads are capped a
 ## 1. Build and push images
 
 Each service has its own image `olympus/<name>`: `auth-service`, `registry-service`, `core-service`,
-`gateway`, `frontend`, `example-module`.
+`gateway`, `frontend` (modules build their own image from their own repository).
 
 ```bash
 TAG=1.0.0
 REG=registry.example.com/olympus
-for svc in auth-service registry-service core-service gateway frontend example-module; do
+for svc in auth-service registry-service core-service gateway frontend; do
   docker build -t olympus/$svc:latest -t $REG/$svc:$TAG <path-to-$svc-build-context>
   docker push $REG/$svc:$TAG        # prod only
 done
@@ -117,18 +119,17 @@ shows the equivalent SQL). `DB_URL` per service is set in `overlays/prod/db-urls
    `app.kubernetes.io/component: module` (required by the NetworkPolicies), with
    `OLYMPUS_JWKS_URI=http://auth-service:8081/.well-known/jwks.json`.
 2. Deploy the module's **own database** next to it (never the platform Postgres) with a NetworkPolicy that admits
-   only the module's pods — `examples/example-module/example-db.yaml` is the template.
+   only the module's pods — `templates/module/k8s/db.yaml` is the template.
 3. Register it in the admin UI with base URL `http://<service>:<port>` (the module logs it at startup:
    `Register in Olympus with base URL: ...`).
 
-The example-module image needs the SDK at build time:
-`docker build --build-context olympus-sdk=platform/olympus-module-sdk -t olympus/example-module modules/example-module`.
-
-See [`examples/example-module`](examples/example-module/README.md):
+A module generated with `./scripts/new-module.sh ~/code/olympus-billing billing 8091` has these manifests in its
+own `k8s/` ([template README](../templates/module/k8s/README.md)). From that module's repository:
 
 ```bash
-kubectl apply -k k8s/examples/example-module -n olympus-dev
-# admin UI → Modules → base URL http://example-module:8090
+docker build --build-context olympus-sdk=<olympus>/platform/olympus-module-sdk -t olympus/billing-module .
+kubectl apply -k k8s -n olympus-dev
+# admin UI → Modules → base URL from the module log, e.g. http://billing-module:8091
 ```
 
 ## Key management

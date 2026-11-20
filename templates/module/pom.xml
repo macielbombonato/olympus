@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>net.bombonato.olympus.modules</groupId>
+    <artifactId>example-module</artifactId>
+    <version>1.0.0</version>
+    <name>Olympus :: Example Module</name>
+    <description>Standalone demo plugin: tenant-scoped tasks in its own PostgreSQL, built on olympus-module-sdk</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <olympus-module-sdk.version>1.0.0</olympus-module-sdk.version>
+    </properties>
+
+    <!--
+      Where olympus-module-sdk comes from (docs/adr/0009):
+        - local: `mvn -f <olympus>/platform/olympus-module-sdk/pom.xml install` (found in ~/.m2, no repository needed);
+        - CI / Docker without the Olympus sources: GitHub Packages below (needs a token in settings.xml, server id "olympus").
+    -->
+    <repositories>
+        <repository>
+            <id>olympus</id>
+            <url>https://maven.pkg.github.com/macielbombonato/olympus</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- Security (JWT, tenant, permissions), tenant-scoped JPA, Flyway + PostgreSQL, manifest, platform client. -->
+        <dependency>
+            <groupId>net.bombonato.olympus</groupId>
+            <artifactId>olympus-module-sdk</artifactId>
+            <version>${olympus-module-sdk.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Tests run the real Flyway migrations on H2 in PostgreSQL mode; production is PostgreSQL only. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- WebMvc tests touch Mockito; the subclass maker does not need a JVM agent. -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-subclass</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>example-module</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

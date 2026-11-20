@@ -1,4 +1,4 @@
-# The example module's OWN PostgreSQL (database per module). Not part of the platform Postgres:
+# This module's OWN PostgreSQL (database per module). Not part of the platform Postgres:
 # only pods of example-module may connect (NetworkPolicy below); the platform services and other modules cannot.
 apiVersion: v1
 kind: Service

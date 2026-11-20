@@ -1,8 +1,18 @@
 # Module authoring
 
 Short, self-contained rules for building an Olympus module. An AI agent can read only this file plus
-`modules/example-module` and get a module right without exploring the rest of the monorepo.
-Design rationale: [ADR 0009](adr/0009-module-sdk-db-per-module-tenant-isolation.md).
+the template [`templates/module`](../templates/module/README.md) and get a module right without exploring the rest
+of the monorepo. Design rationale: [ADR 0009](adr/0009-module-sdk-db-per-module-tenant-isolation.md).
+
+The template is not a platform service and is not run from the Olympus tree. A real module is a **separate
+repository** created from it:
+
+```bash
+mvn -f platform/olympus-module-sdk install                    # once, from the Olympus root
+./scripts/new-module.sh ~/code/olympus-billing billing 8091   # <dest-dir> <key> [port]
+cd ~/code/olympus-billing && git init && cp .env.example .env && docker compose up -d --build
+docker compose logs billing-module | grep "Register in Olympus"   # the base URL to register
+```
 
 ## Non-negotiable rules
 
@@ -92,12 +102,14 @@ follows if it points at `localhost`: the registry and gateway run in other conta
 ```text
 You are creating a new Olympus module. Work only inside the new module folder.
 
-Read ONLY: docs/module-authoring.md and modules/example-module (pom.xml, docker-compose.yml, .env.example,
-application.yml, db/migration, ExampleManifest.java, task/*.java, ExampleModuleWebTest.java,
-TaskTenantIsolationTest.java, static/ui/app.js). Do not index the rest of the Olympus repository.
+Read ONLY: docs/module-authoring.md and the generated module folder (pom.xml, docker-compose.yml, .env.example,
+application.yml, db/migration, <Key>Manifest.java, task/*.java, <Key>ModuleWebTest.java,
+TaskTenantIsolationTest.java, static/ui/app.js). Do not index the rest of the Olympus repository; never edit
+templates/module or create the module inside the Olympus tree.
 
 Start: from the Olympus root run `mvn -f platform/olympus-module-sdk install` once, then
-`scripts/new-module.sh <dest-dir> <key> [port]` (key ^[a-z][a-z0-9-]{1,39}$ = module key AND route prefix).
+`./scripts/new-module.sh <dest-dir> <key> [port]` (key ^[a-z][a-z0-9-]{1,39}$ = module key AND route prefix;
+<dest-dir> outside the Olympus repo — it becomes the module's own Git repository).
 Then replace the sample "tasks" domain with: <DESCRIBE YOUR DOMAIN HERE>.
 
 Must:

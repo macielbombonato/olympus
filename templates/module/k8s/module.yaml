@@ -47,7 +47,7 @@ spec:
               value: http://auth-service:8081
             - name: OLYMPUS_MODULE_BASE_URL
               value: http://example-module:8090
-            # The module's own database (example-db.yaml), never the platform Postgres.
+            # The module's own database (db.yaml), never the platform Postgres.
             - name: DB_NAME
               valueFrom:
                 secretKeyRef: { name: example-db, key: DB_NAME }

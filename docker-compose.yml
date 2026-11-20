@@ -152,6 +152,6 @@ volumes:
   files:
 
 networks:
-  # Named network so independently-developed modules can join it (see modules/example-module/docker-compose.yml).
+  # Named network so independently-developed modules can join it (see templates/module/docker-compose.yml).
   olympus-net:
     name: olympus-net

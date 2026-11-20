@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scaffold a new, self-contained Olympus module from modules/example-module.
+# Scaffold a new, self-contained Olympus module from the in-repo template templates/module.
 #
 #   scripts/new-module.sh <dest-dir> <key> [port]
 #
@@ -37,8 +37,13 @@ if [[ -e "$DEST" && -n "$(ls -A "$DEST" 2>/dev/null)" ]]; then
 fi
 command -v perl >/dev/null || { echo "error: perl is required" >&2; exit 1; }
 
-SRC="$(cd "$(dirname "$0")/../modules/example-module" && pwd)"
-SDK_DIR="$(cd "$(dirname "$0")/../platform/olympus-module-sdk" && pwd)"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+SDK_DIR="$REPO/platform/olympus-module-sdk"
+SRC="${OLYMPUS_MODULE_TEMPLATE:-$REPO/templates/module}"
+if [[ ! -f "$SRC/pom.xml" ]]; then
+  echo "error: module template not found at $SRC (expected templates/module; override with OLYMPUS_MODULE_TEMPLATE)" >&2
+  exit 1
+fi
 
 UPPER="$(printf '%s' "$KEY" | tr 'a-z-' 'A-Z_')"
 PKG="$(printf '%s' "$KEY" | tr -d '-')"
@@ -73,6 +78,7 @@ RENAME='
   s{/api/modules/example/}{/api/modules/$ENV{KEY}/}g;
   s{/m/example/}{/m/$ENV{KEY}/}g;
   s/"example"/"$ENV{KEY}"/g;
+  s/'"'"'example'"'"'/'"'"'$ENV{KEY}'"'"'/g;
   s/`(key=)?example`/`$1$ENV{KEY}`/g;
   s/\bEXAMPLE_/$ENV{UPPER}_/g;
   s/\bEXAMPLE\b/$ENV{UPPER}/g;
@@ -89,6 +95,7 @@ find "$DEST" -type f \( -name '*.java' -o -name '*.yml' -o -name '*.yaml' -o -na
   while IFS= read -r f; do
     perl -pi -e "$RENAME" "$f"
   done
+perl -0pi -e 's/\n?<!-- template-only -->.*?<!-- \/template-only -->\n?/\n/gs' "$DEST/README.md"
 
 echo "Created module '$KEY' in $DEST"
 echo "  Java package : net.bombonato.olympus.$PKG"
