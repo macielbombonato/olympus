@@ -42,6 +42,10 @@ docker compose logs billing-module | grep "Register in Olympus"   # the base URL
 - **Tests:** manifest contract test; 401/403/2xx on business endpoints; `X-Frame-Options: SAMEORIGIN` on `/ui/**`;
   and a **cross-tenant isolation test** (tenant B cannot list, read, update or delete tenant A's rows by id —
   see `TaskTenantIsolationTest`).
+- **Quality gates:** the generated `pom.xml` runs JaCoCo on `mvn verify` and fails below **90% line coverage**
+  (only `*Application` excluded). `mvn -Psecurity verify` adds SpotBugs + Find Security Bugs and OWASP
+  Dependency-Check (fails at CVSS ≥ 7; filters in `security/`), the same rules as the Olympus `security` profile
+  ([quality-security.md](quality-security.md)).
 - **No secrets in the repo**: credentials come from the module `.env` (gitignored), documented in `.env.example`
   with dev-only defaults.
 
@@ -130,6 +134,8 @@ Must:
 
 Tests (mvn verify must pass): manifest contract; 401/403/2xx per endpoint; SAMEORIGIN on /ui/**; a cross-tenant
 isolation test proving tenant B (and root signed into B) cannot list, read, update or delete tenant A's rows by id.
+Keep line coverage >= 90% (JaCoCo gate in pom.xml; never lower coverage.line.minimum). Before handing over, run
+`mvn -Psecurity verify` (SpotBugs/FindSecBugs + Dependency-Check) and fix findings; suppress only with a reason.
 
 Register: `docker compose logs <key>-module | grep "Register in Olympus"` → Olympus UI → Modules → Register
 module → that base URL (http://<key>-module:<port>, never localhost) → Fetch manifest → Save → grant <KEY>_*

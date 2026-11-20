@@ -20,6 +20,9 @@
     <properties>
         <java.version>21</java.version>
         <olympus-module-sdk.version>1.0.0</olympus-module-sdk.version>
+        <!-- Same quality gates as the Olympus platform (quality/README.md in the Olympus repo). -->
+        <jacoco.version>0.8.13</jacoco.version>
+        <coverage.line.minimum>0.90</coverage.line.minimum>
     </properties>
 
     <!--
@@ -75,6 +78,110 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Coverage gate: `mvn verify` fails below 90% line coverage (report: target/site/jacoco/). -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <exclude>**/*Application.class</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.line.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
+
+    <!--
+      Same as the Olympus `security` profile: mvn -Psecurity verify
+      (SpotBugs + Find Security Bugs, OWASP Dependency-Check; NVD_API_KEY env optional; -Dsecurity.skip=true skips).
+    -->
+    <profiles>
+        <profile>
+            <id>security</id>
+            <properties>
+                <security.skip>false</security.skip>
+                <dependency-check.skip>${security.skip}</dependency-check.skip>
+                <spotbugs.skip>${security.skip}</spotbugs.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>4.10.5.0</version>
+                        <configuration>
+                            <effort>Max</effort>
+                            <threshold>Medium</threshold>
+                            <includeFilterFile>${project.basedir}/security/spotbugs-include.xml</includeFilterFile>
+                            <excludeFilterFile>${project.basedir}/security/spotbugs-exclude.xml</excludeFilterFile>
+                            <plugins>
+                                <plugin>
+                                    <groupId>com.h3xstream.findsecbugs</groupId>
+                                    <artifactId>findsecbugs-plugin</artifactId>
+                                    <version>1.14.0</version>
+                                </plugin>
+                            </plugins>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.owasp</groupId>
+                        <artifactId>dependency-check-maven</artifactId>
+                        <version>13.0.0</version>
+                        <configuration>
+                            <failBuildOnCVSS>7</failBuildOnCVSS>
+                            <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+                            <suppressionFiles>
+                                <suppressionFile>${project.basedir}/security/dependency-check-suppressions.xml</suppressionFile>
+                            </suppressionFiles>
+                            <skipTestScope>true</skipTestScope>
+                            <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
