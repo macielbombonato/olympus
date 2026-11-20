@@ -26,7 +26,9 @@ export function confirmAction({
     },
     confirmProps: { color: danger ? 'red' : undefined, 'data-autofocus': true },
     onConfirm: () => {
-      void onConfirm();
+      // mutateAsync rejects after the caller's onError already reported it. Catch here so that
+      // rejection is not an unhandled promise rejection.
+      void Promise.resolve(onConfirm()).catch(() => undefined);
     },
   });
 }
