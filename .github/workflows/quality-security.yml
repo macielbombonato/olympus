@@ -1,0 +1,131 @@
+# Quality & security (docs/quality-security.md).
+#   fast   — every PR / push to main: tests + coverage gates, frontend, fast build-time security checks
+#   heavy  — weekly + manual: Dependency-Check, SpotBugs/FindSecBugs, image build + Trivy, SBOM
+#   sonar  — optional: runs only when the SONAR_TOKEN and SONAR_HOST_URL repository secrets are set
+# No untrusted event text (titles, branch names, bodies) reaches a run: step; only commit SHAs via env.
+name: quality-security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      heavy:
+        description: Run the heavy checks
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NO_COLOR: "1"
+
+jobs:
+  fast:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Tests, coverage gates, frontend build
+        run: SKIP_SECURITY=1 scripts/verify.sh
+      - name: Fast build-time security checks
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then export GITLEAKS_LOG_OPTS="$BASE_SHA..$HEAD_SHA"; fi
+          quality/security/build-time.sh
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports-fast
+          path: |
+            quality/reports/
+            **/target/site/jacoco/
+            frontend/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  heavy:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.heavy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Cache NVD database
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/olympus/dependency-check
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+      - name: Heavy build-time security checks (Dependency-Check, SpotBugs, Trivy images, SBOM)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: quality/security/build-time.sh --heavy-only --build-images
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports-heavy
+          path: quality/reports/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  sonar:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_HOST_URL_DOCKER: ${{ secrets.SONAR_HOST_URL }}
+    steps:
+      - name: SonarQube not configured
+        if: env.SONAR_TOKEN == '' || env.SONAR_HOST_URL == ''
+        run: echo "SONAR_TOKEN / SONAR_HOST_URL secrets not set — SonarQube analysis skipped."
+      - uses: actions/checkout@v4
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: SonarQube analyses (olympus, olympus-frontend)
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        run: quality/sonarqube/analyze.sh --wait

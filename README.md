@@ -334,3 +334,12 @@ Apache License 2.0, like the original Apolo (see [LICENSE](LICENSE)).
 
 - Backend: `mvn verify` runs the tests and JaCoCo. A module fails the build below **90% line / 80% branch** coverage (root `pom.xml`, `coverage.line.minimum` / `coverage.branch.minimum`; the module SDK sets the same values in its own POM). Excluded from coverage: `*Application` (Spring Boot `main`) and `*Properties` (configuration holders). Reports: `<module>/target/site/jacoco/` (`index.html`, `jacoco.xml`) and the aggregate in `target/site/jacoco-aggregate/`. Use `-Djacoco.haltOnFailure=false` to see the numbers without failing.
 - Frontend: `cd frontend && npm run test:coverage` (vitest + v8, thresholds 90% lines/statements/functions, 80% branches). Reports in `frontend/coverage/` (`index.html`, `lcov.info`).
+
+## Quality & security
+
+Tooling lives in [`quality/`](quality/README.md); commands, defaults and rules of engagement in [docs/quality-security.md](docs/quality-security.md). Everything runs in Docker with pinned images; reports go to `quality/reports/` (gitignored).
+
+- **Build-time (on by default in `scripts/verify.sh` and CI):** `quality/security/build-time.sh` runs Gitleaks, Semgrep, npm audit, Hadolint, IaC/Compose checks and kube-linter. `--heavy` adds OWASP Dependency-Check, SpotBugs + FindSecBugs, Trivy image scan and SBOMs. Fails on HIGH+.
+- **Docker build gate (off by default):** `OLYMPUS_SECURITY_SCAN=true docker compose build` or `scripts/build-secure.sh`. With the default `SECURITY_SCAN=false` the images are unchanged.
+- **Run-time (running local stack only):** `quality/security/runtime/run.sh` (baseline: headers, API smoke, container hardening, passive ZAP, safe Nuclei, Nikto), `--full` (active ZAP), `--pentest --i-own-this-target` (ffuf + sqlmap).
+- **SonarQube:** `docker compose -f quality/sonarqube/docker-compose.yml up -d`, then `quality/sonarqube/bootstrap.sh` and `quality/sonarqube/analyze.sh` (projects `olympus` and `olympus-frontend`, 90% coverage gate).
