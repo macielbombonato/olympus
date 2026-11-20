@@ -1,14 +1,17 @@
 # quality/ — code quality and security tooling
 
-Everything runs locally with Docker (pinned images, no `latest`) and never changes a `pom.xml` or the shipped
-images: Maven scanners are called by fully-qualified plugin goals. Commands, defaults and how to read the
-reports: [docs/quality-security.md](../docs/quality-security.md).
+Everything runs locally with Docker (pinned images, no `latest`) and never changes the shipped images: the
+scripts call Maven scanners by fully-qualified plugin goals, so they also work on module repos. For plain Maven
+use, the root `pom.xml` has two opt-in profiles reading the same config files (see [Maven profiles](#maven-profiles)).
+Commands, defaults and how to read the reports: [docs/quality-security.md](../docs/quality-security.md).
+Decision record: [ADR 0010](../docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md).
 
 ```
 quality/
 ├── versions.env                     pinned image tags / plugin coordinates (single source of truth)
 ├── lib/common.sh                    shared helpers: severity mapping, reports, summary table, Maven/Docker runners
 ├── scripts/coverage-summary.sh      JaCoCo line/branch % per module (after mvn verify)
+├── checkstyle/checkstyle.xml        reporting-only Checkstyle rules (mvn -Pquality verify)
 ├── sonarqube/                       SonarQube Community Build + Postgres (127.0.0.1:9000)
 │   ├── docker-compose.yml
 │   ├── .env.example                 → .env (gitignored): SONAR_BIND_ADDRESS, SONAR_HOST_PORT, admin password

@@ -325,6 +325,7 @@ docs/                      API contract, configuration, ADRs, feature parity
   - [0007 Dynamic gateway routes](docs/adr/0007-dynamic-gateway-routes.md)
   - [0008 Independent module repositories and startup](docs/adr/0008-independent-module-repos-and-startup.md)
   - [0009 Module SDK, database per module and tenant isolation](docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)
+  - [0010 Quality gates, SonarQube and security scanning](docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md)
 
 ## License
 
@@ -343,3 +344,5 @@ Tooling lives in [`quality/`](quality/README.md); commands, defaults and rules o
 - **Docker build gate (off by default):** `OLYMPUS_SECURITY_SCAN=true docker compose build` or `scripts/build-secure.sh`. With the default `SECURITY_SCAN=false` the images are unchanged.
 - **Run-time (running local stack only):** `quality/security/runtime/run.sh` (baseline: headers, API smoke, container hardening, passive ZAP, safe Nuclei, Nikto), `--full` (active ZAP), `--pentest --i-own-this-target` (ffuf + sqlmap).
 - **SonarQube:** `docker compose -f quality/sonarqube/docker-compose.yml up -d`, then `quality/sonarqube/bootstrap.sh` and `quality/sonarqube/analyze.sh` (projects `olympus` and `olympus-frontend`, 90% coverage gate).
+- **Plain Maven:** `mvn -Psecurity verify` (SpotBugs + FindSecBugs, OWASP Dependency-Check; `NVD_API_KEY` from the environment), `mvn -Pquality verify` (Checkstyle report). Skip switches: `SKIP_SECURITY=1` for the scripts, `-Dsecurity.skip=true` for the profile.
+- **Hardening:** security headers at the gateway (HSTS in `prod`) and CSP in nginx, login rate limit (429 + `Retry-After`), actuator limited to `health,info`. Rationale: [ADR 0010](docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md).
