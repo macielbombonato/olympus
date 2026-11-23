@@ -31,5 +31,5 @@ fi
 
 [ -f "$REPORT" ] || finish gitleaks "?" "$REPORT" "$rc"
 COUNT=$(jq 'length' "$REPORT")
-[ "$COUNT" = 0 ] || jq -r '.[] | "    \(.RuleID)\t\(.File):\(.StartLine)\t\(.Commit[0:8] // "")"' "$REPORT" | head -50
+[ "$COUNT" = 0 ] || jq -r '.[] | "    \(.RuleID)\t\(.File):\(.StartLine)\t\(.Commit[0:8] // "")"' "$REPORT" | head_lines 50
 finish gitleaks "$COUNT" "$REPORT" "$rc"

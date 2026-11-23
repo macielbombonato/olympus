@@ -50,7 +50,7 @@ for entry in "${PROJECTS[@]}"; do
     | {f: $f, id: .name, score: (.cvssv3.baseScore // .cvssv4.baseScore // .cvssv2.score // ((.severity // "") | floor))}
     | select(.score >= $cvss)] | unique_by(.f + .id)'
   n=$(jq --argjson cvss "$CVSS" "$filter | length" "$json")
-  jq -r --argjson cvss "$CVSS" "$filter | .[] | \"    \(.score)\t\(.id)\t\(.f)\"" "$json" | head -40
+  jq -r --argjson cvss "$CVSS" "$filter | .[] | \"    \(.score)\t\(.id)\t\(.f)\"" "$json" | head_lines 40
   TOTAL=$((TOTAL + n))
 done
 

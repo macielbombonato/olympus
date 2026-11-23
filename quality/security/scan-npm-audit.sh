@@ -38,7 +38,7 @@ for dir in "${DIRS[@]}"; do
     | [ (if $min <= 4 then $v.critical else 0 end), (if $min <= 3 then $v.high else 0 end),
         (if $min <= 2 then $v.moderate else 0 end), (if $min <= 1 then $v.low else 0 end) ] | add' "$report")
   jq -r '.metadata.vulnerabilities | "    critical=\(.critical) high=\(.high) moderate=\(.moderate) low=\(.low)"' "$report"
-  jq -r '.vulnerabilities // {} | to_entries[] | "    \(.value.severity)\t\(.key)\t\(.value.range // "")"' "$report" | head -30
+  jq -r '.vulnerabilities // {} | to_entries[] | "    \(.value.severity)\t\(.key)\t\(.value.range // "")"' "$report" | head_lines 30
   TOTAL=$((TOTAL + count))
 done
 

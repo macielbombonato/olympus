@@ -6,3 +6,7 @@ checks:
     - latest-tag
     - required-annotation-email
     - required-label-owner
+    # Validação de schema (kubeconform) baixa JSON schemas da internet na hora do lint; no CI a imagem
+    # stackrox/kube-linter não valida o TLS (x509: unknown authority) e todo objeto vira erro da ferramenta.
+    # Não é controle de segurança: `kubectl kustomize` e o Trivy config já interpretam os manifestos.
+    - schema-validation

@@ -31,5 +31,5 @@ filter='def floor: ascii_upcase | {"CRITICAL": 9, "HIGH": 7, "MEDIUM": 4, "MODER
   | {f: $f, id: .name, score: (.cvssv3.baseScore // .cvssv4.baseScore // .cvssv2.score // ((.severity // "") | floor))}
   | select(.score >= $cvss)] | unique_by(.f + .id)'
 TOTAL=$(jq --argjson cvss "$CVSS" "$filter | length" "$JSON")
-jq -r --argjson cvss "$CVSS" "$filter | .[] | \"    \(.score)\t\(.id)\t\(.f)\"" "$JSON" | head -40
+jq -r --argjson cvss "$CVSS" "$filter | .[] | \"    \(.score)\t\(.id)\t\(.f)\"" "$JSON" | head_lines 40
 finish dependency-check "$TOTAL" "$OUT"

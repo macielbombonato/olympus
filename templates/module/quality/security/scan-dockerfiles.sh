@@ -23,5 +23,5 @@ MIN=$(sev_rank "$SEVERITY")
 # shellcheck disable=SC2016 # jq program: $min is a jq variable
 FILTER='def rank: if . == "error" then 3 elif . == "warning" then 2 elif . == "info" then 1 else 0 end;
   [.[] | select((.level | rank) >= $min)]'
-jq -r '.[] | "    \(.level)\t\(.code)\t\(.file):\(.line)\t\(.message)"' "$REPORT" | head -50
+jq -r '.[] | "    \(.level)\t\(.code)\t\(.file):\(.line)\t\(.message)"' "$REPORT" | head_lines 50
 finish hadolint "$(jq --argjson min "$MIN" "$FILTER | length" "$REPORT")" "$REPORT" "$rc"

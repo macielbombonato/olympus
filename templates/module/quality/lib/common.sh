@@ -70,6 +70,10 @@ load_env_file() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 require_cmd() { have "$1" || { err "'$1' é obrigatório e não está instalado"; exit 2; }; }
+
+# Primeiras N linhas da entrada, lendo até o fim. `produtor | head -N` com `set -euo pipefail` aborta o script quando
+# o head sai antes: o produtor recebe EPIPE (jq sai com 2, "writing output failed: Broken pipe") ou SIGPIPE.
+head_lines() { awk -v n="$1" 'NR <= n'; }
 require_docker() {
   have docker || { err "CLI docker não encontrado"; exit 2; }
   docker info >/dev/null 2>&1 || { err "Docker daemon inacessível (Docker Desktop está em execução?)"; exit 2; }

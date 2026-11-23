@@ -72,8 +72,8 @@ scripts/lint-shell.sh                                     # bash -n + ShellCheck
 | `semgrep` | Semgrep | Regras padrão + [`config/semgrep-olympus.yml`](../quality/security/config/semgrep-olympus.yml) |
 | `npm-audit` | npm | Dependências de produção do `frontend/` (`NPM_AUDIT_INCLUDE_DEV=true` inclui dev) |
 | `hadolint` | Hadolint | Todos os `Dockerfile`, incluindo `templates/module/Dockerfile` |
-| `iac` | Trivy config + `jq` | Manifestos `k8s/`, overlays renderizados, `templates/module/k8s` e políticas Compose (proíbe `privileged`, `docker.sock`, porta `8080` no host, banco exposto em `0.0.0.0`, imagem sem tag pinada) |
-| `kube-linter` | kube-linter | Overlays Kustomize renderizados e `templates/module/k8s` |
+| `iac` | Trivy config + `jq` + `kubectl` | Manifestos `k8s/` (os patches de `k8s/overlays` só renderizados, com `kubectl kustomize` obrigatório), `templates/module/k8s` e políticas Compose (proíbe `privileged`, `docker.sock`, porta `8080` no host, banco exposto em `0.0.0.0`, imagem sem tag pinada) |
+| `kube-linter` | kube-linter | Overlays Kustomize renderizados e `templates/module/k8s` (check `schema-validation` excluído: depende de download de schemas; ver [`quality/security/README.md`](../quality/security/README.md#kubernetes-overlays-renderizados-e-kube-linter)) |
 | `dependency-check` | OWASP Dependency-Check | Reactor Java (cache NVD em `~/.cache/olympus/dependency-check`; `NVD_API_KEY` acelera drasticamente) |
 | `spotbugs` | SpotBugs + FindSecBugs | Categorias `SECURITY` / `MALICIOUS_CODE` |
 | `trivy-image` | Trivy | Imagens locais `olympus/*` (CVEs + segredos embutidos) |

@@ -67,6 +67,10 @@ load_env_file() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 require_cmd() { have "$1" || { err "'$1' is required but not installed"; exit 2; }; }
+
+# First N lines of stdin, reading it to EOF. `producer | head -N` under `set -euo pipefail` aborts the script when
+# head exits first: the producer gets EPIPE (jq exits 2, "writing output failed: Broken pipe") or SIGPIPE.
+head_lines() { awk -v n="$1" 'NR <= n'; }
 require_docker() {
   have docker || { err "docker CLI not found"; exit 2; }
   docker info >/dev/null 2>&1 || { err "Docker daemon not reachable (is Docker Desktop running? socket permission?)"; exit 2; }

@@ -35,7 +35,7 @@ FILTER='def rank: (ascii_upcase) as $s
     elif ($s == "WARNING" or $s == "MEDIUM") then 2 elif ($s == "INFO" or $s == "LOW") then 1 else 0 end;
   [.results[] | select((.extra.severity // "INFO" | rank) >= $min)]'
 COUNT=$(jq --argjson min "$MIN" "$FILTER | length" "$REPORT")
-jq -r --argjson min "$MIN" "$FILTER | .[] | \"    \(.extra.severity)\t\(.check_id | split(\".\") | last)\t\(.path):\(.start.line)\"" "$REPORT" | head -50
+jq -r --argjson min "$MIN" "$FILTER | .[] | \"    \(.extra.severity)\t\(.check_id | split(\".\") | last)\t\(.path):\(.start.line)\"" "$REPORT" | head_lines 50
 ERRORS=$(jq '[.errors[]? | select(.level == "error")] | length' "$REPORT")
 [ "$ERRORS" = 0 ] || warn "semgrep reported $ERRORS parse/rule error(s) — see .errors in $REPORT"
 finish semgrep "$COUNT" "$REPORT" "$rc"

@@ -52,7 +52,7 @@ PY
 done < <(find "$ROOT" \( -name node_modules -o -name .tmp -o -path "$REPORTS_DIR" \) -prune -o \
            -path '*/target/spotbugsXml.xml' -print)
 TOTAL=$(awk -F'\t' -v max="$MAX_RANK" '$1 <= max' "$FINDINGS" | wc -l | tr -d ' ')
-sort -n "$FINDINGS" | awk -F'\t' '{printf "    rank %s\t%s\t%s\t%s\n", $1, $2, $3, $4}' | head -50
+sort -n "$FINDINGS" | awk -F'\t' '{printf "    rank %s\t%s\t%s\t%s\n", $1, $2, $3, $4}' | head_lines 50
 
 [ "$ERROR" = 0 ] || [ "$TOTAL" -gt 0 ] || finish spotbugs "?" "$OUT" 2
 finish spotbugs "$TOTAL" "$OUT"

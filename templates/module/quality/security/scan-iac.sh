@@ -23,7 +23,7 @@ trivy_config() {
   local n
   n=$(jq '[.Results[]? | .Misconfigurations[]? | select(.Status == "FAIL")] | length' "$OUT/$name")
   jq -r '.Results[]? | .Target as $t | .Misconfigurations[]? | select(.Status == "FAIL")
-         | "    \(.Severity)\t\(.ID)\t\($t)\t\(.Title)"' "$OUT/$name" | head -40
+         | "    \(.Severity)\t\(.ID)\t\($t)\t\(.Title)"' "$OUT/$name" | head_lines 40
   TOTAL=$((TOTAL + n))
 }
 

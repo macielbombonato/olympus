@@ -37,7 +37,7 @@ docker run --rm -v "$MOUNT:/scan:ro" -v "$QUALITY_ROOT/security/config/kube-lint
 jq -e '.' "$REPORT" >/dev/null 2>&1 || finish kube-linter "?" "$REPORT" "$rc"
 
 jq -r '.Reports[]? | "    \(.Check)\t\(.Object.K8sObject.GroupVersionKind.Kind // "")/\(.Object.K8sObject.Name // "")\t\(.Diagnostic.Message)"' \
-  "$REPORT" | head -50
+  "$REPORT" | head_lines 50
 COUNT=0
 [ "$(sev_rank "$SEVERITY")" -le 3 ] && COUNT=$(jq '[.Reports[]?] | length' "$REPORT")
 finish kube-linter "$COUNT" "$REPORT"

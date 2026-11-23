@@ -32,7 +32,7 @@ for image in "${IMAGES[@]}"; do
   n=$(jq '[.Results[]? | ((.Vulnerabilities // []) + (.Secrets // []))[]] | length' "$OUT/$name.json")
   jq -r '.Results[]? | .Target as $t | (.Vulnerabilities // [])[]
          | "    \(.Severity)\t\(.VulnerabilityID)\t\(.PkgName) \(.InstalledVersion) -> \(.FixedVersion // "no fix")\t\($t)"' \
-    "$OUT/$name.json" | head -30
+    "$OUT/$name.json" | head_lines 30
   info "$image: $n finding(s)"
   TOTAL=$((TOTAL + n))
 done
