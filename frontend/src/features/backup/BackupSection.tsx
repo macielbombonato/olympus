@@ -120,6 +120,12 @@ export function BackupSection() {
         </Alert>
       )}
 
+      {overview.data?.storageError && (
+        <Alert color="orange" title={t('backup:storageError.title')} role="alert">
+          {t('backup:storageError.body', { error: overview.data.storageError })}
+        </Alert>
+      )}
+
       {overview.data && (
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
           <DownloadBackupCard

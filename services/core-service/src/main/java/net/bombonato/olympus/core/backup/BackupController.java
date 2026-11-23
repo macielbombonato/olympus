@@ -153,6 +153,7 @@ public class BackupController {
             case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
             case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
             case SERVICE_UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
+            case STORAGE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
             case WRONG_PASSWORD, PASSWORD_REQUIRED, CORRUPTED, CHECKSUM_MISMATCH, UNSUPPORTED_FORMAT, SCHEMA_TOO_NEW,
                     UNSAFE_ENTRY, INVALID_DUMP -> HttpStatus.UNPROCESSABLE_ENTITY;
         };

@@ -26,6 +26,8 @@ spec:
 # para uma área temporária antes de aplicá-lo (arquivo enviado + conteúdo extraído coexistem em disco).
 # Exemplo: backups de ~2 GB com retenção de 10 => 10 x 2 GB + 2 x 2 GB ~ 24 GB; 20Gi cobre o uso típico.
 # Mesmas regras do core-files: ReadWriteOnce + 1 réplica + Recreate (ver comentário acima).
+# O processo roda como uid 1000: o `fsGroup: 1000` do pod é o que dá escrita no volume (sem ele, só backup/restore
+# ficam desligados — o core continua no ar, ver docs/backup-restore.md seção 11).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

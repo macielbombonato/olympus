@@ -2,6 +2,10 @@
   "title": "Backup e restauração",
   "subtitle": "Gere backups completos da plataforma, baixe-os e restaure-os em uma instância nova.",
   "loadError": "Não foi possível carregar as informações de backup",
+  "storageError": {
+    "title": "Backup e restauração desativados",
+    "body": "O diretório de backups no servidor não tem permissão de escrita ({{error}}). O restante da plataforma continua funcionando. Um administrador precisa dar permissão de escrita ao usuário do serviço (uid 1000); veja docs/backup-restore.md."
+  },
   "help": {
     "title": "Primeira vez com backups? Comece aqui",
     "intro": "Um backup é um único arquivo com tudo o que é preciso para trazer esta plataforma de volta após um desastre ou para levá-la a um cluster novo. Guarde cópias baixadas fora do cluster: os arquivos armazenados no servidor somem quando o cluster é destruído.",
@@ -230,6 +234,7 @@
     "UNSAFE_ENTRY": "O backup contém entradas inseguras e foi rejeitado.",
     "TOO_LARGE": "O backup é maior que o limite permitido.",
     "SERVICE_UNAVAILABLE": "Um serviço da plataforma está indisponível. Tente de novo em alguns minutos.",
+    "STORAGE_UNAVAILABLE": "O diretório de backups no servidor não tem permissão de escrita. Peça a um administrador para corrigir as permissões.",
     "INVALID_DUMP": "O dump do banco dentro do backup é inválido.",
     "BUSY": "Já existe outra operação de backup em andamento.",
     "INTERNAL": "Ocorreu um erro interno. Verifique os logs do servidor."

@@ -188,7 +188,7 @@ responde `502` se a capability `backup` vier com caminhos fora de `/internal/`.
 ### Backup e restauração — `/backups`
 
 Nível de plataforma (todos os tenants). Detalhes, formato do arquivo e códigos de erro: [backup-restore.md](backup-restore.md).
-Erros trazem `code` no `problem+json` (`WRONG_PASSWORD`, `CHECKSUM_MISMATCH`, `SCHEMA_TOO_NEW`… → `422`; `TOO_LARGE` → `413`; `BUSY` → `409`; limite por usuário → `429`; `SERVICE_UNAVAILABLE` → `502`).
+Erros trazem `code` no `problem+json` (`WRONG_PASSWORD`, `CHECKSUM_MISMATCH`, `SCHEMA_TOO_NEW`… → `422`; `TOO_LARGE` → `413`; `BUSY` → `409`; limite por usuário → `429`; `SERVICE_UNAVAILABLE` → `502`; `STORAGE_UNAVAILABLE` → `503` quando o diretório de backups não tem escrita, caso em que `GET /backups/overview` também traz `storageError`).
 
 | Método | Caminho | Permissão | Corpo / Notas | Resposta |
 | --- | --- | --- | --- | --- |

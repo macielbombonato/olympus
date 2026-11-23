@@ -102,7 +102,7 @@ class BackupControllerTest {
 
     @Test
     void readEndpointsAcceptEitherPermission() throws Exception {
-        when(backups.overview()).thenReturn(new BackupApi.Overview(10, 10, 30, 12, false, List.of(), null));
+        when(backups.overview()).thenReturn(new BackupApi.Overview(10, 10, 30, 12, false, List.of(), null, null));
         when(backups.list()).thenReturn(List.of());
         when(backups.jobs()).thenReturn(List.of(job(JobType.EXPORT, JobStatus.RUNNING)));
         when(backups.job("job-1")).thenReturn(job(JobType.EXPORT, JobStatus.RUNNING));

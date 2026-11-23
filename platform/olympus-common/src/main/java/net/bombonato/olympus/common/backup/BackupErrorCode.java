@@ -11,6 +11,7 @@ public enum BackupErrorCode {
     UNSAFE_ENTRY,
     TOO_LARGE,
     SERVICE_UNAVAILABLE,
+    STORAGE_UNAVAILABLE,
     INVALID_DUMP,
     BUSY,
     INTERNAL

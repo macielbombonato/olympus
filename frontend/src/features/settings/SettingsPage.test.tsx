@@ -322,6 +322,13 @@ describe('Settings page sections and permissions', () => {
     expect(screen.queryByText(/modules have their data included/)).not.toBeInTheDocument();
   });
 
+  it('warns that backup and restore are disabled when the server directory is unusable', async () => {
+    mocks.overview.mockResolvedValue({ ...overview, storageError: 'AccessDeniedException: /data/backups/backups' });
+    renderPage();
+    expect(await screen.findByText('Backup and restore are disabled')).toBeInTheDocument();
+    expect(screen.getByText(/not writable \(AccessDeniedException: \/data\/backups\/backups\)/)).toBeInTheDocument();
+  });
+
   it('shows an empty modules hint and offers a retry when the overview fails', async () => {
     mocks.overview.mockRejectedValueOnce(httpError(500, { detail: 'overview exploded' }));
     const user = userEvent.setup();

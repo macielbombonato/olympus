@@ -41,6 +41,7 @@ export const BACKUP_ERROR_CODES = [
   'UNSAFE_ENTRY',
   'TOO_LARGE',
   'SERVICE_UNAVAILABLE',
+  'STORAGE_UNAVAILABLE',
   'INVALID_DUMP',
   'BUSY',
   'INTERNAL',
@@ -143,6 +144,8 @@ export interface BackupOverview {
   busy: boolean;
   modules: BackupModuleInfo[];
   modulesError?: string | null;
+  /** Set while the server's backup directory is unusable: backup/restore is disabled until it is fixed. */
+  storageError?: string | null;
 }
 
 export interface BackupUpload {

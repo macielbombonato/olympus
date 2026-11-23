@@ -92,6 +92,7 @@ services:
       OLYMPUS_FILES_DIR: /data/files
       OLYMPUS_MAX_UPLOAD: 10MB
       # Backup/restauração (docs/backup-restore.md). O diretório de backups NÃO pode ficar dentro de /data/files.
+      # O volume precisa ter escrita para o uid 1000 (a imagem cria /data/backups com esse dono; ver seção 11 do doc).
       OLYMPUS_BACKUPS_DIR: /data/backups
       OLYMPUS_AUTH_URL: http://auth-service:8081
       OLYMPUS_REGISTRY_URL: http://registry-service:8082

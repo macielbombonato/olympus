@@ -56,6 +56,7 @@ class CoreBackupConfigTest {
         List<ServiceEndpoint> endpoints = CoreBackupConfig.endpoints(props, client, engine);
         assertThat(endpoints).extracting(ServiceEndpoint::name).containsExactly("auth", "registry", "core");
         assertThat(dir.resolve("backups/backups")).isDirectory();
+        assertThat(config.backupStorageHealthIndicator(storage).health().getStatus().getCode()).isEqualTo("UP");
         jobs.shutdown();
     }
 }

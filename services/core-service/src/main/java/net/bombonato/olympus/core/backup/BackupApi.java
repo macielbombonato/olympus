@@ -64,7 +64,7 @@ public final class BackupApi {
     }
 
     public record Overview(long maxUploadBytes, int retentionCount, int retentionDays, int minPasswordLength,
-            boolean busy, List<ModuleInfo> modules, String modulesError) {
+            boolean busy, List<ModuleInfo> modules, String modulesError, String storageError) {
     }
 
     public record Upload(String uploadId, String fileName, long sizeBytes, boolean encrypted, Instant uploadedAt) {

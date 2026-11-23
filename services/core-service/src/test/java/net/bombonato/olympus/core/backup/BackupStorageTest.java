@@ -2,6 +2,7 @@ package net.bombonato.olympus.core.backup;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,8 +19,11 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.Status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -205,6 +210,67 @@ class BackupStorageTest {
                 .isInstanceOf(IllegalStateException.class);
         BackupStorage.deleteTree(null);
         BackupStorage.deleteTree(dir.resolve("missing"));
+    }
+
+    @Test
+    void anUnusableDirectoryDisablesBackupsWithoutFailingStartupAndRecovers() throws IOException {
+        Path root = dir.resolve("blocked");
+        Files.writeString(root, "a file where the directory should be");
+
+        BackupStorage storage = new BackupStorage(root, dir.resolve("files"), MAPPER, clock);
+
+        assertThat(storage.available()).isFalse();
+        assertThat(storage.problem()).hasValueSatisfying(reason -> assertThat(reason).contains("blocked"));
+        assertThat(storage.root()).isEqualTo(root.toAbsolutePath().normalize());
+        List<ThrowingCallable> calls = List.of(storage::list,
+                () -> storage.find("olympus-backup-20261121T120000Z-abcdef"), () -> storage.delete("x"),
+                () -> storage.partFile("x"), storage::newWorkDir, () -> storage.findUpload("x"),
+                () -> storage.deleteUpload("x"), () -> storage.purgeUploads(Duration.ofHours(1)),
+                () -> storage.applyRetention(1, 1),
+                () -> storage.saveUpload(new ByteArrayInputStream(new byte[] {1}), "b.zip", 10));
+        for (ThrowingCallable call : calls) {
+            assertThatThrownBy(call).isInstanceOfSatisfying(BackupException.class,
+                    ex -> assertThat(ex.code()).isEqualTo(BackupErrorCode.STORAGE_UNAVAILABLE));
+        }
+
+        Files.delete(root);
+        assertThat(storage.available()).isTrue();
+        assertThat(storage.problem()).isEmpty();
+        assertThat(storage.list()).isEmpty();
+        assertThat(root.resolve("backups")).isDirectory();
+    }
+
+    @Test
+    void aReadOnlyDirectoryIsReportedAsUnavailable() throws IOException {
+        Path root = dir.resolve("ro");
+        Files.createDirectories(root.resolve("backups"));
+        Path backups = root.resolve("backups");
+        Files.setPosixFilePermissions(backups, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            assumeFalse(Files.isWritable(backups), "running as a user that ignores file permissions");
+            BackupStorage storage = new BackupStorage(root, dir.resolve("files"), MAPPER, clock);
+            assertThat(storage.problem()).hasValueSatisfying(reason -> assertThat(reason)
+                    .startsWith("AccessDeniedException").contains("not writable"));
+        } finally {
+            Files.setPosixFilePermissions(backups, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+    }
+
+    @Test
+    void healthIsDegradedWhileTheDirectoryIsUnusable() throws IOException {
+        Path root = dir.resolve("blocked");
+        Files.writeString(root, "x");
+        BackupStorageHealthIndicator health = new BackupStorageHealthIndicator(
+                new BackupStorage(root, dir.resolve("files"), MAPPER, clock));
+
+        Health degraded = health.health();
+        assertThat(degraded.getStatus()).isEqualTo(BackupStorageHealthIndicator.DEGRADED);
+        assertThat(degraded.getDetails()).containsKeys("dir", "reason");
+
+        Files.delete(root);
+        Health up = health.health();
+        assertThat(up.getStatus()).isEqualTo(Status.UP);
+        assertThat(up.getDetails()).containsOnlyKeys("dir");
     }
 
     @Test

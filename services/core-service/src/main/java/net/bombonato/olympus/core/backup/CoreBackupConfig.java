@@ -56,6 +56,11 @@ public class CoreBackupConfig {
     }
 
     @Bean
+    public BackupStorageHealthIndicator backupStorageHealthIndicator(BackupStorage storage) {
+        return new BackupStorageHealthIndicator(storage);
+    }
+
+    @Bean
     public BackupJobs backupJobs(BackupProperties props) {
         return new BackupJobs(clock, props.getJobsPerHour());
     }

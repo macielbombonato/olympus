@@ -67,6 +67,11 @@ management:
     health:
       probes:
         enabled: true
+      status:
+        # DEGRADED = core is up but backup/restore is disabled (backupStorage component; readiness is unaffected).
+        order: DOWN, OUT_OF_SERVICE, DEGRADED, UP, UNKNOWN
+        http-mapping:
+          DEGRADED: 200
   health:
     livenessstate:
       enabled: true

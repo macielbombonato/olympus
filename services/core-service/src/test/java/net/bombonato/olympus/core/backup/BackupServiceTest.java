@@ -154,6 +154,10 @@ class BackupServiceTest {
         BackupApi.Overview degraded = service.overview();
         assertThat(degraded.modules()).isEmpty();
         assertThat(degraded.modulesError()).isEqualTo("registry down");
+        assertThat(degraded.storageError()).isNull();
+
+        when(storage.problem()).thenReturn(Optional.of("AccessDeniedException: /data/backups/backups"));
+        assertThat(service.overview().storageError()).isEqualTo("AccessDeniedException: /data/backups/backups");
     }
 
     @Test
@@ -361,6 +365,7 @@ class BackupServiceTest {
     void housekeepingAppliesRetentionAndPurgesUploads() {
         props.setRetentionCount(3);
         props.setRetentionDays(7);
+        when(storage.available()).thenReturn(true);
         when(storage.applyRetention(3, 7)).thenReturn(List.of("a"));
         when(storage.purgeUploads(any())).thenReturn(2);
 
@@ -381,6 +386,14 @@ class BackupServiceTest {
         when(busyJobs.busy()).thenReturn(true);
         new BackupService(busyJobs, exporter, restorer, storage, client, tickets, audit, props, clock).housekeeping();
         verify(storage, never()).applyRetention(anyInt(), anyInt());
+    }
+
+    @Test
+    void housekeepingSkipsAnUnavailableDirectory() {
+        when(storage.available()).thenReturn(false);
+        service.housekeeping();
+        verify(storage, never()).applyRetention(anyInt(), anyInt());
+        verify(storage, never()).purgeUploads(any());
     }
 
     @Test

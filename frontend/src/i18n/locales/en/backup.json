@@ -2,6 +2,10 @@
   "title": "Backup and restore",
   "subtitle": "Generate full backups of the platform, download them and restore them on a new instance.",
   "loadError": "Could not load the backup information",
+  "storageError": {
+    "title": "Backup and restore are disabled",
+    "body": "The backup directory on the server is not writable ({{error}}). The rest of the platform keeps working. An administrator must make the directory writable by the service user (uid 1000); see docs/backup-restore.md."
+  },
   "help": {
     "title": "New to backups? Start here",
     "intro": "A backup is a single file with everything needed to bring this platform back after a disaster or to move it to a new cluster. Keep downloaded copies outside the cluster: files stored on the server disappear when the cluster is destroyed.",
@@ -230,6 +234,7 @@
     "UNSAFE_ENTRY": "The backup contains unsafe entries and was rejected.",
     "TOO_LARGE": "The backup is larger than the allowed limit.",
     "SERVICE_UNAVAILABLE": "A platform service is unavailable. Try again in a few minutes.",
+    "STORAGE_UNAVAILABLE": "The backup directory on the server is not writable. Ask an administrator to fix its permissions.",
     "INVALID_DUMP": "The database dump inside the backup is invalid.",
     "BUSY": "Another backup operation is already running.",
     "INTERNAL": "An internal error occurred. Check the server logs."

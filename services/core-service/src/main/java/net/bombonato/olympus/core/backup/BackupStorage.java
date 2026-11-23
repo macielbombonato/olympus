@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,30 +54,77 @@ public class BackupStorage {
     public record StoredUpload(BackupApi.Upload meta, Path path) {
     }
 
+    private final Path base;
     private final Path backups;
     private final Path uploads;
     private final Path work;
     private final ObjectMapper mapper;
     private final Clock clock;
+    /** Why the directory is unusable, or null when ready. Never fails startup: only the backup feature is off. */
+    private volatile String problem;
 
     public BackupStorage(Path root, Path filesDir, ObjectMapper mapper, Clock clock) {
-        Path base = root.toAbsolutePath().normalize();
+        this.base = root.toAbsolutePath().normalize();
         Path files = filesDir.toAbsolutePath().normalize();
         if (base.startsWith(files) || files.startsWith(base)) {
-            throw new IllegalStateException("olympus.backup.dir must not overlap the uploaded files directory");
+            throw new IllegalStateException("olympus.backup.dir (" + base + ") must not overlap the uploaded files "
+                    + "directory core.files-dir (" + files + "): set OLYMPUS_BACKUPS_DIR to a separate volume");
         }
         this.backups = base.resolve("backups");
         this.uploads = base.resolve("uploads");
         this.work = base.resolve("work");
         this.mapper = mapper;
         this.clock = clock;
+        prepare();
+    }
+
+    /** Creates the {@code backups/ uploads/ work/} layout; retried on use so fixing the volume needs no restart. */
+    private synchronized boolean prepare() {
         try {
-            Files.createDirectories(backups);
-            Files.createDirectories(uploads);
-            Files.createDirectories(work);
+            for (Path dir : List.of(backups, uploads, work)) {
+                Files.createDirectories(dir);
+                if (!Files.isWritable(dir)) {
+                    throw new AccessDeniedException(dir.toString(), null, "not writable");
+                }
+            }
             cleanStale();
         } catch (IOException ex) {
-            throw new UncheckedIOException("Cannot prepare the backup directory", ex);
+            String reason = ex.getClass().getSimpleName() + ": " + ex.getMessage();
+            if (!reason.equals(problem)) {
+                log.warn("Backup/restore DISABLED: cannot prepare the backup directory {} (olympus.backup.dir / "
+                        + "OLYMPUS_BACKUPS_DIR) - {}. The rest of core-service keeps working. Make the directory "
+                        + "writable by the service user (uid 1000): the Docker image creates it owned by olympus, so "
+                        + "chown or recreate a named volume created by an older image; on Kubernetes keep fsGroup: "
+                        + "1000 on the pod. It is retried on the next backup request.", base, reason);
+            }
+            problem = reason;
+            return false;
+        }
+        if (problem != null) {
+            log.info("Backup directory {} is ready again: backup/restore re-enabled", base);
+            problem = null;
+        }
+        return true;
+    }
+
+    /** True when the directory is usable (re-checks a previous failure). */
+    public boolean available() {
+        return problem == null || prepare();
+    }
+
+    /** Reason the backup directory is unusable, empty when it is ready. */
+    public Optional<String> problem() {
+        return available() ? Optional.empty() : Optional.ofNullable(problem);
+    }
+
+    public Path root() {
+        return base;
+    }
+
+    private void ensureReady() {
+        if (!available()) {
+            throw new BackupException(BackupErrorCode.STORAGE_UNAVAILABLE,
+                    "The backup directory on the server is not writable (" + problem + ")");
         }
     }
 
@@ -99,6 +147,7 @@ public class BackupStorage {
     }
 
     public Path partFile(String id) {
+        ensureReady();
         return backups.resolve(validBackupId(id) + ".part");
     }
 
@@ -115,6 +164,7 @@ public class BackupStorage {
     }
 
     public List<BackupApi.BackupFile> list() {
+        ensureReady();
         List<BackupApi.BackupFile> result = new ArrayList<>();
         try (DirectoryStream<Path> sidecars = Files.newDirectoryStream(backups, "*.json")) {
             for (Path sidecar : sidecars) {
@@ -131,6 +181,7 @@ public class BackupStorage {
     }
 
     public Optional<Stored> find(String id) {
+        ensureReady();
         if (id == null || !BACKUP_ID.matcher(id).matches()) {
             return Optional.empty();
         }
@@ -149,6 +200,7 @@ public class BackupStorage {
     }
 
     public boolean delete(String id) {
+        ensureReady();
         if (id == null || !BACKUP_ID.matcher(id).matches()) {
             return false;
         }
@@ -179,6 +231,7 @@ public class BackupStorage {
 
     /** Streams an upload to disk, enforcing the size limit while reading. */
     public StoredUpload saveUpload(InputStream body, String fileName, long maxBytes) throws IOException {
+        ensureReady();
         String id = UUID.randomUUID().toString();
         Path target = uploads.resolve(id + ".bin");
         long size = 0;
@@ -214,6 +267,7 @@ public class BackupStorage {
     }
 
     public Optional<StoredUpload> findUpload(String id) {
+        ensureReady();
         if (id == null || !UPLOAD_ID.matcher(id).matches()) {
             return Optional.empty();
         }
@@ -231,6 +285,7 @@ public class BackupStorage {
     }
 
     public boolean deleteUpload(String id) {
+        ensureReady();
         if (id == null || !UPLOAD_ID.matcher(id).matches()) {
             return false;
         }
@@ -245,6 +300,7 @@ public class BackupStorage {
 
     /** Removes uploads older than {@code ttl}. */
     public int purgeUploads(Duration ttl) {
+        ensureReady();
         Instant cutoff = clock.instant().minus(ttl);
         int purged = 0;
         try (DirectoryStream<Path> files = Files.newDirectoryStream(uploads, "*.bin")) {
@@ -261,6 +317,7 @@ public class BackupStorage {
     }
 
     public Path newWorkDir() throws IOException {
+        ensureReady();
         return Files.createDirectory(work.resolve(UUID.randomUUID().toString()));
     }
 

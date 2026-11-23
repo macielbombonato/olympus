@@ -74,7 +74,8 @@ public class BackupService {
             modulesError = ex.getMessage();
         }
         return new BackupApi.Overview(props.getMaxUploadSize().toBytes(), props.getRetentionCount(),
-                props.getRetentionDays(), props.getMinPasswordLength(), jobs.busy(), modules, modulesError);
+                props.getRetentionDays(), props.getMinPasswordLength(), jobs.busy(), modules, modulesError,
+                storage.problem().orElse(null));
     }
 
     static BackupApi.ModuleInfo moduleInfo(RegistryModule module) {
@@ -243,7 +244,7 @@ public class BackupService {
     /** Hourly: applies the retention policy and drops stale uploads. */
     @Scheduled(fixedDelayString = "${olympus.backup.housekeeping-interval:PT1H}", initialDelayString = "PT5M")
     public void housekeeping() {
-        if (jobs.busy()) {
+        if (jobs.busy() || !storage.available()) {
             return;
         }
         try {

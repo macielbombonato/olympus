@@ -483,7 +483,7 @@ Variáveis do **core-service** (ver também [`configuration.md`](configuration.m
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `OLYMPUS_BACKUPS_DIR` | `./data/backups` (`/data/backups` no container) | Volume dos backups (`backups/`), uploads (`uploads/`) e área temporária (`work/`). **Não** pode ficar dentro de `OLYMPUS_FILES_DIR` |
+| `OLYMPUS_BACKUPS_DIR` | `./data/backups` (`/data/backups` no container) | Raiz do volume; o core cria dentro dela `backups/` (arquivos), `uploads/` e `work/` (área temporária). Precisa ter escrita para o uid 1000; sem isso só backup/restore ficam desligados (seção 11). **Não** pode ficar dentro de `OLYMPUS_FILES_DIR` |
 | `OLYMPUS_AUTH_URL` / `OLYMPUS_REGISTRY_URL` / `OLYMPUS_GATEWAY_URL` | `http://localhost:8081/8082/8080` | Endereços internos usados pela orquestração |
 | `OLYMPUS_BACKUP_MAX_UPLOAD` | `2GB` | Tamanho máximo do arquivo enviado (alinhe com o nginx `client_max_body_size` e o Ingress `olympus-backups`) |
 | `OLYMPUS_BACKUP_MAX_EXTRACTED` | `20GB` | Limite do conteúdo descompactado (proteção contra zip bomb) |
@@ -524,9 +524,30 @@ Erros da API vêm em `problem+json` com a propriedade `code`:
 | `BUSY` | 409 | já existe um job rodando | aguarde o job atual |
 | — | 429 | muitos jobs na última hora | aguarde |
 | `SERVICE_UNAVAILABLE` | 502 | auth/registry inacessível | confira os pods/containers e rode de novo |
+| `STORAGE_UNAVAILABLE` | 503 | o diretório de backups (`OLYMPUS_BACKUPS_DIR`) não existe/não pode ser criado ou não tem escrita para o usuário do serviço | veja "Diretório de backups sem permissão" abaixo |
 | `INTERNAL` | 500 | falha inesperada (ex.: disco cheio) | veja o log do core-service |
 
 Situações comuns:
+
+- **Diretório de backups sem permissão** (log `Backup/restore DISABLED: cannot prepare the backup directory ...`,
+  aviso laranja "Backup e restauração desativados" na tela, `backupStorage` = `DEGRADED` em `/actuator/health`):
+  o core-service **sobe normalmente** (login, usuários, arquivos etc. continuam funcionando); só backup/restauração
+  ficam desligados (`503 STORAGE_UNAVAILABLE`). O readiness/liveness não muda, então o container/pod não reinicia.
+  O core tenta preparar o diretório de novo a cada requisição de backup, então depois de corrigir a permissão
+  **não precisa reiniciar**. O processo roda como `olympus` (uid/gid 1000):
+  - **Docker Compose:** a imagem cria `/data/files` e `/data/backups` com dono `olympus`, e um volume nomeado
+    **vazio** herda esse dono na primeira montagem. Um volume criado por uma imagem antiga (sem `/data/backups`)
+    fica com dono `root`. Para corrigir sem apagar o volume, rode
+    `docker run --rm -v olympus_backups:/data/backups alpine chown -R 1000:1000 /data/backups`. Se ele não tiver
+    backups que você queira manter, recrie: `docker compose stop core-service && docker compose rm -f core-service
+    && docker volume rm olympus_backups && docker compose up -d --build --remove-orphans`.
+  - **Kubernetes:** mantenha `securityContext.fsGroup: 1000` no pod do core-service (já está em
+    `k8s/base/core-service.yaml`). Para volumes que ignoram `fsGroup` (hostPath e alguns NFS), ajuste o dono no
+    servidor de arquivos ou use um initContainer com `chown 1000:1000`.
+- **Layout do diretório:** `OLYMPUS_BACKUPS_DIR` é a **raiz** do volume, e o core cria dentro dela `backups/`
+  (arquivos `.zip`/`.zip.enc` e sidecars `.json`), `uploads/` (arquivos enviados aguardando restore) e `work/`
+  (extração temporária). Por isso o caminho `/data/backups/backups` nos logs é esperado. Uma raiz que se sobrepõe a
+  `OLYMPUS_FILES_DIR` continua impedindo o startup (é erro de configuração, e a mensagem mostra os dois caminhos).
 
 - **Restore parou no meio** (ex.: registry caiu): a mensagem diz quais componentes já foram restaurados. Corrija a
   causa e **rode o restore de novo** — é idempotente.

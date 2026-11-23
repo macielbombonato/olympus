@@ -60,9 +60,11 @@ ARG SERVICE
 LABEL org.opencontainers.image.title="olympus/${SERVICE}" \
       org.opencontainers.image.source="https://github.com/macielbombonato/apolo"
 # UID/GID 1000 matches the securityContext of the Kubernetes manifests.
+# Every volume mount point must exist here, owned by olympus: Docker initializes an empty named volume with the
+# owner of the image directory it is mounted on, and creates a missing one as root (unwritable for uid 1000).
 RUN addgroup -g 1000 olympus \
  && adduser -u 1000 -G olympus -D -h /app olympus \
- && mkdir -p /data/files \
+ && mkdir -p /data/files /data/backups \
  && chown -R olympus:olympus /data
 WORKDIR /app
 COPY --from=build --chown=olympus:olympus /app.jar /app/app.jar

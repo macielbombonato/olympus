@@ -49,6 +49,8 @@ export function errorCodeKey(code: BackupErrorCode): string {
       return 'backup:errorCode.TOO_LARGE';
     case 'SERVICE_UNAVAILABLE':
       return 'backup:errorCode.SERVICE_UNAVAILABLE';
+    case 'STORAGE_UNAVAILABLE':
+      return 'backup:errorCode.STORAGE_UNAVAILABLE';
     case 'INVALID_DUMP':
       return 'backup:errorCode.INVALID_DUMP';
     case 'BUSY':
