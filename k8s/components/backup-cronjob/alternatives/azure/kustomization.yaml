@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Destino ALTERNATIVO: Azure Blob Storage (substitui o container `upload` S3 do componente base).
+# Uso (em overlays/prod/kustomization.yaml; o componente base vem primeiro):
+#   components:
+#     - ../../components/backup-cronjob
+#     - ../../components/backup-cronjob/alternatives/azure
+# Credenciais: cp azure-secrets.env.example azure-secrets.env && $EDITOR azure-secrets.env   (ignorado pelo git)
+# O componente base ainda gera o Secret `olympus-backup-s3`: crie um s3-secrets.env VAZIO (`touch s3-secrets.env`).
+# Destino: literais BACKUP_AZURE_CONTAINER e BACKUP_AZURE_PREFIX — sobrescreva no overlay com `patches` (op replace em /data/<CHAVE> do ConfigMap olympus-backup-config).
+# Retenção no container: Lifecycle Management policy da conta de armazenamento (delete após N dias).
+
+secretGenerator:
+  - name: olympus-backup-azure
+    envs:
+      - azure-secrets.env
+
+configMapGenerator:
+  - name: olympus-backup-config
+    behavior: merge
+    literals:
+      - BACKUP_AZURE_CONTAINER=olympus-backups
+      - BACKUP_AZURE_PREFIX=olympus/
+
+patches:
+  - target:
+      kind: CronJob
+      name: olympus-backup
+    path: patch.yaml

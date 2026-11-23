@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Destino ALTERNATIVO: rclone (qualquer backend: SFTP, Backblaze B2, Dropbox, Google Drive, WebDAV, S3 compatível…).
+# Substitui o container `upload` S3 do componente base.
+# Uso (em overlays/prod/kustomization.yaml; o componente base vem primeiro):
+#   components:
+#     - ../../components/backup-cronjob
+#     - ../../components/backup-cronjob/alternatives/rclone
+# Configuração do remote `dest` por variáveis RCLONE_CONFIG_DEST_* (sem arquivo rclone.conf):
+#   cp rclone-secrets.env.example rclone-secrets.env && $EDITOR rclone-secrets.env   (ignorado pelo git)
+# O componente base ainda gera o Secret `olympus-backup-s3`: crie um s3-secrets.env VAZIO (`touch s3-secrets.env`).
+# Destino: literal BACKUP_RCLONE_PATH (ex.: dest:meu-bucket/olympus) — sobrescreva no overlay com `patches` (op replace em /data/<CHAVE> do ConfigMap olympus-backup-config).
+# Retenção: depende do backend (lifecycle do bucket) ou rode `rclone delete --min-age 30d` em outro CronJob.
+
+secretGenerator:
+  - name: olympus-backup-rclone
+    envs:
+      - rclone-secrets.env
+
+configMapGenerator:
+  - name: olympus-backup-config
+    behavior: merge
+    literals:
+      - BACKUP_RCLONE_PATH=dest:change-me-bucket/olympus
+
+patches:
+  - target:
+      kind: CronJob
+      name: olympus-backup
+    path: patch.yaml

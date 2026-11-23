@@ -1,0 +1,298 @@
+{
+  "title": "Backup and restore",
+  "subtitle": "Generate full backups of the platform, download them and restore them on a new instance.",
+  "loadError": "Could not load the backup information",
+  "help": {
+    "title": "New to backups? Start here",
+    "intro": "A backup is a single file with everything needed to bring this platform back after a disaster or to move it to a new cluster. Keep downloaded copies outside the cluster: files stored on the server disappear when the cluster is destroyed.",
+    "included": {
+      "title": "What is included",
+      "databases": "The auth, registry and core databases: users, groups, permissions, tenants and branding, registered modules, custom fields and the audit trail.",
+      "files": "Uploaded files (such as avatars and attachments), when you choose to include them.",
+      "modules": "Data of the modules that support the backup contract, when you choose to include module data."
+    },
+    "notIncluded": {
+      "title": "What is NOT included",
+      "secrets": "JWT keys and secrets. The new instance must be started with the same secrets, especially OLYMPUS_ENCRYPTION_KEY.",
+      "sessions": "Sessions and refresh tokens. Everyone, including you, has to sign in again after a restore.",
+      "modules": "Data of modules that do not support the backup contract. Back up the database of those modules yourself (for example with pg_dump).",
+      "cluster": "Cluster configuration (Kubernetes manifests, ingress, volumes, DNS and so on)."
+    },
+    "recover": {
+      "title": "How to recover on a new instance",
+      "step1": "Start the new platform with the same secrets (especially OLYMPUS_ENCRYPTION_KEY) and the same or a newer version.",
+      "step2": "Sign in with rootuser.",
+      "step3": "Open Administration → Settings, section Backup and restore.",
+      "step4": "Click Restore backup and upload the backup file.",
+      "step5": "Enter the password if the file is encrypted.",
+      "step6": "Click Validate (simulation). Nothing is changed yet.",
+      "step7": "Check the report and fix any problem it shows.",
+      "step8": "Click Restore and type RESTORE BACKUP to confirm.",
+      "step9": "Sign in again with the credentials stored in the backup.",
+      "step10": "Start or re-register your modules if needed."
+    }
+  },
+  "modules": {
+    "title": "Modules",
+    "description": "Only modules that support the backup contract have their data saved in the backup.",
+    "summary": "{{included}} of {{total}} modules have their data included in the backup.",
+    "empty": "No modules are registered.",
+    "errorTitle": "Could not check the modules",
+    "error": "The module list could not be loaded: {{error}}. Module data may be missing from backups.",
+    "disabled": "Disabled",
+    "included": "Included in the backup",
+    "notIncludedTitle": "Data NOT included in the backup",
+    "notIncludedText": "Back up this module's database yourself (pg_dump).",
+    "reason": "Reason: {{reason}}",
+    "columns": {
+      "module": "Module",
+      "health": "Health",
+      "backup": "Backup"
+    }
+  },
+  "download": {
+    "title": "Download backup",
+    "description": "Generates a full backup of the platform and downloads it to your computer as soon as it is ready.",
+    "contentsTitle": "What the backup includes",
+    "contents": {
+      "users": "All users (including password hashes and profiles)",
+      "groups": "Groups and group memberships",
+      "permissions": "Permissions granted to groups and directly to users",
+      "tenants": "Tenants and their branding (name, colors and icon)",
+      "customFields": "Custom fields and their values",
+      "modules": "Registered modules: routes, menus, permissions and translations",
+      "audit": "The audit trail",
+      "files": "Uploaded files (optional)",
+      "moduleData": "Data of modules that support the backup contract (optional, see the Modules list)"
+    },
+    "action": "Download backup",
+    "noPermission": "You need the \"Export backup\" permission (BACKUP_EXPORT) to download backups. Ask an administrator.",
+    "warningModalTitle": "Before downloading the backup",
+    "warningTitle": "The server may become unstable",
+    "warningText": "Generating and downloading a full backup puts the server under high load: every database, uploaded file and module is read at once. While it runs the platform may become slow or unstable for everyone.",
+    "warningAdvice": "Prefer doing it outside peak hours.",
+    "warningContinue": "I understand, continue",
+    "warningDownload": "I understand, download",
+    "optionsTitle": "Backup options",
+    "submit": "Generate and download",
+    "started": "Backup started. The download starts automatically when it is ready."
+  },
+  "restoreAction": {
+    "title": "Restore backup",
+    "description": "Replaces the current platform data with the content of a backup file.",
+    "steps": {
+      "upload": "Upload the backup file (and enter its password if it is encrypted).",
+      "validate": "Run the validation (simulation). Nothing is changed yet.",
+      "confirm": "Restore and confirm by typing the confirmation phrase."
+    },
+    "irreversibleTitle": "This action cannot be undone",
+    "irreversible": "Restoring replaces ALL users, groups, permissions, tenants, modules and settings with the content of the backup, and signs everyone out, including you.",
+    "action": "Restore backup",
+    "noPermission": "You need the \"Restore backup\" permission (BACKUP_IMPORT) to restore backups. Ask an administrator."
+  },
+  "create": {
+    "includeFiles": "Include uploaded files",
+    "includeFilesHint": "Avatars, attachments and other files stored by the platform.",
+    "includeModules": "Include module data",
+    "includeModulesHint": "Only for modules that support the backup contract.",
+    "encryptionTitle": "Encrypt the backup",
+    "encryptionWarning": "The backup contains password hashes and sensitive data. We strongly recommend protecting it with a password.",
+    "password": "Encryption password",
+    "passwordHint": "At least {{min}} characters. Leave empty to create an unencrypted backup.",
+    "passwordTooShort": "Use at least {{min}} characters",
+    "passwordConfirm": "Confirm the encryption password",
+    "passwordMismatch": "Passwords do not match",
+    "passwordUnrecoverable": "The password cannot be recovered. Without it, the backup cannot be restored.",
+    "acknowledge": "I understand the file will not be encrypted",
+    "busy": "Another backup operation is running. Wait for it to finish."
+  },
+  "stored": {
+    "title": "Backups on the server",
+    "retention": "The server keeps the last {{keep}} backups for up to {{days}} days.",
+    "ephemeral": "These files disappear if the cluster is destroyed. Download them and keep them somewhere safe.",
+    "loadError": "Could not load the backups.",
+    "emptyTitle": "No backups yet",
+    "emptyDescription": "Generate a backup to see it here.",
+    "columns": {
+      "name": "Name",
+      "created": "Created",
+      "size": "Size",
+      "contents": "Contents",
+      "actions": "Actions"
+    },
+    "encrypted": "Encrypted",
+    "notEncrypted": "Not encrypted",
+    "createdBy": "by {{user}}",
+    "filesIncluded": "Uploaded files included",
+    "filesNotIncluded": "Uploaded files not included",
+    "modulesIncluded": "Modules included: {{modules}}",
+    "modulesSkipped": "Modules skipped: {{modules}}",
+    "warning": "Warning: {{warning}}",
+    "download": "Download",
+    "downloadAria": "Download {{name}}",
+    "restore": "Restore this",
+    "restoreAria": "Restore {{name}}",
+    "deleteAria": "Delete {{name}}",
+    "deleteTitle": "Delete backup",
+    "deleteMessage": "Delete {{name}} from the server? This cannot be undone.",
+    "deleted": "Backup deleted"
+  },
+  "restore": {
+    "title": "Restore from a file",
+    "description": "Upload a backup file, validate it with a simulation and then restore it.",
+    "warningTitle": "Restoring is destructive",
+    "warning": "Restoring replaces ALL current data of the platform with the content of the backup. Every session ends and everyone must sign in again.",
+    "dropAria": "Choose or drop a backup file",
+    "dropTitle": "Drag the backup file here or click to choose",
+    "dropHint": "Accepted files: .zip and .enc",
+    "fileInput": "Backup file",
+    "limit": "Maximum file size: {{max}}",
+    "invalidExtension": "Unsupported file. Choose a .zip or .enc backup.",
+    "tooLarge": "The file is {{size}}, above the limit of {{max}}.",
+    "uploading": "Uploading... {{percent}}%",
+    "uploadProgress": "Upload progress",
+    "sourceUpload": "Uploaded file",
+    "sourceStored": "Stored on the server",
+    "remove": "Remove file",
+    "password": "Backup password",
+    "passwordHint": "This file is encrypted. Enter the password used when it was generated.",
+    "validate": "Validate (simulation)",
+    "restore": "Restore",
+    "validated": "Validation succeeded. You can restore this file.",
+    "validateFirst": "Validate the file first. Restoring unlocks after a successful validation of the same file and password.",
+    "confirmTitle": "Confirm restore",
+    "confirmIrreversible": "This action cannot be undone",
+    "confirmMessage": "ALL current data (users, groups, permissions, tenants, modules and settings) will be replaced with the content of the backup and every session will end, including yours.",
+    "confirmFile": "Backup file:",
+    "confirmPhrase": "RESTORE BACKUP",
+    "confirmLabel": "Type {{phrase}} to confirm",
+    "confirmHint": "Type the phrase exactly as shown, in capital letters.",
+    "confirmMismatch": "The text does not match the confirmation phrase.",
+    "confirmButton": "Restore now"
+  },
+  "job": {
+    "startedBy": "Started by {{user}}",
+    "unknownUser": "unknown user",
+    "currentStep": "{{step}} — {{percent}}%",
+    "progress": "Progress: {{percent}}%",
+    "progressLabel": "Operation progress",
+    "steps": "Steps",
+    "failed": "The operation failed",
+    "exportDone": "Backup created",
+    "exportDoneHint": "The file is on the server. Download it and keep a copy outside the cluster.",
+    "download": "Download this backup"
+  },
+  "jobType": {
+    "EXPORT": "Backup",
+    "VALIDATE": "Validation (simulation)",
+    "RESTORE": "Restore"
+  },
+  "jobStatus": {
+    "QUEUED": "Queued",
+    "RUNNING": "Running",
+    "SUCCEEDED": "Succeeded",
+    "FAILED": "Failed"
+  },
+  "steps": {
+    "PREPARE": "Preparing",
+    "AUTH": "Exporting authentication data",
+    "REGISTRY": "Exporting module registry",
+    "CORE": "Exporting core data",
+    "FILES": "Exporting uploaded files",
+    "MODULES": "Exporting module data",
+    "FINALIZE": "Finalizing the backup",
+    "EXTRACT": "Extracting the file",
+    "VERIFY": "Verifying integrity",
+    "VALIDATE": "Validating contents",
+    "RESTORE_AUTH": "Restoring authentication data",
+    "RESTORE_REGISTRY": "Restoring module registry",
+    "RESTORE_CORE": "Restoring core data",
+    "RESTORE_FILES": "Restoring uploaded files",
+    "RESTORE_MODULES": "Restoring module data",
+    "REFRESH": "Refreshing the platform",
+    "HEALTH": "Checking health"
+  },
+  "stepStatus": {
+    "PENDING": "Pending",
+    "RUNNING": "Running",
+    "DONE": "Done",
+    "WARNING": "Warning",
+    "FAILED": "Failed",
+    "SKIPPED": "Skipped"
+  },
+  "errorCode": {
+    "WRONG_PASSWORD": "Wrong password. Check it and try again.",
+    "PASSWORD_REQUIRED": "This backup is encrypted and needs a password.",
+    "CORRUPTED": "The backup file is corrupted or incomplete.",
+    "CHECKSUM_MISMATCH": "The file integrity check failed. The file was changed or damaged.",
+    "UNSUPPORTED_FORMAT": "This backup format is not supported by this version.",
+    "SCHEMA_TOO_NEW": "The backup comes from a newer version of the platform. Update this instance first.",
+    "UNSAFE_ENTRY": "The backup contains unsafe entries and was rejected.",
+    "TOO_LARGE": "The backup is larger than the allowed limit.",
+    "SERVICE_UNAVAILABLE": "A platform service is unavailable. Try again in a few minutes.",
+    "INVALID_DUMP": "The database dump inside the backup is invalid.",
+    "BUSY": "Another backup operation is already running.",
+    "INTERNAL": "An internal error occurred. Check the server logs."
+  },
+  "errors": {
+    "tooLarge": "The file is larger than the maximum upload size.",
+    "rateLimited": "Too many requests. Wait a moment and try again."
+  },
+  "component": {
+    "auth": "Authentication (users, groups, tenants)",
+    "registry": "Module registry",
+    "core": "Core (audit, fields, file metadata)",
+    "files": "Uploaded files",
+    "module": "Module {{key}}"
+  },
+  "componentStatus": {
+    "INCLUDED": "Included",
+    "VALID": "Valid",
+    "RESTORED": "Restored",
+    "SKIPPED": "Skipped",
+    "FAILED": "Failed"
+  },
+  "report": {
+    "title": "Report",
+    "format": "Format version {{version}}",
+    "platformVersion": "Platform version {{version}}",
+    "createdAt": "Created {{date}}",
+    "sessionInvalidated": "All sessions end after the restore. Everyone must sign in again.",
+    "warnings": "Warnings",
+    "modulesWithoutBackup": "Modules without backup",
+    "modulesWithoutBackupHint": "The data of these modules is not in the backup. Back up their databases yourself (pg_dump).",
+    "moduleSkip": "{{name}} ({{key}}): {{reason}}",
+    "columns": {
+      "component": "Component",
+      "status": "Status",
+      "schema": "Schema version",
+      "contents": "Contents"
+    },
+    "schemaFromTo": "backup {{from}} → target {{to}}",
+    "rows": "Rows: {{value}}",
+    "files": "Files: {{value}}",
+    "showTables": "Show tables of {{name}}",
+    "hideTables": "Hide tables of {{name}}",
+    "tablesOf": "Tables of {{name}}",
+    "skippedColumns": "Skipped columns: {{columns}}"
+  },
+  "jobs": {
+    "title": "Recent operations",
+    "empty": "No operations yet.",
+    "loadError": "Could not load the recent operations.",
+    "columns": {
+      "type": "Type",
+      "status": "Status",
+      "user": "Requested by",
+      "when": "When"
+    },
+    "view": "View details",
+    "viewAria": "View details of {{type}} ({{status}})"
+  },
+  "postRestore": {
+    "title": "Restore finished",
+    "message": "The restore finished successfully. All sessions ended, so you need to sign in again with the credentials stored in the backup.",
+    "hint": "After signing in, start or re-register your modules if needed.",
+    "login": "Go to login"
+  }
+}

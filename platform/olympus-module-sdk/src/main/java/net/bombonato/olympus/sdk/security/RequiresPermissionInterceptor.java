@@ -27,7 +27,9 @@ public class RequiresPermissionInterceptor implements MethodInterceptor {
         RequiresPermission required = find(AopUtils.getMostSpecificMethod(invocation.getMethod(), targetClass), targetClass);
         if (required != null) {
             OlympusPrincipal caller = CurrentUser.find().orElseThrow(() -> new AccessDeniedException("Access denied"));
-            if (!caller.hasAll(List.of(required.value()))) {
+            List<String> keys = List.of(required.value());
+            boolean allowed = required.any() ? caller.hasAny(keys) : caller.hasAll(keys);
+            if (!allowed) {
                 throw new AccessDeniedException("Access denied");
             }
         }

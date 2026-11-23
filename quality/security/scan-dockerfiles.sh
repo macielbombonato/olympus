@@ -22,6 +22,7 @@ docker run --rm -v "$ROOT:/src:ro" -w /src "$HADOLINT_IMAGE" \
 jq -e 'type == "array"' "$REPORT" >/dev/null 2>&1 || finish hadolint "?" "$REPORT" "$rc"
 
 MIN=$(sev_rank "$SEVERITY")
+# shellcheck disable=SC2016 # jq program: $min is a jq variable
 FILTER='def rank: if . == "error" then 3 elif . == "warning" then 2 elif . == "info" then 1 else 0 end;
   [.[] | select((.level | rank) >= $min)]'
 jq -r '.[] | "    \(.level)\t\(.code)\t\(.file):\(.line)\t\(.message)"' "$REPORT" | head -50

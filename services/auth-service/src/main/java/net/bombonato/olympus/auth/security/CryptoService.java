@@ -36,7 +36,9 @@ public final class CryptoService {
         try {
             byte[] iv = new byte[IV_LENGTH];
             random.nextBytes(iv);
+            // nosemgrep: gcm-detection -- AES-GCM is intended: fresh random 96-bit IV per message (see above), 128-bit tag.
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            // nosemgrep: gcm-detection -- the IV is random per encryption and prepended to the ciphertext.
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
             byte[] body = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
             byte[] out = new byte[iv.length + body.length];
@@ -58,7 +60,9 @@ public final class CryptoService {
             System.arraycopy(all, 0, iv, 0, IV_LENGTH);
             byte[] body = new byte[all.length - IV_LENGTH];
             System.arraycopy(all, IV_LENGTH, body, 0, body.length);
+            // nosemgrep: gcm-detection -- decryption of the AES-GCM payload produced above (authenticated, tag verified).
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            // nosemgrep: gcm-detection -- the IV is read from the first IV_LENGTH bytes of the payload.
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
             return new String(cipher.doFinal(body), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | IllegalArgumentException ex) {

@@ -12,3 +12,31 @@ checks:
     # Organisation metadata conventions not used by this project.
     - required-annotation-email
     - required-label-owner
+    # --- Policy/HA checks that do not apply to a single-node-friendly base (each documented, none hides a vulnerability) ---
+    # Replica counts, anti-affinity, node affinity and PDB eviction policy are SIZING decisions: the base runs 1 replica
+    # (dev/kind) and the prod overlay (k8s/overlays/prod/resources.yaml) sets replicas/HPA/PDB per cluster.
+    - minimum-three-replicas
+    - hpa-minimum-three-replicas
+    - no-anti-affinity
+    - no-node-affinity
+    - pdb-unhealthy-pod-eviction-policy
+    # Cluster-level DNS tuning and an explicit restartPolicy (Deployments/StatefulSets always use Always) are not
+    # security controls; the defaults are correct for these workloads.
+    - dnsconfig-options
+    - restart-policy
+    # Secrets are injected through `secretKeyRef` env vars on purpose (Kustomize rewrites the hashed Secret name, values
+    # are never in the manifests). File mounts would require every service to read secrets from disk.
+    - read-secret-from-env-var
+    # The core-service mounts ReadWriteOnce PVCs (files, backups): an RWO volume cannot be attached to the old and the
+    # new pod at once, so it uses Recreate (documented in k8s/base/core-service.yaml). The stateless services use the
+    # Deployment default (RollingUpdate).
+    - no-rolling-update-strategy
+    # Cosmetic: ConfigMap keys come from Kustomize configMapGenerator literals; their order has no effect on behavior.
+    - sorted-keys
+    # Overlays set the namespace; templates/module/k8s is namespace-agnostic by design (`kubectl apply -n <ns>`).
+    - use-namespace
+    # nginx (frontend) listens on :80 as root in the stock image. Moving to nginx-unprivileged (:8080, uid 101) changes the
+    # image, the Service/Ingress/Compose ports and needs a build to verify, so it is tracked as a hardening backlog item
+    # (quality/battery/README.md, "Riscos aceitos") rather than changed blindly.
+    - privileged-ports
+    - run-as-non-root

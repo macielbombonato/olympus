@@ -4,18 +4,24 @@
 #   2. replaces the factory admin/admin password with $SONAR_ADMIN_PASSWORD
 #   3. creates the projects olympus and olympus-frontend (plus olympus-<dir> for a module checked out under
 #      modules/<dir>; modules generated from templates/module live in their own repos — analyze.sh --module PATH)
-#   4. generates a global analysis token into quality/sonarqube/.token (gitignored, chmod 600)
-#   5. creates the "Olympus" quality gate (coverage >= 90% new + overall, 0 new bugs/vulnerabilities,
+#   4. sets the analysis scope (scope.sh / frontend/sonar-project.properties) as project settings and a
+#      new-code period of $SONAR_NEW_CODE_DAYS days on projects that still inherit the global one
+#   5. generates a global analysis token into quality/sonarqube/.token (gitignored, chmod 600)
+#   6. creates the "Olympus" quality gate (coverage >= 90% new + overall, 0 new bugs/vulnerabilities,
 #      100% hotspots reviewed) and assigns it to the projects
+# Works against any reachable server (docker-compose.yml here or a native install): no Docker needed; an admin
+# whose password was already changed is fine as long as it equals $SONAR_ADMIN_PASSWORD.
 # Usage: quality/sonarqube/bootstrap.sh [--no-gate] [--default-gate] [--rotate-token] [--timeout SECONDS]
 set -euo pipefail
 . "$(dirname "$0")/../lib/common.sh"
 SONAR_DIR="$QUALITY_ROOT/sonarqube"
 load_env_file "$SONAR_DIR/.env"
+. "$SONAR_DIR/scope.sh"
 
 SONAR_HOST_URL=${SONAR_HOST_URL:-http://localhost:${SONAR_HOST_PORT:-9000}}
 SONAR_ADMIN_PASSWORD=${SONAR_ADMIN_PASSWORD:-}
 SONAR_COVERAGE_MIN=${SONAR_COVERAGE_MIN:-90}
+SONAR_NEW_CODE_DAYS=${SONAR_NEW_CODE_DAYS:-30}
 TOKEN_FILE="$SONAR_DIR/.token"
 GATE_NAME=${SONAR_GATE_NAME:-Olympus}
 WITH_GATE=1 DEFAULT_GATE=0 ROTATE=0 TIMEOUT=600
@@ -26,7 +32,7 @@ while [ $# -gt 0 ]; do
     --default-gate) DEFAULT_GATE=1 ;;
     --rotate-token) ROTATE=1 ;;
     --timeout) TIMEOUT=$2; shift ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) err "unknown option $1"; exit 2 ;;
   esac
   shift
@@ -82,6 +88,36 @@ for entry in "${PROJECTS[@]}"; do
   fi
 done
 
+step "Project settings (analysis scope, new-code period)"
+frontend_prop() { sed -n "s/^$1=//p" "$ROOT/frontend/sonar-project.properties" | tail -n 1; }
+set_multi() { # set_multi <project-key> <setting> <comma-separated values>
+  local key=$1 setting=$2 list=$3 v args=()
+  [ -n "$list" ] || return 0
+  IFS=',' read -r -a values <<<"$list"
+  for v in "${values[@]}"; do args+=(--data-urlencode "values=$v"); done
+  code=$(api POST /api/settings/set --data-urlencode "component=$key" --data-urlencode "key=$setting" "${args[@]}")
+  case "$code" in 200|204) info "$key $setting (${#values[@]} patterns)" ;; *) warn "$key $setting (HTTP $code: $(head -c 200 "$BODY"))" ;; esac
+}
+for entry in "${PROJECTS[@]}"; do
+  key=${entry%%:*}
+  if [ "$key" = olympus-frontend ]; then
+    set_multi "$key" sonar.exclusions "$(frontend_prop sonar.exclusions)"
+    set_multi "$key" sonar.coverage.exclusions "$(frontend_prop sonar.coverage.exclusions)"
+    set_multi "$key" sonar.cpd.exclusions "$(frontend_prop sonar.cpd.exclusions)"
+  else
+    set_multi "$key" sonar.exclusions "$SONAR_JAVA_EXCLUSIONS"
+    set_multi "$key" sonar.coverage.exclusions "$SONAR_JAVA_COVERAGE_EXCLUSIONS"
+  fi
+  api GET "/api/new_code_periods/show?project=$key" >/dev/null
+  if [ "$(jq -r '.inherited // true' "$BODY")" = true ]; then
+    code=$(api POST /api/new_code_periods/set --data-urlencode "project=$key" \
+      --data-urlencode type=NUMBER_OF_DAYS --data-urlencode "value=$SONAR_NEW_CODE_DAYS")
+    case "$code" in 200|204) info "$key new code = last $SONAR_NEW_CODE_DAYS days" ;; *) warn "$key new code period (HTTP $code: $(head -c 200 "$BODY"))" ;; esac
+  else
+    info "$key new code period already set ($(jq -r '.type + " " + (.value // "")' "$BODY")) — kept"
+  fi
+done
+
 step "Analysis token"
 token_valid() {
   [ -s "$TOKEN_FILE" ] || return 1
@@ -105,7 +141,10 @@ if [ "$WITH_GATE" = 1 ]; then
     api GET "/api/qualitygates/show?name=$(jq -rn --arg n "$GATE_NAME" '$n|@uri')" >/dev/null
     info "created"
   fi
-  existing=$(jq -r '[.conditions[]?.metric]|join(" ")' "$BODY")
+  # A new gate already carries SonarQube's "Clean as You Code" conditions (e.g. new_coverage < 80): conditions on
+  # the same metric are aligned to the values below instead of being skipped.
+  GATE_JSON=$(cat "$BODY")
+  existing=$(jq -r '[.conditions[]?.metric]|join(" ")' <<<"$GATE_JSON")
   # metric|op|error, alternatives separated by "/" (standard-mode metric first, MQR-mode metric as fallback).
   CONDITIONS=(
     "new_coverage|LT|$SONAR_COVERAGE_MIN"
@@ -121,7 +160,20 @@ if [ "$WITH_GATE" = 1 ]; then
     IFS='/' read -r -a alternatives <<<"$spec"
     for alt in "${alternatives[@]}"; do
       IFS='|' read -r metric op error <<<"$alt"
-      if [[ " $existing " == *" $metric "* ]]; then info "condition $metric already present"; added=1; break; fi
+      if [[ " $existing " == *" $metric "* ]]; then
+        current=$(jq -c --arg m "$metric" '.conditions[]|select(.metric==$m)' <<<"$GATE_JSON" | head -n 1)
+        if [ "$(jq -r '.op + "|" + .error' <<<"$current")" = "$op|$error" ]; then
+          info "condition $metric $op $error already present"
+        else
+          code=$(api POST /api/qualitygates/update_condition --data-urlencode "id=$(jq -r .id <<<"$current")" \
+            --data-urlencode "metric=$metric" --data-urlencode "op=$op" --data-urlencode "error=$error")
+          case "$code" in
+            200|204) info "condition $metric updated $(jq -r '.op + " " + .error' <<<"$current") -> $op $error" ;;
+            *) warn "update condition $metric (HTTP $code: $(head -c 200 "$BODY"))" ;;
+          esac
+        fi
+        added=1; break
+      fi
       code=$(api POST /api/qualitygates/create_condition --data-urlencode "gateName=$GATE_NAME" \
         --data-urlencode "metric=$metric" --data-urlencode "op=$op" --data-urlencode "error=$error")
       if [ "$code" = 200 ]; then info "condition $metric $op $error"; added=1; break; fi

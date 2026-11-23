@@ -66,6 +66,11 @@ public class ManifestClient {
         if (manifest == null || isBlank(manifest.key()) || isBlank(manifest.name())) {
             throw badGateway("Module manifest at " + url + " must declare at least 'key' and 'name'");
         }
+        String backupError = manifest.backupPathError();
+        if (backupError != null) {
+            throw badGateway("Module manifest at " + url + " declares the backup capability with invalid paths: "
+                    + backupError);
+        }
         return manifest;
     }
 

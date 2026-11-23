@@ -73,7 +73,9 @@ class RootSeederTest {
                 .containsExactly(RootSeeder.ROOT_GROUP, RootSeeder.ADMINISTRATORS, RootSeeder.USERS);
         assertThat(saved.getAllValues().get(0).isRoot()).isTrue();
         assertThat(saved.getAllValues().get(1).getPermissions())
-                .containsExactlyInAnyOrderElementsOf(Arrays.stream(CorePermission.values()).map(Enum::name).toList());
+                .containsExactlyInAnyOrderElementsOf(Arrays.stream(CorePermission.values())
+                        .filter(p -> !p.platformLevel()).map(Enum::name).toList())
+                .doesNotContain(CorePermission.BACKUP_EXPORT.name(), CorePermission.BACKUP_IMPORT.name());
         ArgumentCaptor<AppUser> root = ArgumentCaptor.forClass(AppUser.class);
         verify(users).save(root.capture());
         assertThat(root.getValue().getUsername()).isEqualTo(RootSeeder.ROOT_USER);
@@ -110,7 +112,8 @@ class RootSeederTest {
         verify(tenants, never()).save(any());
         assertThat(rootGroup.isRoot()).isTrue();
         assertThat(rootGroup.isSystemGroup()).isTrue();
-        assertThat(admins.getPermissions()).hasSize(CorePermission.values().length);
+        assertThat(admins.getPermissions())
+                .hasSize((int) Arrays.stream(CorePermission.values()).filter(p -> !p.platformLevel()).count());
         assertThat(rootUser.isSystemUser()).isTrue();
         assertThat(rootUser.getGroups()).contains(rootGroup);
         assertThat(rootUser.getPasswordHash()).isEqualTo("keep");
@@ -124,7 +127,8 @@ class RootSeederTest {
         rootGroup.setRoot(true);
         rootGroup.setSystemGroup(true);
         PermissionGroup admins = group(RootSeeder.ADMINISTRATORS,
-                Arrays.stream(CorePermission.values()).map(Enum::name).toArray(String[]::new));
+                Arrays.stream(CorePermission.values()).filter(p -> !p.platformLevel()).map(Enum::name)
+                        .toArray(String[]::new));
         AppUser rootUser = user(RootSeeder.ROOT_USER, existingTenant);
         rootUser.setSystemUser(true);
         rootUser.getGroups().add(rootGroup);

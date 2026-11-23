@@ -3,6 +3,7 @@ package net.bombonato.olympus.common.config;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -21,6 +22,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -28,6 +30,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
 
 import net.bombonato.olympus.common.security.InternalKeyFilter;
+import net.bombonato.olympus.common.security.OlympusClaims;
 import net.bombonato.olympus.common.security.OlympusJwtConverter;
 import net.bombonato.olympus.common.security.PermissionChecker;
 
@@ -58,8 +61,10 @@ public class OlympusSecurityAutoConfiguration {
         return decoder;
     }
 
+    /** Issuer + expiry, and never a service token minted for modules (claim {@code svc}). */
     public static OAuth2TokenValidator<Jwt> tokenValidator(String issuer) {
-        return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer));
+        return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),
+                new JwtClaimValidator<Object>(OlympusClaims.SERVICE, Objects::isNull));
     }
 
     @Bean
@@ -72,8 +77,10 @@ public class OlympusSecurityAutoConfiguration {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new InternalKeyFilter(props.getInternalKey()), AbstractPreAuthenticatedProcessingFilter.class)
                 .authorizeHttpRequests(a -> {
+                    // nosemgrep: olympus-permit-all-outside-public-paths -- ALWAYS_PUBLIC (health/manifest/JWKS) + the service's explicit publicPaths only.
                     a.requestMatchers(open.toArray(String[]::new)).permitAll();
                     if (!props.getPublicGetPaths().isEmpty()) {
+                        // nosemgrep: olympus-permit-all-outside-public-paths -- GET-only public paths declared by the service (e.g. public branding).
                         a.requestMatchers(HttpMethod.GET, props.getPublicGetPaths().toArray(String[]::new)).permitAll();
                     }
                     a.anyRequest().authenticated();

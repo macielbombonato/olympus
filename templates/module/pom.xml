@@ -15,36 +15,70 @@
     <artifactId>example-module</artifactId>
     <version>1.0.0</version>
     <name>Olympus :: Example Module</name>
-    <description>Standalone demo plugin: tenant-scoped tasks in its own PostgreSQL, built on olympus-module-sdk</description>
+    <description>Plugin independente Olympus: tarefas isoladas por tenant com PostgreSQL próprio e olympus-module-sdk</description>
 
     <properties>
         <java.version>21</java.version>
-        <olympus-module-sdk.version>1.0.0</olympus-module-sdk.version>
-        <!-- Same quality gates as the Olympus platform (quality/README.md in the Olympus repo). -->
+        <!-- Security overrides of the versions managed by Spring Boot 3.5.16 (OSV advisories, quality/security/osv-scanner.toml).
+             Remove each line once the Boot BOM catches up; `quality/battery` (osv-maven) reports when it is safe to. -->
+        <tomcat.version>10.1.62</tomcat.version>
+        <netty.version>4.1.137.Final</netty.version>
+        <jackson-bom.version>2.21.7</jackson-bom.version>
+        <postgresql.version>42.7.12</postgresql.version>
+        <log4j2.version>2.25.5</log4j2.version>
+        <bouncycastle.version>1.85</bouncycastle.version>
+        <!-- Padrão `latest`: sempre consome o último commit do SDK na main (ADR 0011).
+             Para fixar uma versão imutável publicada: -Dolympus.sdk.version=1.2.3 ou altere aqui. -->
+        <olympus.sdk.version>latest</olympus.sdk.version>
+        <olympus.sdk.repo>macielbombonato/olympus</olympus.sdk.repo>
+        <!-- Gates de qualidade idênticos aos da plataforma Olympus (quality/README.md). -->
         <jacoco.version>0.8.13</jacoco.version>
         <coverage.line.minimum>0.90</coverage.line.minimum>
+        <coverage.branch.minimum>0.80</coverage.branch.minimum>
+        <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
+        <findsecbugs.version>1.14.0</findsecbugs.version>
+        <dependency-check.version>13.0.0</dependency-check.version>
+        <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
+        <checkstyle.version>14.4.0</checkstyle.version>
     </properties>
 
     <!--
-      Where olympus-module-sdk comes from (docs/adr/0009):
-        - local: `mvn -f <olympus>/platform/olympus-module-sdk/pom.xml install` (found in ~/.m2, no repository needed);
-        - CI / Docker without the Olympus sources: GitHub Packages below (needs a token in settings.xml, server id "olympus").
+      Origem do olympus-module-sdk (docs/adr/0011):
+        - CI / Docker / remoto: GitHub Packages abaixo (server id "github" em ~/.m2/settings.xml ou GITHUB_TOKEN).
+        - Offline / dev local na plataforma: `mvn -f <olympus>/platform/olympus-module-sdk/pom.xml install` no repo local.
     -->
     <repositories>
         <repository>
-            <id>olympus</id>
-            <url>https://maven.pkg.github.com/macielbombonato/olympus</url>
-            <releases><enabled>true</enabled></releases>
-            <snapshots><enabled>false</enabled></snapshots>
+            <id>github</id>
+            <name>GitHub Packages (Olympus SDK)</name>
+            <url>https://maven.pkg.github.com/${olympus.sdk.repo}</url>
+            <releases>
+                <enabled>true</enabled>
+                <updatePolicy>always</updatePolicy>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
         </repository>
     </repositories>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- Transitive and not managed by Spring Boot: pinned for the OSV advisories on 1.80.x. -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
-        <!-- Security (JWT, tenant, permissions), tenant-scoped JPA, Flyway + PostgreSQL, manifest, platform client. -->
+        <!-- Segurança (JWT/JWKS, tenant, permissões), JPA multi-tenant, Flyway + PostgreSQL, manifest, auditoria, testing. -->
         <dependency>
             <groupId>net.bombonato.olympus</groupId>
             <artifactId>olympus-module-sdk</artifactId>
-            <version>${olympus-module-sdk.version}</version>
+            <version>${olympus.sdk.version}</version>
         </dependency>
 
         <dependency>
@@ -57,13 +91,12 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Tests run the real Flyway migrations on H2 in PostgreSQL mode; production is PostgreSQL only. -->
+        <!-- Testes executam as migrations Flyway reais em H2 modo PostgreSQL; produção usa PostgreSQL. -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- WebMvc tests touch Mockito; the subclass maker does not need a JVM agent. -->
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-subclass</artifactId>
@@ -78,7 +111,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- Coverage gate: `mvn verify` fails below 90% line coverage (report: target/site/jacoco/). -->
+            <!-- Gate de cobertura: `mvn verify` falha abaixo de 90% linhas / 80% branches (target/site/jacoco/). -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -86,6 +119,8 @@
                 <configuration>
                     <excludes>
                         <exclude>**/*Application.class</exclude>
+                        <exclude>**/*Properties.class</exclude>
+                        <exclude>**/*Properties$*.class</exclude>
                     </excludes>
                 </configuration>
                 <executions>
@@ -112,6 +147,11 @@
                                             <value>COVEREDRATIO</value>
                                             <minimum>${coverage.line.minimum}</minimum>
                                         </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.branch.minimum}</minimum>
+                                        </limit>
                                     </limits>
                                 </rule>
                             </rules>
@@ -123,8 +163,9 @@
     </build>
 
     <!--
-      Same as the Olympus `security` profile: mvn -Psecurity verify
-      (SpotBugs + Find Security Bugs, OWASP Dependency-Check; NVD_API_KEY env optional; -Dsecurity.skip=true skips).
+      Perfis alinhados à plataforma Olympus:
+        mvn -Psecurity verify   → SpotBugs + FindSecBugs + OWASP Dependency-Check (-Dsecurity.skip=true pula)
+        mvn -Pquality verify    → Checkstyle informativo (target/checkstyle-result.xml)
     -->
     <profiles>
         <profile>
@@ -139,17 +180,19 @@
                     <plugin>
                         <groupId>com.github.spotbugs</groupId>
                         <artifactId>spotbugs-maven-plugin</artifactId>
-                        <version>4.10.5.0</version>
+                        <version>${spotbugs-maven-plugin.version}</version>
                         <configuration>
                             <effort>Max</effort>
                             <threshold>Medium</threshold>
-                            <includeFilterFile>${project.basedir}/security/spotbugs-include.xml</includeFilterFile>
-                            <excludeFilterFile>${project.basedir}/security/spotbugs-exclude.xml</excludeFilterFile>
+                            <xmlOutput>true</xmlOutput>
+                            <sarifOutput>true</sarifOutput>
+                            <includeFilterFile>${project.basedir}/quality/security/config/spotbugs-include.xml</includeFilterFile>
+                            <excludeFilterFile>${project.basedir}/quality/security/config/spotbugs-exclude.xml</excludeFilterFile>
                             <plugins>
                                 <plugin>
                                     <groupId>com.h3xstream.findsecbugs</groupId>
                                     <artifactId>findsecbugs-plugin</artifactId>
-                                    <version>1.14.0</version>
+                                    <version>${findsecbugs.version}</version>
                                 </plugin>
                             </plugins>
                         </configuration>
@@ -163,18 +206,63 @@
                     <plugin>
                         <groupId>org.owasp</groupId>
                         <artifactId>dependency-check-maven</artifactId>
-                        <version>13.0.0</version>
+                        <version>${dependency-check.version}</version>
                         <configuration>
                             <failBuildOnCVSS>7</failBuildOnCVSS>
                             <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
                             <suppressionFiles>
-                                <suppressionFile>${project.basedir}/security/dependency-check-suppressions.xml</suppressionFile>
+                                <suppressionFile>${project.basedir}/quality/security/config/dependency-check-suppressions.xml</suppressionFile>
                             </suppressionFiles>
+                            <formats>
+                                <format>HTML</format>
+                                <format>JSON</format>
+                                <format>SARIF</format>
+                            </formats>
+                            <outputDirectory>${project.basedir}/quality/reports/dependency-check</outputDirectory>
                             <skipTestScope>true</skipTestScope>
+                            <nodeAnalyzerEnabled>false</nodeAnalyzerEnabled>
+                            <nodeAuditAnalyzerEnabled>false</nodeAuditAnalyzerEnabled>
+                            <retireJsAnalyzerEnabled>false</retireJsAnalyzerEnabled>
                             <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
+                            <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
                         </configuration>
                         <executions>
                             <execution>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <profile>
+            <id>quality</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-checkstyle-plugin</artifactId>
+                        <version>${checkstyle-plugin.version}</version>
+                        <configuration>
+                            <configLocation>${project.basedir}/quality/checkstyle/checkstyle.xml</configLocation>
+                            <consoleOutput>false</consoleOutput>
+                            <failOnViolation>false</failOnViolation>
+                            <failsOnError>false</failsOnError>
+                            <violationSeverity>error</violationSeverity>
+                            <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                        </configuration>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.puppycrawl.tools</groupId>
+                                <artifactId>checkstyle</artifactId>
+                                <version>${checkstyle.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>checkstyle-report</id>
                                 <phase>verify</phase>
                                 <goals><goal>check</goal></goals>
                             </execution>

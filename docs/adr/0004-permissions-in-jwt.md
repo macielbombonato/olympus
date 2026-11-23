@@ -1,49 +1,31 @@
-# ADR 0004 — Effective permissions embedded in the access token
+# ADR 0004 — Permissões efetivas embarcadas no JWT de acesso
 
-- Status: accepted
+- **Status:** aceita
 
-## Context
+## Contexto
 
-Permissions can be granted to groups **or** directly to users. The effective set is the union:
-direct grants plus grants from every *active* group the user belongs to. Membership in an active
-root group (or the user's own `root` flag) grants full bypass. Every service and every module must
-authorize requests. They need either the effective set itself or a way to ask for it.
+Permissões podem ser atribuídas a **grupos** ou **diretamente a usuários**. O conjunto efetivo é a união das permissões diretas com as permissões de todos os grupos **ativos** do usuário (ou bypass total via `root`). Todos os serviços da plataforma e módulos externos precisam autorizar requisições sem criar gargalo em chamadas remotas ao `auth-service`.
 
-## Decision
+## Decisão
 
-`auth-service` resolves the effective set (`PermissionResolver`) when it issues a token. It embeds
-the result in the RS256 access token:
+O `auth-service` calcula o conjunto efetivo (`PermissionResolver`) ao emitir o JWT de acesso e o embute no token RS256:
 
-| Claim | Meaning |
-|---|---|
-| `perms` | Effective permission keys (core + module permissions), sorted |
-| `root` | `true` for root users → bypasses every check |
-| `groups` | Active group names (informational) |
-| `tenant`, `tid` | Tenant key and id |
-| `sub`, `username`, `name`, `email`, `locale` | Identity |
-| `iss=olympus`, `aud=olympus`, `exp`, `iat`, `jti` | Standard |
+| Claim | Significado |
+| --- | --- |
+| `perms` | Lista ordenada de chaves efetivas de permissão (core + módulos) |
+| `root` | `true` para `rootuser` / `Root Group` (ignora verificação de permissões, nunca de tenant) |
+| `groups` | Nomes dos grupos ativos (informativo) |
+| `tenant`, `tid` | Chave e UUID do tenant da sessão |
+| `sub`, `username`, `name`, `email`, `locale` | Identidade do usuário |
+| `iss=olympus`, `aud=olympus`, `exp`, `iat`, `jti` | Claims padrão de validação |
 
-Services validate the token locally against the JWKS and check `@perm.has('X')`. `olympus-common`
-does this for platform services; modules can use any JWT library.
+## Alternativas e propagação
 
-## Alternatives
+- Consulta por requisição (introspecção) adicionaria latência e ponto único de falha para todo módulo; cache distribuído traria a mesma janela de atraso.
+- Com TTL curto do token de acesso (`OLYMPUS_ACCESS_TOKEN_TTL`, padrão 15 min) e refresh proativo no frontend, alterações de permissão propagam em minutos.
+- Alterações críticas (bloquear usuário, trocar senha, mover de tenant ou bloquear tenant) revogam imediatamente os refresh tokens.
 
-- **Lookup per request** (introspection or `/permissions?user=`):
-  - Pro: always fresh.
-  - Con: adds a network hop and a hard runtime dependency on auth for every call in every module.
-  - Con: needs caching, which reintroduces staleness anyway.
-- **Hybrid** (roles in the token, a lookup for fine-grained checks): more complex for module authors, for little gain at this scale.
+## Consequências
 
-## Propagation and staleness
-
-- Access tokens are short-lived (`OLYMPUS_ACCESS_TOKEN_TTL`, default 15 min). Every refresh re-resolves permissions, so grants and revocations take effect at the next refresh at the latest.
-- The UI refreshes proactively before expiry, so in practice changes appear within minutes.
-- Security-sensitive changes act immediately:
-  - Locking a user or changing their password revokes all of their refresh tokens.
-  - Locking a tenant blocks refresh for its users.
-- Token size grows with the number of permissions. Keys are short, and the expected size (tens of permissions) is far below header limits.
-
-## Consequences
-
-- Modules stay simple and stateless: validate the signature, read `perms`/`root`.
-- Escalation guard: a non-root user can only grant (to groups or users) permissions they hold themselves; `MODULE_MANAGE`/tenant administration stay with admins.
+- Módulos autorizam requisições de forma 100% stateless validando a assinatura via JWKS.
+- Trava contra escalação: usuários não-root só podem conceder permissões que já detêm.

@@ -1,84 +1,77 @@
-# Feature parity: Apolo → Olympus
+# Paridade funcional: Apolo → Olympus
 
-Inventory of [macielbombonato/apolo](https://github.com/macielbombonato/apolo) (Java 8 / Spring MVC
-API + AngularJS web, modules `apolo-api`, `apolo-core`, `apolo-core-custom`, `apolo-web`) and where
-each capability lives in Olympus.
+Inventário comparativo entre o projeto original [macielbombonato/apolo](https://github.com/macielbombonato/apolo) (Java 8 / Spring MVC + AngularJS) e a plataforma **Olympus**.
 
-Legend: ✅ ported · ➕ ported and extended · 🔁 replaced by an equivalent · ❌ not ported (see reasons)
+Legenda: ✅ migrado · ➕ migrado e evoluído · 🔁 substituído por equivalente moderno · ❌ não migrado (com justificativa)
 
-## Authentication and accounts
+---
 
-| Apolo | Olympus | Status |
-|---|---|---|
-| `POST /login` with session/`token` column on `User` | `POST /api/auth/auth/login` → RS256 access JWT + opaque refresh token | 🔁 |
-| Logout (`views/auth/logout.html`) | `POST /api/auth/auth/logout` revokes the refresh-token family | ➕ |
-| Password stored with Spring Security encoder | BCrypt (strength 12) | ✅ |
-| Forgot password (`resetPasswordToken`, `resetPasswordSentAt`, `forgot-password.html`) | `POST /auth/password/forgot` + `/auth/password/reset`, hashed single-use token with expiry, e-mail link (logged when no SMTP) | ✅ |
-| Sign-in statistics (`signInCount`, `currentSignInAt/Ip`, `lastSignInAt/Ip`) | Same fields on `app_user`, shown on dashboard and profile | ✅ |
-| Install wizard (`InstallController`, `install/new.html`) creating the first admin | `RootSeeder`: on first boot creates the default tenant, `Root Group`, `rootuser` (password from `OLYMPUS_ROOT_PASSWORD`) plus `Administrators` and `Users` groups | 🔁 |
-| `ADMIN` permission / `UserStatus.ADMIN` (non-changeable super user) | `root` flag on the user and on `Root Group` → `root` JWT claim; bypasses every check; root users cannot be locked/deleted | 🔁 |
-| `/me` page (`views/user/me.html`) | `/profile`: name, e-mail, mobile, language, avatar, change password, custom fields | ✅ |
-| — | Access/refresh rotation with reuse detection, JWKS endpoint, `switch-tenant` | ➕ |
-
-## Users, permission groups, permissions
+## Autenticação e contas
 
 | Apolo | Olympus | Status |
-|---|---|---|
-| User CRUD + list-all (`UserController`, `views/user/*`) | `/api/auth/users` (paged, search, `allTenants` with `USER_VIEW_ALL_DATA`), UI list/view/create/edit | ✅ |
-| Lock / unlock user (`PATCH {id}/lock|unlock`) | Same verbs; `USER_LOCK` permission | ✅ |
-| User picture upload (`POST {id}/picture`, avatar fields) | Core file storage (`/api/core/files`) + `avatarFileId` on the user | 🔁 |
-| `UserStatus` ACTIVE/LOCKED | `RecordStatus` ACTIVE/LOCKED on users, groups and tenants | ✅ |
-| Permission groups CRUD (`PermissionGroupController`, `views/permissionGroup/*`) | `/api/auth/groups` + members list + lock/unlock; UI with grouped permission picker | ✅ |
-| Permissions only via groups | Groups **and** direct user grants; effective = union (see ADR 0004) | ➕ |
-| `Permission` enum: `TENANT_*`, `USER_*`, `USER_VIEW_ALL_DATA`, `USER_MANAGER`, `PERMISSION_GROUP_*` | `CorePermission`: `TENANT_*`, `TENANT_MANAGER`, `USER_*`, `USER_LOCK`, `USER_VIEW_ALL_DATA`, `GROUP_*`, `MODULE_*`, `AUDIT_LIST`, `CUSTOM_FIELD_MANAGE`, `FILE_UPLOAD` | ✅ renamed (`PERMISSION_GROUP_*` → `GROUP_*`; `USER_MANAGER` split into `USER_EDIT`/`USER_LOCK`) |
-| `StaticController` (`/static/permission`, `/user-status`, `/status`) | `/api/registry/permissions` (core + every module's permissions) and enums in the UI | 🔁 |
-| — | Privilege-escalation guard: non-root users can only grant permissions they hold | ➕ |
-| — | Module-declared permissions assignable to groups/users | ➕ |
+| --- | --- | --- |
+| `POST /login` com sessão/coluna `token` em `User` | `POST /api/auth/auth/login` → JWT RS256 de acesso + refresh token opaco | 🔁 |
+| Logout | `POST /api/auth/auth/logout` revoga toda a família do refresh token | ➕ |
+| Senha com Spring Security encoder | BCrypt (força 12) + rate limit por usuário+IP (429 + `Retry-After`) | ➕ |
+| Esqueci minha senha (`forgot-password`) | `POST /auth/password/forgot` + `/reset`, token único com hash e expiração (envia e-mail ou registra no log sem SMTP) | ✅ |
+| Estatísticas de login (`signInCount`, IPs/datas) | Mesmos campos em `app_user`, exibidos no dashboard e perfil | ✅ |
+| Wizard de instalação inicial | `RootSeeder`: cria tenant padrão, `Root Group`, `rootuser` (`OLYMPUS_ROOT_PASSWORD`), `Administrators` e `Users` | 🔁 |
+| Permissão `ADMIN` / `UserStatus.ADMIN` | Flag `root` no usuário e em `Root Group` → claim `root` no JWT (ignora permissões, nunca tenant) | 🔁 |
+| Página `/me` | `/profile`: dados pessoais, avatar, idioma, senha, campos customizados e auto-movimentação de tenant | ➕ |
+| — | Rotação de refresh token com detecção de reuso, JWKS público e `switch-tenant` | ➕ |
 
-## Tenants (multi-tenancy)
+---
 
-| Apolo | Olympus | Status |
-|---|---|---|
-| Tenant CRUD (`url`, `name`, `theme`, `status`) | `/api/auth/tenants` (`key`, `name`, `appName`, `paletteId`, `iconId`, `status`), lock/unlock | ✅ |
-| `changeTenant/{id}` (`TENANT_MANAGER`) | `POST /auth/switch-tenant` issues new tokens for the target tenant | ✅ |
-| URL-prefixed tenant routes (`/{tenant-url}/user`) | Tenant comes from the JWT (`tenant`/`tid` claims); optional tenant on login | 🔁 |
-| Per-tenant theme | Tenant branding = `appName` + `paletteId` + `iconId` (see [branding.md](branding.md)); public `/tenants/public/branding?tenant={key}` brands the login page | ✅ |
-| Per-tenant SMTP (`emailFrom`, `smtpHost/Port`, `useTLS`, `emailUseTenantConfig`, `sendAuthEmail`) | Same fields; SMTP password encrypted with AES-GCM (`OLYMPUS_ENCRYPTION_KEY`) | ✅ |
-| Google AdSense per tenant (`showAds`, ad client, **3** ad slots) | `showAds`, `adClient`, **1** `adSlot`; `AdSlot` component renders only when enabled | ✅ (one slot; see below) |
-| Google Analytics per tenant | `analyticsId`; loaded by the UI only when set | ✅ |
-
-## Platform services
+## Usuários, grupos e permissões
 
 | Apolo | Olympus | Status |
-|---|---|---|
-| Audit trail (`AuditLog`, JPA `AuditListener`: entity, id, INSERT/UPDATE/DELETE, user, date) | `core-service` audit store; every service publishes events (`AuditPublisher`) incl. LOGIN/LOGOUT; `/audit` UI with filters | ➕ |
-| File upload/download (`FileController`, `APOLO_UPLOADED_FILES`) | `core-service` files: metadata in DB, content on a volume (`OLYMPUS_FILES_DIR`), public or authenticated read, content-type allow-list, size limit | ✅ |
-| User custom fields (`UserCustomField`, options, `FieldType` TEXT/TEXT_AREA/SELECT/SELECT_MULTIPLE/RADIO, default value) | `core-service` custom fields: same types plus NUMBER/DATE/CHECKBOX, required flag, ordering, server-side option validation; rendered on user form and profile | ➕ |
-| Custom field `multiTenant` flag | Fields are always tenant-scoped | 🔁 |
-| E-mail via SMTP (`SmtpEmailService`) | `MailService` (Spring Mail) for password reset; logs the link when SMTP is not configured | ✅ |
-| Configuration through `APOLO_*` env variables | `OLYMPUS_*` env variables, `.env.example`, ConfigMaps/Secrets in k8s | ✅ |
-| `APOLO_SECRET_KEY` / `APOLO_IV_KEY` (AES-CBC) | `OLYMPUS_ENCRYPTION_KEY` (AES-256-GCM, random IV per value) | 🔁 |
-| Async executor (`SchedulerConfig`) | Virtual threads for async audit publishing | 🔁 |
+| --- | --- | --- |
+| CRUD de usuários + listar todos | `/api/auth/users` paginado, busca, `?allTenants=true` com `USER_VIEW_ALL_DATA` | ✅ |
+| Bloqueio/desbloqueio (`lock` / `unlock`) | `PATCH /users/{id}/lock` e `/unlock` (`USER_LOCK`) | ✅ |
+| Foto do usuário | Storage no `core-service` (`/api/core/files`) + `avatarFileId` | 🔁 |
+| `UserStatus` ACTIVE/LOCKED | `RecordStatus` ACTIVE/LOCKED em usuários, grupos e tenants | ✅ |
+| CRUD de grupos de permissão | `/api/auth/groups` + lista de membros + lock/unlock | ✅ |
+| Permissões apenas via grupos | Permissões por grupos **e** diretas no usuário (união efetiva; ADR 0004) | ➕ |
+| Enum `Permission` (`PERMISSION_GROUP_*`, `USER_MANAGER`) | `CorePermission` (`GROUP_*`, `USER_EDIT`/`USER_LOCK`, `MODULE_*`, `AUDIT_LIST`, `CUSTOM_FIELD_MANAGE`, `FILE_UPLOAD`) | ✅ |
+| `StaticController` | `GET /api/registry/permissions` (catálogo dinâmico core + módulos) | 🔁 |
+| — | Proteção contra escalação de privilégio (não-root só concede o que possui) | ➕ |
+| — | Permissões declaradas por módulos via manifest | ➕ |
 
-## User interface
+---
+
+## Multi-tenancy (Tenants)
 
 | Apolo | Olympus | Status |
-|---|---|---|
-| AngularJS + Bootstrap admin, responsive | React 19 + Vite + Mantine, responsive, collapsible sidebar, light/dark theme | 🔁 |
-| Home page | Dashboard: greeting with last sign-in, counters, recent activity, module health | ➕ |
-| Top navbar, sidebar, footer, pagination, flash messages | AppShell header/sidebar, paginated tables, notifications | ✅ |
-| Error pages 401/403/404/500 | Route guards + NotFound + error boundary | ✅ |
-| i18n `pt_BR` (+ `en_US`, `es_ES` in `Language`) | react-i18next: English (default) and pt-BR, language switcher, per-user locale, module namespaces | ✅ (see Spanish below) |
-| — | Module registry admin, dynamic module menu and iframe host | ➕ |
+| --- | --- | --- |
+| CRUD de tenants (`url`, `name`, `theme`, `status`) | `/api/auth/tenants` (`key`, `name`, `appName`, `paletteId`, `iconId`, `status`), lock/unlock | ✅ |
+| Troca de tenant (`changeTenant`) | `POST /auth/switch-tenant` (`TENANT_MANAGER`) e movimentação de tenant para usuários (`MOVE_TENANT`) | ➕ |
+| Rotas com prefixo de tenant na URL | Tenant carregado no JWT (`tenant`/`tid`) | 🔁 |
+| Tema por tenant | Branding por tenant (`appName`, 8 paletas claro/escuro, 24 ícones, favicon dinâmico e endpoint público pré-login) | ➕ |
+| SMTP por tenant | Mesmos campos com senha criptografada via AES-256-GCM (`OLYMPUS_ENCRYPTION_KEY`) | ✅ |
+| AdSense / Analytics por tenant | `showAds`, `adClient`, `adSlot` e `analyticsId` | ✅ |
 
-## Not ported, and why
+---
 
-| Apolo feature | Reason |
-|---|---|
-| **Mandrill e-mail provider** (`MandrillEmailService`, `EmailStatusReport`) | Mandrill is a paid Mailchimp add-on and its API client is unmaintained. SMTP covers the same use (Mandrill itself speaks SMTP); a provider-specific integration fits better as a module. |
-| **Spanish (`es_ES`)** | The original shipped only `pt_BR.json` translations in the web app; `es_ES` existed only as an enum value. Olympus ships complete `en` + `pt-BR`; adding `es` is a resource bundle, documented in the frontend README. |
-| **Facebook app config** (`APOLO_FACEBOOK_APP_ID/SECRET`) | Read from the environment (and logged, secret included) at startup, but not used by any login flow in the original. Social login would be a new feature, out of scope. |
-| **Ad slots two and three** | One configurable slot covers the layout; more slots are a UI-only change. |
-| **Video converter / PDF image extractor paths** (README env vars) | Not referenced by the Java code base; documentation leftovers. |
-| **Tomcat deploy scripts** (`deploy.sh`, `travis.sh`, Apache config) | Replaced by Docker images, Docker Compose and Kustomize manifests. |
-| **Session `token` / `sessionId` columns, "remember me"** | Superseded by stateless JWTs and refresh tokens. |
+## Serviços de plataforma e interface
+
+| Apolo | Olympus | Status |
+| --- | --- | --- |
+| Auditoria (`AuditLog`) | `core-service` com publicação assíncrona (`HttpAuditPublisher`) + tela `/audit` com filtros | ➕ |
+| Upload/download de arquivos | `core-service` `/files` com allow-list de content-type, volume persistente e leitura pública/autenticada | ✅ |
+| Campos customizados de usuário | `core-service` `/custom-fields` (incl. `NUMBER`, `DATE`, `CHECKBOX`, obrigatório, ordem e validação server-side) | ➕ |
+| AngularJS + Bootstrap | React 19 + Vite 8 + TypeScript + Mantine 9 (claro/escuro, barra retrátil) | 🔁 |
+| i18n (`pt_BR`) | `react-i18next`: `en` (padrão) e `pt-BR` com cobertura total + namespaces dinâmicos de módulos | ✅ |
+| — | Registro de módulos em runtime, saúde periódica e hospedagem por iframe | ➕ |
+
+---
+
+## Recursos não migrados e justificativas
+
+| Recurso do Apolo | Motivo |
+| --- | --- |
+| **Provedor Mandrill** | Serviço descontinuado/pago; SMTP padrão cobre o caso (ou pode ser criado como módulo específico) |
+| **Espanhol (`es_ES`)** | O Apolo continha apenas o valor no enum sem traduções completas; o Olympus entrega `en` e `pt-BR` completos (adicionar `es` é documentado em `frontend/README.md`) |
+| **Configuração Facebook OAuth** | Existia apenas leitura de variáveis sem fluxo funcional; login social fica fora do escopo inicial |
+| **Slots extras de AdSense (2 e 3)** | Um slot configurável atende ao layout atual |
+| **Scripts legados de Tomcat/Travis** | Substituídos por containers Docker, Compose v2, Kustomize e GitHub Actions |
+| **Colunas `sessionId` / `remember me`** | Substituídos por JWT de curta duração + refresh tokens com rotação |

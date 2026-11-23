@@ -21,10 +21,15 @@
     "audit": "Auditoria",
     "platform": "Plataforma",
     "modules": "Módulos",
+    "settings": "Configurações",
     "collapse": "Recolher menu lateral",
     "expand": "Expandir menu lateral",
     "openMenu": "Abrir navegação",
     "closeMenu": "Fechar navegação"
+  },
+  "settings": {
+    "title": "Configurações",
+    "description": "Configurações de administração de toda a plataforma."
   },
   "actions": {
     "label": "Ações",

@@ -16,7 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
-import net.bombonato.olympus.sdk.tenant.TenantTestSupport;
+import net.bombonato.olympus.sdk.testing.TenantTestSupport;
 
 class PrincipalClaimsTest {
 
@@ -75,9 +75,17 @@ class PrincipalClaimsTest {
                 Set.of("A", "B"), List.of("G"), "en");
         assertThat(user.hasAll(List.of("A", "B"))).isTrue();
         assertThat(user.hasAll(List.of("A", "C"))).isFalse();
+        assertThat(user.hasAny(List.of("Z", "A"))).isTrue();
+        assertThat(user.hasAny(List.of("Z", "Y"))).isFalse();
+        assertThat(user.hasAny((java.util.Collection<String>) null)).isFalse();
+        assertThat(user.hasAny("Z", "B")).isTrue();
+        assertThat(user.hasAny((String[]) null)).isFalse();
+
         OlympusPrincipal root = new OlympusPrincipal(UUID.randomUUID(), "r", null, null, TENANT, "t", true,
                 null, null, null);
         assertThat(root.hasAll(List.of("ANY"))).isTrue();
+        assertThat(root.hasAny("ANY")).isTrue();
+        assertThat(root.hasAny(List.of("ANY"))).isTrue();
     }
 
     @Test
@@ -86,6 +94,9 @@ class PrincipalClaimsTest {
         assertThat(perm.has("A")).isFalse();
         assertThat(perm.any("A")).isFalse();
         assertThat(perm.root()).isFalse();
+        assertThat(CurrentUser.has("A")).isFalse();
+        assertThat(CurrentUser.hasAny("A")).isFalse();
+        assertThat(CurrentUser.isRoot()).isFalse();
         assertThatThrownBy(CurrentUser::get).isInstanceOf(IllegalStateException.class);
 
         OlympusPrincipal user = new OlympusPrincipal(UUID.randomUUID(), "u", null, null, TENANT, "t", false,
@@ -99,6 +110,9 @@ class PrincipalClaimsTest {
             assertThat(perm.any("B", "A")).isTrue();
             assertThat(perm.any("B", "C")).isFalse();
             assertThat(perm.root()).isFalse();
+            assertThat(CurrentUser.has("A")).isTrue();
+            assertThat(CurrentUser.hasAny("B", "A")).isTrue();
+            assertThat(CurrentUser.isRoot()).isFalse();
             assertThat(CurrentUser.get()).isEqualTo(user);
         });
         assertThat(CurrentUser.token()).contains("tok");

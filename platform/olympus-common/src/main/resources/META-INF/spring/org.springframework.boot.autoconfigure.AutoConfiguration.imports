@@ -1,2 +1,3 @@
 net.bombonato.olympus.common.config.OlympusCommonAutoConfiguration
 net.bombonato.olympus.common.config.OlympusSecurityAutoConfiguration
+net.bombonato.olympus.common.backup.BackupAutoConfiguration

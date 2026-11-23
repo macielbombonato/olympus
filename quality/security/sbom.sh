@@ -43,6 +43,6 @@ else
   err "Docker daemon not reachable: npm and image SBOMs skipped"; ERROR=1
 fi
 
-ls -1 "$OUT"/*.cdx.json 2>/dev/null | sed 's/^/    /' || true
+for f in "$OUT"/*.cdx.json; do [ -e "$f" ] && printf '    %s\n' "$f"; done || true
 [ "$ERROR" = 0 ] || finish sbom "?" "$OUT" 2
 finish sbom 0 "$OUT"

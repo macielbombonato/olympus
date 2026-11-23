@@ -11,7 +11,7 @@ import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.security.access.AccessDeniedException;
 
-import net.bombonato.olympus.sdk.tenant.TenantTestSupport;
+import net.bombonato.olympus.sdk.testing.TenantTestSupport;
 
 class RequiresPermissionInterceptorTest {
 
@@ -21,6 +21,11 @@ class RequiresPermissionInterceptorTest {
         @RequiresPermission({"DEMO_READ", "DEMO_WRITE"})
         public String write() {
             return "written";
+        }
+
+        @RequiresPermission(value = {"DEMO_READ", "DEMO_ADMIN"}, any = true)
+        public String readOrAdmin() {
+            return "ok";
         }
 
         public String open() {
@@ -70,5 +75,17 @@ class RequiresPermissionInterceptorTest {
         ReadOnlyService service = proxy(new ReadOnlyService());
         assertThatThrownBy(service::read).isInstanceOf(AccessDeniedException.class);
         TenantTestSupport.asUser(user(false, "DEMO_READ"), () -> assertThat(service.read()).isEqualTo("read"));
+    }
+
+    @Test
+    void anyAllowsHoldingAtLeastOneListedPermission() {
+        Service service = proxy(new Service());
+        assertThatThrownBy(service::readOrAdmin).isInstanceOf(AccessDeniedException.class);
+        TenantTestSupport.asUser(user(false, "OTHER"),
+                () -> assertThatThrownBy(service::readOrAdmin).isInstanceOf(AccessDeniedException.class));
+        TenantTestSupport.asUser(user(false, "DEMO_ADMIN"),
+                () -> assertThat(service.readOrAdmin()).isEqualTo("ok"));
+        TenantTestSupport.asUser(user(true),
+                () -> assertThat(service.readOrAdmin()).isEqualTo("ok"));
     }
 }

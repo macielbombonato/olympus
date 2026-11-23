@@ -1,200 +1,234 @@
-# Olympus API contract
+# Contrato de API do Olympus
 
-All browser traffic goes through **one origin**: the frontend nginx (`http://localhost:3000`) serves the SPA and
-proxies `/api/**` to the **gateway** (`gateway:8080`). The gateway routes by prefix:
+Todo tráfego de navegador passa por **uma única origem**: o nginx do `frontend` (`http://localhost:3000`) serve a SPA e faz proxy de `/api/**` para o **gateway** (`http://gateway:8080`, também acessível no host em `http://localhost:8088`).
 
-| Public prefix                  | Target service            | Rewritten to |
-|--------------------------------|---------------------------|--------------|
-| `/api/auth/**`                 | `auth-service:8081`       | `/**`        |
-| `/api/registry/**`             | `registry-service:8082`   | `/**`        |
-| `/api/core/**`                 | `core-service:8083`       | `/**`        |
-| `/api/modules/{routePrefix}/**`| module `baseUrl` (dynamic, from the registry) | `/**` |
+| Prefixo público | Serviço de destino | Caminho reescrito |
+| --- | --- | --- |
+| `/api/auth/**` | `auth-service:8081` | `/**` |
+| `/api/registry/**` | `registry-service:8082` | `/**` |
+| `/api/core/**` | `core-service:8083` | `/**` |
+| `/api/modules/{routePrefix}/**` | `baseUrl` do módulo (dinâmico via registry) | `/**` |
 
-Authentication: `Authorization: Bearer <accessToken>` (RS256 JWT). JWKS: `GET /api/auth/.well-known/jwks.json`.
+- **Autenticação:** `Authorization: Bearer <accessToken>` (JWT RS256). JWKS público: `GET /api/auth/.well-known/jwks.json`.
+- **Erros (RFC 7807 `application/problem+json`):** `{ "type", "title", "status", "detail", "instance" }` (+ `errors: { campo: mensagem }` opcional em `400`).
+- **Paginação (`PageResponse<T>`):** `{ "content": [...], "page": 0, "size": 20, "totalElements": 42, "totalPages": 3 }`. Endpoints paginados aceitam `?page=0&size=20&q=<busca>`.
+- **Timestamps:** strings UTC ISO-8601.
 
-Errors use RFC 7807 problem details: `{ "type", "title", "status", "detail", "instance" }` (+ optional `errors: {field: msg}` on 400).
-Pagination responses: `{ "content": [...], "page": 0, "size": 20, "totalElements": 42, "totalPages": 3 }`.
-Paged endpoints accept `?page=0&size=20&q=<search>`.
-Timestamps are ISO-8601 UTC strings.
+---
 
-## JWT access token claims
+## Claims do JWT de acesso
 
 ```json
 {
-  "iss": "olympus", "sub": "<userId uuid>", "aud": ["olympus"], "exp": 0, "iat": 0, "jti": "<uuid>",
-  "username": "rootuser", "name": "Root User", "email": "root@olympus.local",
-  "tenant": "default", "tid": "<tenant uuid>",
+  "iss": "olympus",
+  "sub": "<userId uuid>",
+  "aud": ["olympus"],
+  "exp": 0,
+  "iat": 0,
+  "jti": "<uuid>",
+  "username": "rootuser",
+  "name": "Root User",
+  "email": "root@olympus.local",
+  "tenant": "default",
+  "tid": "<tenant uuid>",
   "root": true,
   "perms": ["USER_LIST", "EXAMPLE_TASK_READ"],
   "groups": ["Root Group"],
-  "locale": "en"
+  "locale": "pt-BR"
 }
 ```
 
-`root: true` means the user bypasses every permission check (rootuser and members of a group flagged `root`).
-Effective permissions = union(direct user permissions, permissions of every ACTIVE group the user belongs to).
+- `root: true` ignora checagens de permissão (usuário `rootuser` ou membro de grupo marcado `root`), mas **nunca** ignora o isolamento de tenant (`tid`).
+- **Permissões efetivas** = união (permissões diretas do usuário + permissões de todos os grupos **ATIVOS** do usuário).
 
-## Auth service (`/api/auth`)
+---
 
-| Method | Path | Auth | Body / Notes | Response |
-|---|---|---|---|---|
-| POST | `/auth/login` | public | `{username, password, tenant?}` (tenant key optional; defaults to user's tenant) | `TokenResponse` |
-| POST | `/auth/refresh` | public | `{refreshToken}` — rotates: old token is invalid afterwards; reusing an old one revokes the whole session family | `TokenResponse` |
-| POST | `/auth/logout` | public | `{refreshToken}` — revokes the session family | 204 |
-| POST | `/auth/password/forgot` | public | `{email}` — always 202; sends reset e-mail (or logs link if no SMTP) | 202 |
-| POST | `/auth/password/reset` | public | `{token, newPassword}` | 204 |
-| POST | `/auth/session/reissue` | authenticated | none — new session in the caller's home tenant (after a self tenant move) | `TokenResponse` |
-| POST | `/auth/switch-tenant` | `TENANT_MANAGER` | `{tenantId}` | `TokenResponse` |
-| GET  | `/me` | any | — | `Me` |
-| PUT  | `/me` | any | `{name, email, mobile, locale, avatarFileId, tenantId?}` | `Me` |
-| POST | `/me/password` | any | `{currentPassword, newPassword}` | 204 |
-| GET  | `/.well-known/jwks.json` | public | — | JWKS |
-| GET  | `/tenants/public/branding[?tenant={key}]` | public | branding for the login page (default tenant without `tenant`; 404 unknown/locked) | `Branding` |
+## `auth-service` (`/api/auth`)
 
-`TokenResponse` = `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn (seconds), user: Me }`
+| Método | Caminho | Autorização | Corpo / Notas | Resposta |
+| --- | --- | --- | --- | --- |
+| `POST` | `/auth/login` | público | `{ username, password, tenant? }` | `TokenResponse` |
+| `POST` | `/auth/refresh` | público | `{ refreshToken }` — rotaciona o token; reutilizar um antigo revoga toda a família da sessão (`401`) | `TokenResponse` |
+| `POST` | `/auth/logout` | público | `{ refreshToken }` — revoga a família da sessão | `204` |
+| `POST` | `/auth/password/forgot` | público | `{ email }` — sempre `202` (envia e-mail ou registra link no log sem SMTP) | `202` |
+| `POST` | `/auth/password/reset` | público | `{ token, newPassword }` | `204` |
+| `POST` | `/auth/session/reissue` | autenticado | sem corpo — emite nova sessão no tenant atual após auto-movimentação de tenant | `TokenResponse` |
+| `POST` | `/auth/switch-tenant` | `TENANT_MANAGER` | `{ tenantId }` | `TokenResponse` |
+| `GET` | `/me` | qualquer autenticado | — | `Me` |
+| `PUT` | `/me` | qualquer autenticado | `{ name, email, mobile, locale, avatarFileId, tenantId? }` | `Me` |
+| `POST` | `/me/password` | qualquer autenticado | `{ currentPassword, newPassword }` | `204` |
+| `GET` | `/.well-known/jwks.json` | público | chaves públicas RSA para validação de JWT | JWKS |
+| `GET` | `/tenants/public/branding[?tenant={key}]` | público | branding para tela de login (`404` se desconhecido/bloqueado) | `Branding` |
 
-`Me` = `{ id, username, name, email, mobile, locale, avatarFileId, root, permissions: string[], groups: [{id,name}], tenant: {id, key, name, appName, paletteId, iconId, showAds, adClient, adSlot, analyticsId}, signInCount, lastSignInAt, lastSignInIp }`
+`TokenResponse` = `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn, user: Me }`
 
-### Users — `/users`
-Permissions: list `USER_LIST`, get `USER_VIEW`, create `USER_CREATE`, update `USER_EDIT`, delete `USER_REMOVE`, lock/unlock `USER_LOCK`.
-Users are scoped to the caller's tenant unless the caller has `USER_VIEW_ALL_DATA` (then `?allTenants=true` is honoured).
+`Me` = `{ id, username, name, email, mobile, locale, avatarFileId, root, permissions, groups: [{id, name}], tenant: {id, key, name, appName, paletteId, iconId, showAds, adClient, adSlot, analyticsId}, signInCount, lastSignInAt, lastSignInIp }`
 
-| Method | Path | Body |
-|---|---|---|
-| GET | `/users?page&size&q&allTenants` | → `Page<User>` |
-| GET | `/users/{id}` | → `User` |
-| POST | `/users` | `{username, name, email, mobile?, password, locale?, groupIds: [], permissions: [], tenantId?}` → `User` |
-| PUT | `/users/{id}` | `{name, email, mobile?, locale?, groupIds, permissions, avatarFileId?, tenantId?}` → `User` (see *Moving a user to another tenant*) |
-| PUT | `/users/{id}/password` | `{newPassword}` → 204 (`USER_EDIT`) |
-| PATCH | `/users/{id}/lock` / `/users/{id}/unlock` | → `User` |
-| DELETE | `/users/{id}` | 204 (rootuser cannot be deleted/locked) |
+### Usuários — `/users`
 
-`User` = `{ id, username, name, email, mobile, locale, status: "ACTIVE"|"LOCKED", systemUser (true for rootuser), root, tenantId, tenantKey, tenantName, groupIds: [], groups: [{id,name}], permissions: [] (direct), effectivePermissions: [], avatarFileId, signInCount, currentSignInAt, currentSignInIp, lastSignInAt, lastSignInIp, createdAt, updatedAt }`
+Permissões: `USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`, `USER_LOCK`. Usuários são filtrados pelo tenant do chamador, exceto quando possui `USER_VIEW_ALL_DATA` (habilita `?allTenants=true`).
 
-#### Moving a user to another tenant
-`PUT /users/{id}` with a `tenantId` different from the user's current tenant moves the user. Omitted/`null`/same tenant = no move.
-- Caller must hold **`TENANT_LIST` and `TENANT_EDIT`** (root bypasses); otherwise `403` and nothing changes. Destination must exist (`404`) and be `ACTIVE` (`400`).
-- `rootuser` may be moved by root (another root caller, or rootuser from **My profile**). The account is not deleted and group membership is not changed by the move. A request that also changes rootuser's groups or direct permissions is still `403`. Callers who are not root still cannot edit rootuser.
-- The same move is available on `PUT /me` with an optional `tenantId` (profile). Omitted or unchanged = no move. Groups and direct permissions are not part of that body, so they stay. The returned `Me.tenant` is still the session tenant until the client reissues.
-- Groups and direct permissions are platform-wide (not tenant-scoped) and are kept. Every refresh token of the moved user is revoked (their access token expires on its normal TTL). Audited as `MOVE_TENANT` (`from`, `to`, `by`).
-- Users with `TENANT_MANAGER` only switch *their own* working tenant (`/auth/switch-tenant`); that is a different feature.
-- After moving **themselves**, the client calls `POST /auth/session/reissue` (authenticated, no extra permission): new tokens in the caller's current home tenant (`TokenResponse`, audited `SESSION_REISSUE`).
+| Método | Caminho | Corpo / Resposta |
+| --- | --- | --- |
+| `GET` | `/users?page&size&q&allTenants` | `PageResponse<User>` |
+| `GET` | `/users/{id}` | `User` |
+| `POST` | `/users` | `{ username, name, email, mobile?, password, locale?, groupIds, permissions, tenantId? }` → `User` |
+| `PUT` | `/users/{id}` | `{ name, email, mobile?, locale?, groupIds, permissions, avatarFileId?, tenantId? }` → `User` |
+| `PUT` | `/users/{id}/password` | `{ newPassword }` → `204` (`USER_EDIT`) |
+| `PATCH` | `/users/{id}/lock` / `/users/{id}/unlock` | `User` (`USER_LOCK`) |
+| `DELETE` | `/users/{id}` | `204` (`rootuser` não pode ser excluído nem bloqueado) |
 
-### Groups — `/groups`
-Permissions: `GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`.
+#### Movimentação de usuário entre tenants
 
-`Group` = `{ id, name, description, status: "ACTIVE"|"LOCKED", root (bool, read-only for "Root Group"), systemGroup, permissions: [], memberCount, createdAt, updatedAt }`
+Informar `tenantId` diferente do atual em `PUT /users/{id}` (ou em `PUT /me` no próprio perfil) move o usuário para o tenant de destino:
+- Em `PUT /users/{id}` exige **`TENANT_LIST` e `TENANT_EDIT`** (root ignora); destino precisa existir (`404`) e estar `ACTIVE` (`400`).
+- Grupos e permissões diretas são preservados; todos os refresh tokens do usuário movido são revogados e o evento é auditado como `MOVE_TENANT`.
+- Após mover a si próprio via `PUT /me`, o cliente chama `POST /auth/session/reissue` para obter novo token no novo tenant (`SESSION_REISSUE`).
 
-| Method | Path | Body |
-|---|---|---|
-| GET | `/groups?page&size&q` | → `Page<Group>` |
-| GET | `/groups/all` | → `Group[]` (for pickers) |
-| GET | `/groups/{id}` | → `Group` |
-| GET | `/groups/{id}/members` | → `User[]` (summary) |
-| POST | `/groups` | `{name, description, permissions}` |
-| PUT | `/groups/{id}` | `{name, description, permissions}` |
-| PATCH | `/groups/{id}/lock` / `/unlock` | |
-| DELETE | `/groups/{id}` | 204 (Root Group cannot be deleted) |
+### Grupos — `/groups`
+
+Permissões: `GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`.
+
+| Método | Caminho | Corpo / Resposta |
+| --- | --- | --- |
+| `GET` | `/groups?page&size&q` | `PageResponse<Group>` |
+| `GET` | `/groups/all` | `Group[]` |
+| `GET` | `/groups/{id}` | `Group` |
+| `GET` | `/groups/{id}/members` | `User[]` |
+| `POST` / `PUT` `/{id}` | `/groups` | `{ name, description, permissions }` |
+| `PATCH` | `/groups/{id}/lock` / `/unlock` | `Group` |
+| `DELETE` | `/groups/{id}` | `204` (`Root Group` é protegido) |
+
+> **Trava contra escalação de privilégios:** usuários não-root só podem conceder a grupos ou usuários permissões que eles próprios já possuem.
 
 ### Tenants — `/tenants`
-Permissions: `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`; switching requires `TENANT_MANAGER`.
 
-`Tenant` = `{ id, key, name, appName (1–40 chars, trimmed, no control characters; default "Olympus"), paletteId ("olympus"|"forest"|"sunset"|"slate"|"ocean"|"amber"|"violet"|"crimson"; default "olympus"), iconId (stable mark id, default "olympus"; catalog in [branding.md](branding.md); unknown id → 400 on write, read back as "olympus" if a stored value is no longer in the catalog), status: "ACTIVE"|"LOCKED", showAds, adClient, adSlot, analyticsId, sendAuthEmail, emailUseTenantConfig, emailFrom, smtpHost, smtpPort, smtpUsername, smtpPasswordSet (bool; password is write-only via `smtpPassword`), smtpTls, userCount, createdAt, updatedAt }`
+Permissões: `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`; troca de sessão: `TENANT_MANAGER`.
 
-| Method | Path |
-|---|---|
-| GET | `/tenants?page&size&q` → `Page<Tenant>` (administration: active and locked) ; `/tenants/all` → `Tenant[]` (**ACTIVE only**, for the move select and the header switcher) |
-| GET | `/tenants/{id}` |
-| POST | `/tenants` (body = Tenant fields + optional `smtpPassword`) |
-| PUT | `/tenants/{id}` |
-| PATCH | `/tenants/{id}/lock` / `/unlock` |
-| DELETE | `/tenants/{id}` (default tenant cannot be deleted) |
+| Método | Caminho | Notas |
+| --- | --- | --- |
+| `GET` | `/tenants?page&size&q` | Paginado (ativos e bloqueados — administração) |
+| `GET` | `/tenants/all` | `Tenant[]` **somente ATIVOS** (para seletores de perfil, edição e troca no cabeçalho) |
+| `GET` | `/tenants/{id}` | `Tenant` |
+| `POST` / `PUT` `/{id}` | `/tenants` | Campos de branding (`appName`, `paletteId`, `iconId`), SMTP (`smtpPassword` write-only), analytics/ads |
+| `PATCH` | `/tenants/{id}/lock` / `/unlock` | `Tenant` |
+| `DELETE` | `/tenants/{id}` | `204` (tenant `default` não pode ser excluído) |
 
-## Registry service (`/api/registry`)
+---
 
-`Module` = `{ id, key, name, description, version, baseUrl, routePrefix, healthPath, uiUrl, icon, enabled, healthStatus: "UP"|"DOWN"|"UNKNOWN", lastHealthCheckAt, lastHealthError, menuItems: MenuItem[], permissions: [{key, description}], publicPaths: string[], i18n: { [lang]: object }, createdAt, updatedAt }`
+## `registry-service` (`/api/registry`)
 
-`MenuItem` = `{ label, labelKey?, path, icon?, permission? }` (`labelKey` is resolved in the i18n namespace = module key)
+| Método | Caminho | Permissão | Notas |
+| --- | --- | --- | --- |
+| `GET` | `/modules` | `MODULE_LIST` | `Module[]` |
+| `GET` | `/modules/{id}` | `MODULE_LIST` | `Module` |
+| `POST` | `/modules/manifest-preview` | `MODULE_MANAGE` | `{ baseUrl }` → busca `{baseUrl}/.well-known/module-manifest` |
+| `POST` / `PUT` `/{id}` | `/modules` | `MODULE_MANAGE` | Se `importManifest: true`, preenche metadados direto do manifest |
+| `PATCH` | `/modules/{id}/enable` / `/disable` | `MODULE_MANAGE` | Habilita/desabilita módulo |
+| `POST` | `/modules/{id}/refresh-manifest` | `MODULE_MANAGE` | Relê permissões, menu e i18n do módulo |
+| `POST` | `/modules/{id}/health-check` | `MODULE_MANAGE` | Atualiza `healthStatus` (`UP`/`DOWN`) |
+| `DELETE` | `/modules/{id}` | `MODULE_MANAGE` | Remove registro e rota dinâmica |
+| `GET` | `/permissions` | qualquer autenticado | Catálogo completo (`core` + módulos) |
+| `GET` | `/ui/modules` | qualquer autenticado | Módulos ativos e menus filtrados pelas permissões do chamador + `i18n` |
+| `GET` | `/internal/routes` | `X-Internal-Key` | Consumido pelo gateway (bloqueado externamente com `404`) |
 
-| Method | Path | Permission | Notes |
-|---|---|---|---|
-| GET | `/modules` | `MODULE_LIST` | → `Module[]` |
-| GET | `/modules/{id}` | `MODULE_LIST` | |
-| POST | `/modules/manifest-preview` | `MODULE_MANAGE` | `{baseUrl}` → `Manifest` fetched from `{baseUrl}/.well-known/module-manifest` |
-| POST | `/modules` | `MODULE_MANAGE` | `{key, name, description, version, baseUrl, routePrefix, healthPath, uiUrl, icon, enabled, menuItems, permissions, publicPaths, i18n}` (all except key/name/baseUrl/routePrefix optional; if `importManifest: true` they are filled from the manifest) |
-| PUT | `/modules/{id}` | `MODULE_MANAGE` | same body |
-| PATCH | `/modules/{id}/enable` / `/disable` | `MODULE_MANAGE` | |
-| POST | `/modules/{id}/refresh-manifest` | `MODULE_MANAGE` | re-reads manifest (permissions, menu, i18n) |
-| POST | `/modules/{id}/health-check` | `MODULE_MANAGE` | → `Module` |
-| DELETE | `/modules/{id}` | `MODULE_MANAGE` | |
-| GET | `/permissions` | any authenticated | → `[{key, description, source: "core"|<moduleKey>, category}]` — full catalog for permission pickers |
-| GET | `/ui/modules` | any authenticated | → enabled modules with menu items filtered by caller permissions: `[{key, name, icon, routePrefix, uiUrl, menuItems, i18n}]` |
-| GET | `/internal/routes` | `X-Internal-Key` | used by the gateway |
-
-`Manifest` (served by every module at `GET /.well-known/module-manifest`):
+### Formato do Manifest (`GET /.well-known/module-manifest`)
 
 ```json
 {
-  "key": "example", "name": "Example Tasks", "version": "1.0.0", "description": "Demo plugin",
-  "routePrefix": "example", "healthPath": "/actuator/health",
+  "key": "example",
+  "name": "Example Tasks",
+  "version": "1.0.0",
+  "description": "Demo plugin",
+  "routePrefix": "example",
+  "healthPath": "/actuator/health",
   "ui": { "url": "/api/modules/example/ui/index.html", "icon": "checklist" },
-  "menu": [ { "label": "Tasks", "labelKey": "menu.tasks", "path": "tasks", "icon": "list-check", "permission": "EXAMPLE_TASK_READ" } ],
-  "permissions": [ { "key": "EXAMPLE_TASK_READ", "description": "Read tasks" } ],
-  "publicPaths": [ "/ui/**", "/.well-known/**", "/actuator/health" ],
-  "i18n": { "en": { "menu": { "tasks": "Tasks" } }, "pt-BR": { "menu": { "tasks": "Tarefas" } } }
+  "menu": [
+    { "label": "Tasks", "labelKey": "menu.tasks", "path": "tasks", "icon": "list-check", "permission": "EXAMPLE_TASK_READ" }
+  ],
+  "permissions": [
+    { "key": "EXAMPLE_TASK_READ", "description": "Read tasks" }
+  ],
+  "publicPaths": ["/ui/**", "/.well-known/**", "/actuator/health"],
+  "i18n": {
+    "en": { "menu": { "tasks": "Tasks" } },
+    "pt-BR": { "menu": { "tasks": "Tarefas" } }
+  }
 }
 ```
 
-Module permission keys must start with `<KEY_UPPERCASE>_` (the registry rejects others).
+Todas as permissões declaradas no manifest devem iniciar com `<KEY_MAIÚSCULA>_` (ex.: `BILLING_`).
 
-## Core service (`/api/core`)
+Campos opcionais do **contrato de backup** (ver [backup-restore.md §9](backup-restore.md#9-contrato-de-backup-para-módulos)):
+`"capabilities": ["backup"]` e/ou `"backup": { "exportPath": "/internal/olympus/backup/export", "importPath": "/internal/olympus/backup/import" }`
+(os caminhos precisam começar com `/internal/`).
 
-### Audit — `AUDIT_LIST`
-`GET /audit?page&size&q&entity&action&tenant` → `Page<AuditEvent>`;
-`AuditEvent` = `{ id, service, entity, entityId, action: "CREATE"|"UPDATE"|"DELETE"|"LOGIN"|"LOGOUT"|..., tenantKey, actorId, actorUsername, details (string/JSON), occurredAt }`.
-`POST /internal/audit` (`X-Internal-Key`) — services publish events.
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `capabilities` | `string[]` (opcional; ausente = `[]`) | cada item `^[a-z][a-z0-9-]{1,39}$`; hoje o único valor reconhecido é `backup` — valores desconhecidos são ignorados |
+| `backup` | objeto (opcional) | `exportPath` / `importPath` em `^/internal/…`, sem `..`, diferentes entre si e fora de `publicPaths`; só `capabilities: ["backup"]` usa os caminhos padrão |
 
-### Files
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/files` (multipart: `file`, `entity`, `entityId`, `publicRead`=false) | any authenticated (`FILE_UPLOAD` or editing own avatar: `entity=user&entityId=<self>`) → `FileMeta` |
-| GET | `/files?entity&entityId` | → `FileMeta[]` |
-| GET | `/files/{id}` | → `FileMeta` |
-| GET | `/files/{id}/content` | public if `publicRead`, else bearer token |
-| DELETE | `/files/{id}` | owner or `FILE_UPLOAD` |
+O SDK gera esses campos com `ModuleManifest.builder()…backup()` (manifests antigos, sem os campos, continuam válidos). O
+registry valida os caminhos ao cadastrar/atualizar o módulo (`manifest-preview`, criar, `refresh-manifest`) e
+responde `502` se a capability `backup` vier com caminhos fora de `/internal/`.
 
-`FileMeta` = `{ id, tenantKey, entity, entityId, originalName, contentType, size, publicRead, url: "/api/core/files/{id}/content", uploadedBy, createdAt }`
+| Método | Caminho (registry) | Autorização | Notas |
+| --- | --- | --- | --- |
+| `GET` | `/internal/modules?withBackup=true` | `X-Internal-Key` | Módulos com `healthStatus` e a capability de backup lida do manifest (usado pelo core-service) |
+| `POST` | `/internal/modules/health-check` | `X-Internal-Key` | Revalida a saúde de todos os módulos (após um restore) |
 
-### Custom user fields (per tenant) — manage requires `CUSTOM_FIELD_MANAGE`
-`CustomField` = `{ id, name, label, type: "TEXT"|"TEXTAREA"|"NUMBER"|"DATE"|"CHECKBOX"|"SELECT"|"SELECT_MULTIPLE"|"RADIO", defaultValue, required, sortOrder, options: string[] }`
+---
 
-| Method | Path |
-|---|---|
-| GET | `/custom-fields` (any authenticated, caller's tenant) |
-| POST / PUT `/{id}` / DELETE `/{id}` | `/custom-fields` |
-| GET | `/custom-fields/values/{userId}` → `[{fieldId, value}]` (`USER_VIEW` or self) |
-| PUT | `/custom-fields/values/{userId}` body `[{fieldId, value}]` (`USER_EDIT` or self); multi-values joined with `,` like the original |
+## `core-service` (`/api/core`)
 
-### Branding — per tenant
-`Branding` = `{ appName, paletteId, iconId }`, the same values as on `Tenant`. Set on `POST /tenants` / `PUT /tenants/{id}`
-(blank or omitted keeps the current value on update; unknown `paletteId`, unknown `iconId` or invalid name → 400).
-Read publicly via `GET /api/auth/tenants/public/branding[?tenant={key}]`; there is no core-service branding endpoint.
+- **Auditoria (`AUDIT_LIST`):** `GET /audit?page&size&q&entity&action&tenant` → `PageResponse<AuditEvent>`; `POST /internal/audit` (`X-Internal-Key`) para publicação assíncrona dos serviços da plataforma.
+- **Arquivos:** `POST /files` (multipart: `file`, `entity`, `entityId`, `publicRead`), `GET /files?entity&entityId`, `GET /files/{id}`, `GET /files/{id}/content`, `DELETE /files/{id}`. Permite upload com `FILE_UPLOAD` ou alteração do próprio avatar (`entity=user&entityId=<self>`).
+- **Campos customizados (`CUSTOM_FIELD_MANAGE`):** `GET /custom-fields`, `POST / PUT /{id} / DELETE /custom-fields`, `GET/PUT /custom-fields/values/{userId}`. Tipos suportados: `TEXT`, `TEXTAREA`, `NUMBER`, `DATE`, `CHECKBOX`, `SELECT`, `SELECT_MULTIPLE`, `RADIO`.
 
-## Core permission catalog
+### Backup e restauração — `/backups`
 
-`USER_LIST, USER_VIEW, USER_CREATE, USER_EDIT, USER_REMOVE, USER_LOCK, USER_VIEW_ALL_DATA,
-GROUP_LIST, GROUP_CREATE, GROUP_EDIT, GROUP_REMOVE,
-TENANT_LIST, TENANT_CREATE, TENANT_EDIT, TENANT_REMOVE, TENANT_MANAGER,
-MODULE_LIST, MODULE_MANAGE, AUDIT_LIST, CUSTOM_FIELD_MANAGE, FILE_UPLOAD`
+Nível de plataforma (todos os tenants). Detalhes, formato do arquivo e códigos de erro: [backup-restore.md](backup-restore.md).
+Erros trazem `code` no `problem+json` (`WRONG_PASSWORD`, `CHECKSUM_MISMATCH`, `SCHEMA_TOO_NEW`… → `422`; `TOO_LARGE` → `413`; `BUSY` → `409`; limite por usuário → `429`; `SERVICE_UNAVAILABLE` → `502`).
 
-## Module UI bridge (iframe + postMessage)
+| Método | Caminho | Permissão | Corpo / Notas | Resposta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/backups/overview` | `BACKUP_EXPORT` ou `BACKUP_IMPORT` | limites, retenção, job em andamento e módulos com/sem suporte a backup | `Overview` |
+| `GET` | `/backups` | `BACKUP_EXPORT` ou `BACKUP_IMPORT` | backups armazenados (mais novo primeiro) | `BackupFile[]` |
+| `POST` | `/backups` | `BACKUP_EXPORT` | `{ password?, includeFiles?, includeModules? }` (senha ≥ 12 caracteres; vazia = sem criptografia) | `202 Job` |
+| `POST` | `/backups/{id}/download-ticket` | `BACKUP_EXPORT` | ticket de uso único (2 min) | `{ url, expiresAt }` |
+| `GET` | `/backups/{id}/download?ticket=` | o ticket (sem Bearer) | streaming do `.zip`/`.zip.enc` | arquivo |
+| `DELETE` | `/backups/{id}` | `BACKUP_EXPORT` | — | `204` |
+| `POST` | `/backups/uploads` | `BACKUP_IMPORT` | corpo **bruto** `application/octet-stream` + header `X-Backup-File-Name` (URL-encoded); limite `OLYMPUS_BACKUP_MAX_UPLOAD` | `201 Upload` |
+| `DELETE` | `/backups/uploads/{uploadId}` | `BACKUP_IMPORT` | — | `204` |
+| `POST` | `/backups/restore` | `BACKUP_IMPORT` | `{ source: "UPLOAD"\|"STORED", id, password?, dryRun (padrão true), confirmation: "RESTORE" se dryRun=false }` | `202 Job` |
+| `GET` | `/backups/jobs` · `/backups/jobs/{id}` | `BACKUP_EXPORT` ou `BACKUP_IMPORT` | progresso (`steps`, `progress` 0–100) e relatório (`report`) | `Job[]` · `Job` |
+| `POST` | `/internal/backups` | `X-Internal-Key` | export **síncrono** para automação (CronJob) | `200 Job` / `500 Job` |
+| `GET` | `/internal/backups/{id}/download` | `X-Internal-Key` | arquivo | arquivo |
 
-The host renders enabled modules at `/m/{moduleKey}/{path}` inside an `<iframe src="{uiUrl}#/{path}">`.
-Protocol (all messages are objects with a `type`):
+Endpoints internos usados pela orquestração (todos `X-Internal-Key`, bloqueados no gateway):
+`GET /internal/backup/info`, `GET /internal/backup/export` (NDJSON) e `POST /internal/backup/import?dryRun=` em
+auth/registry; `POST /internal/service-tokens` no auth (`{ audience: "module:<key>", scope: "backup:export"|"backup:import" }`
+→ token de serviço de 15 min, recusado por toda a plataforma e pelo gateway).
 
-- module → host: `{type: "olympus:ready"}` on load; `{type: "olympus:token-request"}` when it needs a fresh token;
-  `{type: "olympus:navigate", path}` to change the host URL; `{type: "olympus:notify", level: "info"|"error"|"success", message}`.
-- host → module: `{type: "olympus:context", token, user: Me, locale, colorScheme: "light"|"dark", apiBase: "/api/modules/{routePrefix}", path}`
-  sent after `ready`, on every token refresh, language change and theme change.
+---
 
-The host only accepts messages whose `event.origin` matches the iframe origin and only posts to that origin.
+## Catálogo de permissões core
+
+`USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`, `USER_LOCK`, `USER_VIEW_ALL_DATA`,
+`GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`,
+`TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`, `TENANT_MANAGER`,
+`MODULE_LIST`, `MODULE_MANAGE`, `AUDIT_LIST`, `CUSTOM_FIELD_MANAGE`, `FILE_UPLOAD`.
+
+Nível de plataforma (não concedidas automaticamente a nenhum grupo; root sempre tem acesso):
+`BACKUP_EXPORT`, `BACKUP_IMPORT`.
+
+---
+
+## Ponte de UI de módulos (`iframe + postMessage`)
+
+O shell renderiza módulos ativos em `/m/{moduleKey}/{path}` dentro de `<iframe src="{uiUrl}#/{path}">`:
+
+- **Módulo → Host:** `{ type: "olympus:ready" }` · `{ type: "olympus:token-request" }` · `{ type: "olympus:navigate", path, scope? }` · `{ type: "olympus:notify", level: "info"|"error"|"success", message }`.
+- **Host → Módulo:** `{ type: "olympus:context", token, user: Me, locale, colorScheme: "light"|"dark", apiBase: "/api/modules/{routePrefix}", path }`, reenviado após `ready`, em rotações de token e ao mudar idioma, tema ou rota.
+
+O host só aceita mensagens cuja origem (`event.origin`) e `event.source` coincidam exatamente com a origem e janela do iframe do módulo.

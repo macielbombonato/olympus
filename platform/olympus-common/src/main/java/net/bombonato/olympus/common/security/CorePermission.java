@@ -29,14 +29,23 @@ public enum CorePermission {
 
     AUDIT_LIST("audit", "Browse the audit trail"),
     CUSTOM_FIELD_MANAGE("users", "Manage custom user fields"),
-    FILE_UPLOAD("files", "Upload and delete files");
+    FILE_UPLOAD("files", "Upload and delete files"),
+
+    BACKUP_EXPORT("backup", "Generate, list, download and delete full platform backups (every tenant)", true),
+    BACKUP_IMPORT("backup", "Validate and restore full platform backups (replaces all data of every tenant)", true);
 
     private final String category;
     private final String description;
+    private final boolean platformLevel;
 
     CorePermission(String category, String description) {
+        this(category, description, false);
+    }
+
+    CorePermission(String category, String description, boolean platformLevel) {
         this.category = category;
         this.description = description;
+        this.platformLevel = platformLevel;
     }
 
     public String category() {
@@ -45,5 +54,10 @@ public enum CorePermission {
 
     public String description() {
         return description;
+    }
+
+    /** Cross-tenant, platform-wide power: never granted automatically (only root or an explicit grant). */
+    public boolean platformLevel() {
+        return platformLevel;
     }
 }

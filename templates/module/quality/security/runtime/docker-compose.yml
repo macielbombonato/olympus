@@ -1,0 +1,33 @@
+# Ferramentas DAST (ZAP e Nuclei) executadas via `docker compose run --rm <tool>` na rede olympus-net
+# contra o gateway da plataforma apontando para o módulo. Tags espelham quality/versions.env.
+name: olympus-example-module-runtime
+
+x-tool: &tool
+  profiles: [tools]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  networks: [olympus-net]
+
+services:
+  zap:
+    <<: *tool
+    image: ${ZAP_IMAGE:-zaproxy/zap-stable:2.17.0}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/zap:/zap/wrk:rw
+    environment:
+      ZAP_AUTH_HEADER: Authorization
+      ZAP_AUTH_HEADER_VALUE: ${ZAP_AUTH_HEADER_VALUE:-}
+      ZAP_AUTH_HEADER_SITE: ${ZAP_AUTH_HEADER_SITE:-}
+
+  nuclei:
+    <<: *tool
+    image: ${NUCLEI_IMAGE:-projectdiscovery/nuclei:v3.11.1}
+    volumes:
+      - ${RUNTIME_REPORTS_DIR:-../../reports/runtime}/nuclei:/reports:rw
+      - nuclei-home:/root
+
+volumes:
+  nuclei-home:
+
+networks:
+  olympus-net:
+    external: true

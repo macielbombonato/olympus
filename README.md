@@ -1,348 +1,310 @@
 # Olympus
 
-Olympus is a pluggable microservices platform: users, tenants, permission groups, audit trail,
-files and custom fields, plus a **module registry**. Any HTTP service that publishes a manifest can
-join it at runtime, with its own routes, permissions, menu and UI.
+Olympus é uma plataforma plugável de microsserviços construída em Java 21 e Spring Boot 3.5: gestão de usuários, *tenants* (multi-tenancy), grupos de permissão, trilha de auditoria, armazenamento de arquivos, campos customizados e um **registro dinâmico de módulos**. Qualquer serviço HTTP compatível com o contrato da plataforma (JWKS + manifest) pode ser acoplado em tempo de execução com suas próprias rotas, permissões, itens de menu, internacionalização e interface web.
 
-It is a from-scratch rewrite of [Apolo](https://github.com/macielbombonato/apolo), a Java monolith
-with an AngularJS UI. Everything Apolo did is still here (see
-[docs/feature-parity.md](docs/feature-parity.md)), now split into services you can extend without
-touching the core.
+O projeto é a reescrita completa do monolito Java [Apolo](https://github.com/macielbombonato/apolo) (Spring MVC + AngularJS), mantendo paridade funcional (veja [docs/feature-parity.md](docs/feature-parity.md)) em uma arquitetura modular executada por padrão via **Docker Compose**.
 
-## Architecture
+---
+
+## Mapa de arquitetura da aplicação
 
 ```mermaid
 flowchart LR
-  browser([Browser]) --> fe["frontend<br/>nginx + React SPA<br/>:3000"]
-  fe -- "/api/*" --> gw["gateway<br/>Spring Cloud Gateway<br/>:8080"]
-  gw -- "/api/auth/**" --> auth["auth-service :8081<br/>users · groups · tenants<br/>JWT RS256 · JWKS"]
-  gw -- "/api/registry/**" --> reg["registry-service :8082<br/>modules · manifests<br/>health · permission catalog"]
-  gw -- "/api/core/**" --> core["core-service :8083<br/>audit · files · custom fields"]
-  gw -- "/api/modules/&lt;prefix&gt;/**<br/>(dynamic routes)" --> mod["any module<br/>e.g. example-module :8090"]
-  gw -. "poll /internal/routes" .-> reg
-  reg -. "GET /.well-known/module-manifest<br/>+ health checks" .-> mod
-  auth & reg -. "audit events" .-> core
-  gw & core & reg & mod -. "JWKS" .-> auth
-  auth --> pg[(PostgreSQL<br/>olympus_auth · olympus_registry · olympus_core)]
+  browser([Navegador]) --> fe["frontend<br/>nginx + React 19 / Mantine<br/>host :3000 -> container :80"]
+  fe -- "/api/*" --> gw["gateway<br/>Spring Cloud Gateway (WebFlux)<br/>host :8088 -> container :8080"]
+  gw -- "/api/auth/**" --> auth["auth-service :8081<br/>usuários · grupos · tenants · branding<br/>JWT RS256 · JWKS"]
+  gw -- "/api/registry/**" --> reg["registry-service :8082<br/>catálogo de módulos · manifests<br/>health checks · permissões"]
+  gw -- "/api/core/**" --> core["core-service :8083<br/>auditoria · arquivos · campos customizados"]
+  gw -- "/api/modules/&lt;prefix&gt;/**<br/>(rotas dinâmicas)" --> mod["módulo independente<br/>ex.: billing-module :8091<br/>(sem porta no host)"]
+
+  gw -. "poll /internal/routes (10s)" .-> reg
+  reg -. "GET /.well-known/module-manifest<br/>+ health checks (30s)" .-> mod
+  auth & reg -. "eventos de auditoria" .-> core
+  gw & reg & core & mod -. "chaves públicas JWKS" .-> auth
+
+  auth --> pg[(PostgreSQL 17 :5434<br/>olympus_auth · olympus_registry · olympus_core)]
   reg --> pg
   core --> pg
+  mod --> mdb[(PostgreSQL 17 privado do módulo<br/>rede &lt;key&gt;-private)]
 ```
 
-| Component | Tech | Port (container / host) | Database |
-|---|---|---|---|
-| `frontend` | React 19, Vite, TypeScript, Mantine, react-i18next; served by nginx | 80 / **3000** | — |
-| `gateway` | Spring Cloud Gateway (WebFlux) | 8080 / **8088** | — |
-| `auth-service` | Spring Boot 3.5, Spring Security, Nimbus JOSE | 8081 / — | `olympus_auth` |
-| `registry-service` | Spring Boot 3.5 | 8082 / — | `olympus_registry` |
-| `core-service` | Spring Boot 3.5 | 8083 / — | `olympus_core` |
-| `postgres` | PostgreSQL 17 | 5432 / **5434** | — |
-| any module (own repo, own compose; e.g. generated from `templates/module`) | Spring Boot 3.5 + `olympus-module-sdk`, vanilla JS UI | 8090 / — (only via gateway) | its own `<key>-db` (PostgreSQL 17, private network) |
+### Componentes, portas e bancos de dados
 
-Everything runs on the Docker network **`olympus-net`**, which modules from other Compose projects can join.
+| Componente | Tecnologia | Porta container / host | Banco de dados | Rede Docker |
+| --- | --- | --- | --- | --- |
+| `frontend` | React 19, Vite 8, TypeScript 5.9, Mantine 9, react-i18next (nginx) | `80` / **`3000`** | — | `olympus-net` |
+| `gateway` | Spring Cloud Gateway (WebFlux) | `8080` / **`8088`** | — | `olympus-net` |
+| `auth-service` | Spring Boot 3.5, Spring Security, Nimbus JOSE, Flyway | `8081` / — | `olympus_auth` | `olympus-net` |
+| `registry-service` | Spring Boot 3.5, JPA, Flyway | `8082` / — | `olympus_registry` | `olympus-net` |
+| `core-service` | Spring Boot 3.5, JPA, Flyway | `8083` / — | `olympus_core` | `olympus-net` |
+| `postgres` | PostgreSQL 17 (`postgres:17-alpine`) | `5432` / **`5434`** | Instância compartilhada (3 bancos isolados) | `olympus-net` |
+| Módulos externos (repositório próprio) | Spring Boot 3.5 + `olympus-module-sdk` (ou qualquer stack HTTP) | `8090+` / — *(apenas via gateway)* | `<key>-db` exclusivo (`postgres:17.12-alpine`) | App em `olympus-net` + `<key>-private`; banco apenas em `<key>-private` |
+| SonarQube (opcional) | SonarQube Community + Postgres 17 | `9000` / **`SONAR_HOST_PORT`** (padrão `9000`; ex.: `9001`) | `sonar-db` exclusivo | `olympus-sonar` *(isolada)* |
 
-## Run it (Docker, the default)
+> **Observação sobre a porta `8088` do gateway:** a porta `8080` do host é reservada para outras ferramentas locais (como o Vibe Manager), portanto o gateway da plataforma publica `8088` no host e a política de IaC (`quality/security/scan-iac.sh`) bloqueia Compose que publique `8080` no host.
 
-Requirements: Docker with Compose v2.
+---
 
-```bash
-cp .env.example .env              # dev defaults; change secrets for anything shared
-docker compose up -d --build      # postgres, 3 services, gateway, frontend
+## Estrutura de dependências e build
+
+```mermaid
+flowchart TB
+  subgraph GH["GitHub Packages (maven.pkg.github.com/macielbombonato/olympus)"]
+    SDK_LATEST["olympus-module-sdk<br/>versão: latest (atualizada a cada push na main)"]
+    SDK_VER["olympus-module-sdk<br/>versão imutável: X.Y.Z (SemVer)"]
+  end
+
+  subgraph REACTOR["Reactor Maven do repositório olympus (pom.xml)"]
+    PARENT["olympus-parent (Spring Boot 3.5.16)"]
+    COMMON["platform/olympus-common<br/>JWT plataforma · X-Internal-Key · AuditClient · ProblemAdvice"]
+    SDK["platform/olympus-module-sdk<br/>pai próprio spring-boot-starter-parent · compilado aqui e publicado no GitHub"]
+    AUTH["services/auth-service"]
+    REG["services/registry-service"]
+    CORE["services/core-service"]
+    GW["services/gateway<br/>(WebFlux puro, sem olympus-common)"]
+    COV["coverage (agregado JaCoCo)"]
+  end
+
+  subgraph MOD["Repositório independente de cada módulo (ex.: olympus-billing)"]
+    MOD_APP["&lt;key&gt;-module<br/>pai spring-boot-starter-parent"]
+    MOD_DB[("&lt;key&gt;-db")]
+  end
+
+  PARENT --> COMMON & AUTH & REG & CORE & GW & COV
+  COMMON --> AUTH & REG & CORE
+  SDK -. "publish-sdk.yml" .-> SDK_LATEST & SDK_VER
+  SDK_LATEST -. "padrão em templates/module/pom.xml" .-> MOD_APP
+  SDK_VER -. "fixação opcional (-Dolympus.sdk.version=X.Y.Z)" .-> MOD_APP
+  MOD_APP --> MOD_DB
 ```
 
-Open <http://localhost:3000> and sign in as `rootuser`. The password is `OLYMPUS_ROOT_PASSWORD`
-from `.env`; the documented dev default is `Olympus#Dev2026`. The root password only seeds the
-first boot: change it from the profile page afterwards.
+| Camada | Artefato / Módulo | O que compartilha | O que **não** compartilha |
+| --- | --- | --- | --- |
+| Plataforma | `platform/olympus-common` | JWT converter, `@perm`, `InternalKeyFilter`, `HttpAuditPublisher`, `ProblemAdvice` | Não é usado por módulos externos nem pelo `gateway` reativo |
+| Módulos | `platform/olympus-module-sdk` | Auto-configuração Security/JWKS, `TenantScopedEntity`, `@RequiresPermission`, `ModuleManifest`, `ModuleAuditRecorder`, `PlatformClient`, `PageResponse`, `sdk.testing.*` | Não tem `InternalKeyFilter` nem depende de `olympus-common` |
+| Serviços | `auth-service`, `registry-service`, `core-service`, `gateway` | Comunicação HTTP via `X-Internal-Key` e eventos de auditoria | Sem FK entre bancos; sem DTOs compartilhados |
+| Frontend | `frontend/` | SPA única, ponte `postMessage` para iframes, i18n (`en`, `pt-BR`) | Não acopla build com os módulos (ADR 0003) |
 
-### Modules: separate repositories, separate Compose projects
+---
 
-The root compose starts **only the platform** and creates the Docker network `olympus-net`. Every module
-is its own Compose project (and, ideally, its own Git repository) that joins that network, so stopping or
-updating one module never touches the platform or the other modules. Start the platform first, then each
-module, in any order ([ADR 0008](docs/adr/0008-independent-module-repos-and-startup.md)).
+## Mapa da estrutura de pastas
+
+```text
+olympus/
+├── pom.xml                           Reactor Maven raiz (olympus-parent, gates JaCoCo >=90%/80%, perfis security e quality)
+├── docker-compose.yml                Stack principal da plataforma e rede externa olympus-net
+├── .env.example                      Modelo de variáveis de ambiente da plataforma (copiar para .env)
+├── platform/
+│   ├── olympus-common/               Biblioteca interna dos serviços Spring MVC da plataforma
+│   └── olympus-module-sdk/           SDK independente consumido pelos módulos via GitHub Packages
+├── services/
+│   ├── auth-service/                 Identidade, tenants, branding, grupos, tokens RS256, JWKS
+│   ├── registry-service/             Registro de módulos, leitura de manifests, health checks, rotas dinâmicas
+│   ├── core-service/                 Auditoria, upload/download de arquivos, campos customizados por tenant
+│   └── gateway/                      Spring Cloud Gateway (rotas estáticas + polling de rotas dinâmicas de módulos)
+├── frontend/                         Console administrativo React 19 + Vite + TypeScript + Mantine (imagem nginx)
+├── coverage/                         Módulo Maven agregador de cobertura JaCoCo de todo o reactor
+├── templates/
+│   └── module/                       Template completo copiado por scripts/new-module.sh (código, DB, k8s, quality, CI)
+├── docker/
+│   ├── service.Dockerfile            Dockerfile único parametrizado por --build-arg SERVICE=<serviço>
+│   └── postgres/init-databases.sh    Cria olympus_auth, olympus_registry e olympus_core no primeiro boot
+├── k8s/                              Manifestos Kustomize (base, components/postgres, overlays/dev, overlays/prod)
+├── quality/                          Ferramental de qualidade e segurança em Docker (SonarQube, SAST, DAST, IaC, SBOM)
+├── scripts/                          Automação: new-module.sh, smoke-test.sh, verify.sh, security-check.sh, build-secure.sh, lint-shell.sh
+├── docs/                             Documentação técnica, guias práticos e ADRs (0001..0011)
+└── .github/
+    ├── workflows/                    quality-security.yml (CI da plataforma) e publish-sdk.yml (publicação do SDK)
+    └── scripts/sdk-release.sh        Cálculo de SemVer (Conventional Commits) + publicação SemVer e latest
+```
+
+---
+
+## Arquivos locais que você precisa criar ou editar
+
+Nenhum segredo real é versionado no Git. Antes de rodar cada parte do ambiente, copie os modelos `.env.example` / `secrets.env.example` para os arquivos gitignored correspondentes:
+
+| Arquivo a criar | Comando exato | O que preencher | Gitignored? | Quem depende dele e o que acontece se faltar |
+| --- | --- | --- | --- | --- |
+| **`.env`** *(raiz)* | `cp .env.example .env` | Ajuste `OLYMPUS_ROOT_PASSWORD`, `OLYMPUS_INTERNAL_KEY`, `OLYMPUS_ENCRYPTION_KEY` e portas (`OLYMPUS_GATEWAY_PORT=8088`, `OLYMPUS_HTTP_PORT=3000`, `POSTGRES_HOST_PORT=5434`); opcional `SMTP_*` e `OLYMPUS_JWT_PRIVATE_KEY` | Sim (`.env`) | `docker-compose.yml` da raiz (`auth`, `registry`, `core`, `gateway`, `frontend`, `postgres`). Se faltar, o Compose aplica os defaults de dev (bloqueados com `SPRING_PROFILES_ACTIVE=prod`) |
+| **`~/.m2/settings.xml`** *(ou `GITHUB_TOKEN`)* | Crie/edite `~/.m2/settings.xml` (veja [docs/adr/0011](docs/adr/0011-sdk-github-distribution-latest-and-semver.md)) | `<server><id>github</id>` com seu usuário GitHub e um PAT com escopo **`read:packages`** | Fora do repositório | Build Maven/Docker de **qualquer módulo** para baixar `olympus-module-sdk` do GitHub Packages (`latest` ou SemVer). Sem ele, o build do módulo falha ao baixar o SDK (a menos que você faça `mvn -f platform/olympus-module-sdk install` local com `-o`) |
+| **`quality/sonarqube/.env`** | `cp quality/sonarqube/.env.example quality/sonarqube/.env` | Defina `SONAR_ADMIN_PASSWORD` (mín. 12 chars, maiúscula/minúscula/dígito/especial) e **`SONAR_HOST_PORT`** (padrão `9000`; **se a porta `9000` estiver ocupada na sua máquina, configure ex. `SONAR_HOST_PORT=9001`**) | Sim (`quality/**/.env`) | `quality/sonarqube/docker-compose.yml`, `bootstrap.sh` e `analyze.sh` leem automaticamente `SONAR_HOST_PORT`. Sem ele, `bootstrap.sh` falha por falta de `SONAR_ADMIN_PASSWORD` |
+| **`quality/security/runtime/.env`** | `cp quality/security/runtime/.env.example quality/security/runtime/.env` | `FRONTEND_URL`, `GATEWAY_URL`, `OLYMPUS_SCAN_USER`, `OLYMPUS_SCAN_PASSWORD` | Sim (`quality/**/.env`) | `quality/security/runtime/run.sh` (headers, `api-smoke.sh`, ZAP, Nuclei, Nikto, ffuf, sqlmap). Sem ele, `run.sh` falha em `auth` / targets |
+| **`k8s/overlays/dev/secrets.env`** | `cp k8s/overlays/dev/secrets.env.example k8s/overlays/dev/secrets.env` | `DB_USERNAME`, `DB_PASSWORD`, `POSTGRES_PASSWORD` (igual a `DB_PASSWORD`), `OLYMPUS_INTERNAL_KEY`, `OLYMPUS_ROOT_PASSWORD`, `OLYMPUS_ENCRYPTION_KEY` | Sim (`k8s/overlays/*/secrets.env`) | `kubectl apply -k k8s/overlays/dev`. Sem ele, o `kustomize` falha ao gerar `olympus-secrets` |
+| **`k8s/overlays/prod/secrets.env` + `jwt-private-key.pem`** | `cp k8s/overlays/prod/secrets.env.example k8s/overlays/prod/secrets.env && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out k8s/overlays/prod/jwt-private-key.pem` | Senhas reais de produção + chave privada RSA PKCS#8 PEM + ajustar `db-urls.yaml` e host em `kustomization.yaml` | Sim (`*.pem` e `secrets.env`) | `kubectl apply -k k8s/overlays/prod`. Obrigatório em produção para que todas as réplicas do `auth-service` assinem JWTs com a mesma chave |
+| **`.env` de cada módulo** *(repo do módulo)* | `cp .env.example .env` | `DB_PASSWORD`, `GITHUB_TOKEN` (ou `MAVEN_SETTINGS_FILE`), opcional `OLYMPUS_SDK_VERSION` (`latest` por padrão) | Sim (`.env`) | `docker compose up -d --build` do módulo; sem credencial GitHub o Docker build do módulo falha ao resolver o SDK |
+| **Quality/K8s de cada módulo** *(repo do módulo)* | `cp quality/security/runtime/.env.example quality/security/runtime/.env` e `cp quality/sonarqube/.env.example quality/sonarqube/.env` | Credenciais de scan pelo gateway (`:8088`) e `SONAR_ADMIN_PASSWORD` / `SONAR_HOST_PORT` (padrão `9010`) | Sim | Scans DAST e SonarQube opcional dentro do repositório do módulo |
+
+> **Importante:** jamais faça commit de `.env`, `secrets.env`, `*.pem`, `*.key` ou `quality/sonarqube/.token`. Todos já estão protegidos no [`.gitignore`](.gitignore) para impedir vazamento acidental em histórico Git e falhas no Gitleaks.
+
+---
+
+## Como executar (Docker, padrão)
+
+Requisitos: **Docker** com **Compose v2**.
 
 ```bash
-# platform (this folder)
+cp .env.example .env
 docker compose up -d --build
-
-# a module (its own repository, e.g. created with ./scripts/new-module.sh ~/code/olympus-billing billing 8091)
-cd ~/code/olympus-billing
-cp .env.example .env              # once: its own DB credentials (dev defaults) and base URL
-docker compose up -d --build      # start billing-db + billing-module / update after a code change
-docker compose logs billing-module | grep "Register in Olympus"   # base URL to register
-docker compose logs -f            # logs
-docker compose ps                 # status
-docker compose down               # stop only this module
-
-# same thing without cd
-docker compose -f ~/code/olympus-billing/docker-compose.yml up -d --build
 ```
 
-Modules publish **no host port**: `http://localhost:8090` does not answer. Screens and data are reachable only
-through Olympus (shell iframe + gateway route `/api/modules/<prefix>/**`); the registry and the gateway reach the
-module at `http://<service>:<port>` on `olympus-net`. For debugging only, a module can opt in to a host port with
-`docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d` (binds `127.0.0.1`).
+Acesse **<http://localhost:3000>** e entre com `rootuser`. A senha inicial vem de `OLYMPUS_ROOT_PASSWORD` no `.env` (padrão de desenvolvimento: `Olympus#Dev2026`). Altere a senha na tela de **Meu perfil** após o primeiro acesso.
 
-Then go to **Modules → Register module**, enter the base URL from the module's startup log (here
-`http://billing-module:8091`), click **Fetch manifest** and save. The module's menu entries appear in the
-sidebar within a few seconds, with no restarts.
+### Teste ponta a ponta (Smoke test)
 
-New module in its own repository (copied from the in-repo template `templates/module`):
+[`scripts/smoke-test.sh`](scripts/smoke-test.sh) valida todo o fluxo pelo gateway (`http://localhost:8088`): login, JWKS, `/me`, registro de módulo, rotas dinâmicas, permissões por grupo e usuário, trava contra escalação de privilégio, rotação/detecção de reuso de refresh token, auditoria, upload de arquivo, campos customizados, bloqueio de `/internal` e smoke de segurança:
 
 ```bash
-./scripts/new-module.sh ~/code/olympus-billing billing 8091
-cd ~/code/olympus-billing && git init && cp .env.example .env && docker compose up -d --build
-docker compose logs billing-module | grep "Register in Olympus"   # → http://billing-module:8091
-```
-
-**When a module is down,** only `/api/modules/<prefix>/**` fails: the gateway answers `503` (or `504` on
-timeout) with problem JSON, the registry marks the module `DOWN`, and its page in the UI shows "Module
-offline". Login, administration and every other module keep working, and the module is back as soon as its
-container is up — no re-registration.
-
-Shortcut (not the default): one command for platform + several module repos is a Compose `include` file
-outside the repos — see [ADR 0008](docs/adr/0008-independent-module-repos-and-startup.md#one-command-for-everything-optional).
-
-### Smoke test
-
-[`scripts/smoke-test.sh`](scripts/smoke-test.sh) (bash, curl, jq) runs the whole flow through the gateway:
-
-- Log in as root; check the JWKS and `/me`.
-- Register a module generated from `templates/module` (key `MODULE_KEY`, default `example`), then check its health.
-- Call the module through its dynamic route, with and without a token.
-- Grant permissions through a group and directly on a user, and check 200/403 on both core and module endpoints.
-- If no such module answers at `MODULE_URL`, the module steps are skipped (`SKIP`) and the platform checks still run.
-- Confirm the privilege-escalation guard blocks granting permissions the caller doesn't hold.
-- Check refresh rotation and reuse detection.
-- Check audit, file upload, custom fields, and that `/internal` is blocked.
-
-```bash
-./scripts/smoke-test.sh                         # defaults: gateway http://localhost:8088,
-                                                # module key example at http://example-module:8090
+./scripts/smoke-test.sh
+# Com um módulo específico rodando na rede olympus-net:
 MODULE_KEY=billing MODULE_URL=http://billing-module:8091 ./scripts/smoke-test.sh
-GATEWAY=http://localhost:8088 OLYMPUS_ROOT_PASSWORD=... ./scripts/smoke-test.sh
 ```
 
-### Configuration
+### Backup e restauração
 
-All settings are environment variables. [`.env.example`](.env.example) lists them, and
-[docs/configuration.md](docs/configuration.md) describes each one. Secrets are never committed:
-
-- `.env` and `k8s/**/secrets.env` are gitignored.
-- With `SPRING_PROFILES_ACTIVE=prod`, `auth-service` refuses to start if the root password, encryption key, internal key or database password is missing or still a dev default.
-- In production, set `OLYMPUS_JWT_PRIVATE_KEY` so every replica signs with the same key (see [ADR 0005](docs/adr/0005-tokens-and-key-management.md)).
-
-## Build and test without Docker
+Menu **Administração → Configurações** (`/settings`; o antigo `/backup` redireciona), seção **Backup e restauração**
+(permissões `BACKUP_EXPORT` / `BACKUP_IMPORT`; o root sempre tem acesso). **Baixar backup** avisa que o servidor pode
+ficar instável pela alta demanda e, depois da confirmação, gera e baixa um arquivo `.zip` único com **todos** os dados
+da plataforma (usuários, grupos, permissões, tenants com branding, campos personalizados, módulos registrados,
+auditoria, arquivos enviados e módulos que implementam o contrato), opcionalmente criptografado com senha
+(AES-256-GCM). **Restaurar backup** exige upload, senha (se criptografado), **dry-run** e a frase digitada
+`RESTAURAR BACKUP` — a ação não pode ser desfeita e desconecta todos. Os backups ficam no volume `backups`
+(`/data/backups`). Guia completo, runbook para cluster efêmero (90 dias) e contrato dos módulos:
+[**docs/backup-restore.md**](docs/backup-restore.md).
 
 ```bash
-mvn verify                        # Java 21: platform lib, 4 services (unit + slice tests)
-cd frontend && npm ci && npm run build && npm test
+# Ciclo completo backup → restore → idempotência contra a stack local (SUBSTITUI os dados; só dev/teste)
+BACKUP_SMOKE_CONFIRM=yes ./scripts/backup-smoke.sh
 ```
 
-For frontend development against a running gateway:
+---
+
+## Módulos independentes e criação rápida
+
+Cada módulo é um **repositório Git próprio** fora da árvore do Olympus, com seu próprio `docker-compose.yml` e seu próprio banco PostgreSQL, conectado à rede Docker externa `olympus-net` (criada pelo Compose da plataforma). O módulo **não publica porta no host** e só é acessível pelo shell (iframe) e pela rota `/api/modules/<prefix>/**` no gateway.
+
+O código do módulo depende apenas do artefato **`net.bombonato.olympus:olympus-module-sdk`**, publicado automaticamente no GitHub Packages a cada commit na `main` com a tag rolante **`latest`** (padrão do template) e versões imutáveis **SemVer** (`X.Y.Z`) — veja [ADR 0011](docs/adr/0011-sdk-github-distribution-latest-and-semver.md).
 
 ```bash
-cd frontend && VITE_API_PROXY=http://localhost:8080 npm run dev
+# 1. Gere o novo repositório do módulo (já inclui src, k8s, quality/, CI e Dockerfile)
+./scripts/new-module.sh ../olympus-billing billing 8091
+
+# 2. Configure variáveis locais e suba o módulo (com a plataforma já rodando)
+cd ../olympus-billing
+git init
+cp .env.example .env       # preencha GITHUB_TOKEN (PAT read:packages) ou MAVEN_SETTINGS_FILE e DB_PASSWORD
+docker compose up -d --build
+docker compose logs billing-module | grep "Register in Olympus"
+# -> Register in Olympus with base URL: http://billing-module:8091
 ```
+
+Na UI do Olympus: **Módulos → Registrar módulo → informe `http://billing-module:8091` → Buscar manifest → Salvar**, e conceda as permissões `BILLING_*` a um grupo ou usuário.
+
+Guia passo a passo completo, manutenção (atualizar SDK, Flyway, publicação, remoção), migração de módulos existentes, troubleshooting e **prompt pronto para IA**: [**docs/module-authoring.md**](docs/module-authoring.md).
+
+---
+
+## Build, testes e qualidade sem Docker
+
+```bash
+# Backend Java 21 (reactor completo: olympus-common, olympus-module-sdk, 4 serviços + gates JaCoCo 90% linhas / 80% branches)
+mvn verify
+quality/scripts/coverage-summary.sh
+
+# Frontend React/TypeScript (typecheck, lint, vitest com gate 90%/80%, build de produção)
+cd frontend && npm ci && npm run typecheck && npm run test:coverage && npm run build
+
+# Verificação completa unificada (backend + frontend + segurança build-time rápida)
+scripts/verify.sh
+```
+
+Desenvolvimento hot-reload do frontend apontando para o gateway em Docker (`:8088`):
+
+```bash
+cd frontend && VITE_API_PROXY=http://localhost:8088 npm run dev
+```
+
+### Qualidade, Segurança e SonarQube
+
+Toda a suíte fica em [`quality/`](quality/README.md) e é detalhada em [docs/quality-security.md](docs/quality-security.md):
+
+- **Segurança build-time (rápida — padrão em `scripts/verify.sh` e no CI):** `quality/security/build-time.sh` executa Gitleaks, Semgrep (incluindo regras Olympus), `npm audit`, Hadolint, IaC/Compose e kube-linter. Use `--heavy` para OWASP Dependency-Check, SpotBugs + FindSecBugs, scan de imagens Trivy e SBOMs CycloneDX.
+- **Ambiente corporativo com EDR / CrowdStrike:** caso o antivírus/EDR bloqueie `aquasec/trivy`, execute `IAC_SKIP_TRIVY=1 quality/security/build-time.sh` (as verificações de políticas Compose continuam ativas e o Trivy completo roda no GitHub Actions).
+- **SonarQube local (opcional, porta configurável):**
+  ```bash
+  cp quality/sonarqube/.env.example quality/sonarqube/.env   # defina SONAR_ADMIN_PASSWORD e SONAR_HOST_PORT (ex.: 9001 se 9000 estiver em uso)
+  docker compose -f quality/sonarqube/docker-compose.yml up -d
+  quality/sonarqube/bootstrap.sh
+  quality/sonarqube/analyze.sh
+  ```
+- **Segurança runtime / DAST (contra o stack local rodando):**
+  ```bash
+  cp quality/security/runtime/.env.example quality/security/runtime/.env
+  quality/security/runtime/run.sh                           # --baseline | --full | --pentest --i-own-this-target
+  ```
+- **Gate no Docker build (desligado por padrão):** `scripts/build-secure.sh` ou `OLYMPUS_SECURITY_SCAN=true docker compose build`.
+
+---
 
 ## Kubernetes
 
-[`k8s/`](k8s/README.md) has a Kustomize base plus `dev` and `prod` overlays. They include:
-
-- Deployments with liveness/readiness probes, resources, and non-root security contexts.
-- Services, Ingress, ConfigMaps, HPAs, and a Secret generator fed from a gitignored `secrets.env` (template committed).
-- An in-cluster Postgres for dev.
-- Modules deploy on their own: each one is a Deployment + Service in the platform namespace, with manifests in
-  the module's own `k8s/` (from `templates/module/k8s`; `kubectl apply -k k8s -n olympus-dev` in the module repo),
-  see [k8s/README.md](k8s/README.md#4-add-a-module).
+Manifestos Kustomize em [`k8s/`](k8s/README.md) com `base`, `components/postgres` (dev) e overlays `dev` / `prod` (HPA, PDB, NetworkPolicies, Ingress, non-root, `readOnlyRootFilesystem`).
 
 ```bash
+cp k8s/overlays/dev/secrets.env.example k8s/overlays/dev/secrets.env
+# Edite k8s/overlays/dev/secrets.env e aplique:
 kubectl apply -k k8s/overlays/dev
 ```
 
-## Security model
+Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) com Deployment, Service, StatefulSet PostgreSQL e NetworkPolicy isolada.
 
-- **Tokens:**
-  - Login returns a short-lived **RS256 access JWT** and an **opaque refresh token**.
-  - Refresh rotates the refresh token; reusing an old one revokes the whole session family.
-  - Logout revokes the family.
-  - Passwords are hashed with BCrypt.
-  - Public keys are served at `/api/auth/.well-known/jwks.json`.
-  - No Keycloak or external IdP.
-- **Permissions:**
-  - Granted to **groups** or directly to **users**; the effective set is the union.
-  - It is embedded in the token (`perms`) and re-resolved on every refresh ([ADR 0004](docs/adr/0004-permissions-in-jwt.md)).
-  - `rootuser` and `Root Group` carry `root: true`, which bypasses every check.
-  - Non-root users can only grant permissions they hold.
-- **Gateway:**
-  - Validates the JWT on module routes, except for the module's declared public paths.
-  - Hides `/internal/**` and `/actuator/**`.
-  - Service-to-service calls use `X-Internal-Key`.
+---
 
-## Branding
+## Índice de documentação
 
-Branding belongs to the tenant: each tenant has its own application name (header, sign-in page, browser tab),
-icon (header mark and favicon) and color palette, set on **Administration → Tenants → New / Edit → Branding**
-(`TENANT_CREATE` / `TENANT_EDIT`). Switching tenant re-brands the shell at once; before sign-in the typed tenant key
-(or the default tenant) is used. Eight palettes ship with the UI (Olympus, Forest, Sunset, Slate, Ocean, Amber, Violet,
-Crimson), each with its own light and dark colors; the light/dark toggle stays a user preference.
-`GET /api/auth/tenants/public/branding[?tenant=key]` is public and returns only
-`{ appName, paletteId, iconId }`. Details in [docs/branding.md](docs/branding.md).
+### Guias técnicos (`docs/`)
 
-## Building a module
+- [**docs/README.md**](docs/README.md) — Índice geral da documentação técnica
+- [**docs/module-authoring.md**](docs/module-authoring.md) — Guia completo de criação, manutenção, migração, troubleshooting e prompt para IA
+- [**docs/sdk.md**](docs/sdk.md) — Guia completo da API do `olympus-module-sdk` com exemplos de código
+- [**docs/api-contract.md**](docs/api-contract.md) — Contratos REST, claims JWT, `problem+json`, paginação e ponte iframe `postMessage`
+- [**docs/configuration.md**](docs/configuration.md) — Referência completa de variáveis de ambiente e portas
+- [**docs/branding.md**](docs/branding.md) — Branding por tenant (nome, paletas claro/escuro, 24 ícones, favicon dinâmico)
+- [**docs/quality-security.md**](docs/quality-security.md) — Qualidade, cobertura 90%/80%, SonarQube, scans build-time, runtime DAST e triagem
+- [**docs/feature-parity.md**](docs/feature-parity.md) — Inventário de paridade funcional Apolo → Olympus
+- [**docs/backup-restore.md**](docs/backup-restore.md) — Backup/restauração da plataforma, runbook de cluster efêmero e contrato de backup dos módulos
 
-**Quick start:**
+### Registros de Decisão Arquitetural (ADRs)
 
-```bash
-mvn -f platform/olympus-module-sdk install                    # once: the SDK every module depends on
-./scripts/new-module.sh ~/code/olympus-billing billing 8091   # copy + rename templates/module (incl. its database)
-cd ~/code/olympus-billing && git init && mvn verify           # own repository, builds on its own
-cp .env.example .env && docker compose up -d --build          # billing-db + billing-module; platform must be up
-docker compose logs billing-module | grep "Register in Olympus"
-# Olympus UI → Modules → Register module → http://billing-module:8091 → Fetch manifest → Save
-```
+- [0001 — Microsserviços e layout de build Maven](docs/adr/0001-microservices-and-build-layout.md)
+- [0002 — Stack do frontend (React + Vite + TypeScript + Mantine)](docs/adr/0002-frontend-stack.md)
+- [0003 — UI de módulos: iframe + postMessage vs Module Federation](docs/adr/0003-module-ui-iframe-vs-module-federation.md)
+- [0004 — Permissões efetivas embarcadas no JWT](docs/adr/0004-permissions-in-jwt.md)
+- [0005 — Design de tokens e gestão de chaves RS256](docs/adr/0005-tokens-and-key-management.md)
+- [0006 — PostgreSQL, banco por serviço e Flyway](docs/adr/0006-database-per-service.md)
+- [0007 — Rotas dinâmicas no gateway a partir do registry](docs/adr/0007-dynamic-gateway-routes.md)
+- [0008 — Repositórios e ciclo de vida independentes para módulos](docs/adr/0008-independent-module-repos-and-startup.md)
+- [0009 — Module SDK, banco por módulo e isolamento de tenant obrigatório](docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)
+- [0010 — Gates de qualidade, SonarQube e varreduras de segurança](docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md)
+- [0011 — Distribuição do `olympus-module-sdk` via GitHub Packages (`latest` + SemVer)](docs/adr/0011-sdk-github-distribution-latest-and-semver.md)
+- [0012 — Backup e restauração lógicos da plataforma orquestrados pelo `core-service`](docs/adr/0012-platform-backup-restore.md)
 
-**Non-negotiable** (details in [docs/module-authoring.md](docs/module-authoring.md),
-rationale in [ADR 0009](docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)):
+### Documentação por subpasta
 
-- **Own database.** Every module has its own PostgreSQL service in its own compose (`<key>-db`, volume
-  `<key>-db-data`, private network `<key>-private` — the database is *not* on `olympus-net`), its own Flyway
-  migrations, credentials in its `.env`. Module data never goes to `olympus_*` databases (the SDK refuses to start
-  against them). The platform only stores the registration (`olympus_registry`) and permission grants (`olympus_auth`).
-- **Built on [`olympus-module-sdk`](platform/olympus-module-sdk/README.md).** It provides the JWT resource server,
-  tenant context, manifest endpoint, problem JSON and the startup log; modules do not write their own security.
-- **Every business table is tenant-scoped**: entities extend `TenantScopedEntity`; Hibernate filters every query
-  and by-id load by the token's tenant. No native SQL without a tenant predicate — escape hatches: none.
-- **Every endpoint requires a permission** (`@RequiresPermission("<KEY>_...")`); only the manifest public paths
-  are open. Startup fails on an unguarded endpoint or an unscoped entity.
-- **Tenant data never crosses tenants, root included**: root bypasses permissions, not tenant scoping; it sees
-  only the tenant it is signed into.
-- **Platform data** (current tenant, current user) comes from `PlatformClient`, which calls `auth-service /me`
-  with the caller's token. No cross-tenant listing.
-- One repository and one Compose project per module, joining `olympus-net`; no host port (access only through the
-  shell and `/api/modules/<prefix>/**`); register the Docker DNS base URL printed at startup, never `localhost`.
-- Tests: manifest contract, 401/403/2xx, `X-Frame-Options: SAMEORIGIN` on the UI, and a cross-tenant isolation test.
+- [`platform/olympus-module-sdk/README.md`](platform/olympus-module-sdk/README.md) — SDK oficial dos módulos
+- [`platform/olympus-common/README.md`](platform/olympus-common/README.md) — Biblioteca compartilhada dos serviços internos da plataforma
+- [`services/README.md`](services/README.md) — Visão dos 4 serviços Spring Boot (`auth`, `registry`, `core`, `gateway`)
+- [`frontend/README.md`](frontend/README.md) — Console administrativo React, i18n e host de módulos
+- [`templates/module/README.md`](templates/module/README.md) — Template base copiado por `scripts/new-module.sh`
+- [`k8s/README.md`](k8s/README.md) — Implantação em Kubernetes com Kustomize
+- [`scripts/README.md`](scripts/README.md) — Scripts utilitários na raiz (`new-module.sh`, `smoke-test.sh`, `verify.sh`, `build-secure.sh`, `lint-shell.sh`)
+- [`quality/README.md`](quality/README.md) — Hub de qualidade e segurança
+- [`quality/sonarqube/README.md`](quality/sonarqube/README.md) — Servidor local do SonarQube e scripts de análise
+- [`quality/security/README.md`](quality/security/README.md) — Scanners build-time, perfis e hooks
+- [`quality/security/runtime/README.md`](quality/security/runtime/README.md) — Testes runtime/DAST contra a pilha local
 
-**Startup log** — the module tells you what to register:
+---
 
-```text
-Olympus module 'billing' ready
-Register in Olympus with base URL: http://billing-module:8091
-Manifest: http://billing-module:8091/.well-known/module-manifest
-Gateway path: /api/modules/billing/
-UI: /api/modules/billing/ui/index.html
-```
+## Licença
 
-**Creating a module with an AI agent:** paste the prompt from
-[docs/module-authoring.md](docs/module-authoring.md#ai-prompt-paste-into-an-agent). It tells the agent to read only
-that file and `templates/module`, instead of exploring the whole monorepo.
-
-### Module contract
-
-A module is any HTTP service. It needs three things:
-
-1. A manifest at `GET /.well-known/module-manifest`.
-2. JWT validation against the platform JWKS.
-3. Optionally, a UI page that speaks the iframe bridge.
-
-**1. Manifest.** The registry reads this JSON when you register or refresh the module:
-
-```json
-{
-  "key": "example",
-  "name": "Example Tasks",
-  "version": "1.0.0",
-  "description": "Demo plugin",
-  "routePrefix": "example",
-  "healthPath": "/actuator/health",
-  "publicPaths": ["/ui/**", "/.well-known/**", "/actuator/health"],
-  "permissions": [
-    { "key": "EXAMPLE_TASK_READ", "description": "Read tasks" },
-    { "key": "EXAMPLE_TASK_WRITE", "description": "Create and update tasks" }
-  ],
-  "ui": { "url": "/api/modules/example/ui/index.html", "icon": "checklist" },
-  "menu": [{ "label": "Tasks", "labelKey": "menu.tasks", "path": "tasks", "icon": "list-check", "permission": "EXAMPLE_TASK_READ" }],
-  "i18n": { "en": { "menu": { "tasks": "Tasks" } }, "pt-BR": { "menu": { "tasks": "Tarefas" } } }
-}
-```
-
-Permission keys must start with `<KEY>_`. The full schema is in [docs/api-contract.md](docs/api-contract.md).
-
-**2. Authorize requests.**
-
-- The gateway forwards `/api/modules/<routePrefix>/**` to `<baseUrl>/**` with the caller's `Authorization: Bearer <jwt>`.
-- Validate the token with the JWKS (`http://auth-service:8081/.well-known/jwks.json`) and issuer `olympus`.
-- Allow the request when `root == true` or `perms` contains the required key.
-
-**3. UI (optional).**
-
-- Serve a page at `ui.url`. The shell shows it in an iframe at `/m/<key>/<path>`.
-- Allow same-origin framing: send `X-Frame-Options: SAMEORIGIN` or `frame-ancestors 'self'`.
-- On load, post `{type: "olympus:ready"}` to the parent.
-- The shell replies with `olympus:context`: token, user, locale, colour scheme, API base and path.
-- After that, the module may send `olympus:token-request`, `olympus:navigate` and `olympus:notify`.
-- [ADR 0003](docs/adr/0003-module-ui-iframe-vs-module-federation.md) explains why the UI uses iframes rather than Module Federation.
-
-**4. Run and register.**
-
-- Run it as its own Compose project that joins the external `olympus-net` network without publishing a host port (see `templates/module/docker-compose.yml`), or as its own Deployment + ClusterIP Service on Kubernetes.
-- Register the base URL under **Modules**, then assign the module's permissions to groups or users.
-- The route goes live within `OLYMPUS_ROUTES_REFRESH` (default 10 s), and the menu appears for users who hold the permissions.
-
-[`templates/module`](templates/module/README.md) is a complete, copyable template (not a platform service).
-It is a standalone Spring Boot app whose only Olympus dependency is the versioned `olympus-module-sdk`; a real
-module lives in its own repository, created with `./scripts/new-module.sh <dest> <key> [port]`, which copies and
-renames the template for you.
-
-## Repository layout
-
-```
-pom.xml                    Maven reactor (olympus-parent)
-platform/olympus-common    shared security/audit/problem-details auto-configuration (platform services)
-platform/olympus-module-sdk  SDK for modules: tenant isolation, permissions, manifest, platform client
-services/auth-service      identity, tenants, groups, tokens, JWKS
-services/registry-service  module registry, manifests, health, permission catalog
-services/core-service      audit trail, files, custom fields
-services/gateway           Spring Cloud Gateway with dynamic module routes
-frontend/                  React admin console (nginx image)
-templates/module           module template copied by new-module.sh (own compose, own PostgreSQL, k8s/)
-docker/                    service Dockerfile, Postgres init script
-k8s/                       Kustomize base, components and overlays
-scripts/smoke-test.sh      end-to-end check through the gateway
-scripts/new-module.sh      scaffold a self-contained module (own repo, own compose) from templates/module
-docs/                      API contract, configuration, ADRs, feature parity
-```
-
-## Documentation
-
-- [Module authoring + AI prompt](docs/module-authoring.md) · [API contract](docs/api-contract.md) · [Configuration](docs/configuration.md) · [Feature parity with Apolo](docs/feature-parity.md)
-- ADRs:
-  - [0001 Microservices and build layout](docs/adr/0001-microservices-and-build-layout.md)
-  - [0002 Frontend stack](docs/adr/0002-frontend-stack.md)
-  - [0003 Module UI: iframe vs Module Federation](docs/adr/0003-module-ui-iframe-vs-module-federation.md)
-  - [0004 Permissions in the JWT](docs/adr/0004-permissions-in-jwt.md)
-  - [0005 Tokens and key management](docs/adr/0005-tokens-and-key-management.md)
-  - [0006 Database per service](docs/adr/0006-database-per-service.md)
-  - [0007 Dynamic gateway routes](docs/adr/0007-dynamic-gateway-routes.md)
-  - [0008 Independent module repositories and startup](docs/adr/0008-independent-module-repos-and-startup.md)
-  - [0009 Module SDK, database per module and tenant isolation](docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)
-  - [0010 Quality gates, SonarQube and security scanning](docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md)
-
-## License
-
-Apache License 2.0, like the original Apolo (see [LICENSE](LICENSE)).
-
-## Tests & coverage
-
-- Backend: `mvn verify` runs the tests and JaCoCo. A module fails the build below **90% line / 80% branch** coverage (root `pom.xml`, `coverage.line.minimum` / `coverage.branch.minimum`; the module SDK sets the same values in its own POM). Excluded from coverage: `*Application` (Spring Boot `main`) and `*Properties` (configuration holders). Reports: `<module>/target/site/jacoco/` (`index.html`, `jacoco.xml`) and the aggregate in `target/site/jacoco-aggregate/`. Use `-Djacoco.haltOnFailure=false` to see the numbers without failing.
-- Frontend: `cd frontend && npm run test:coverage` (vitest + v8, thresholds 90% lines/statements/functions, 80% branches). Reports in `frontend/coverage/` (`index.html`, `lcov.info`).
-
-## Quality & security
-
-Tooling lives in [`quality/`](quality/README.md); commands, defaults and rules of engagement in [docs/quality-security.md](docs/quality-security.md). Everything runs in Docker with pinned images; reports go to `quality/reports/` (gitignored).
-
-- **Build-time (on by default in `scripts/verify.sh` and CI):** `quality/security/build-time.sh` runs Gitleaks, Semgrep, npm audit, Hadolint, IaC/Compose checks and kube-linter. `--heavy` adds OWASP Dependency-Check, SpotBugs + FindSecBugs, Trivy image scan and SBOMs. Fails on HIGH+.
-- **Docker build gate (off by default):** `OLYMPUS_SECURITY_SCAN=true docker compose build` or `scripts/build-secure.sh`. With the default `SECURITY_SCAN=false` the images are unchanged.
-- **Run-time (running local stack only):** `quality/security/runtime/run.sh` (baseline: headers, API smoke, container hardening, passive ZAP, safe Nuclei, Nikto), `--full` (active ZAP), `--pentest --i-own-this-target` (ffuf + sqlmap).
-- **SonarQube:** `docker compose -f quality/sonarqube/docker-compose.yml up -d`, then `quality/sonarqube/bootstrap.sh` and `quality/sonarqube/analyze.sh` (projects `olympus` and `olympus-frontend`, 90% coverage gate).
-- **Plain Maven:** `mvn -Psecurity verify` (SpotBugs + FindSecBugs, OWASP Dependency-Check; `NVD_API_KEY` from the environment), `mvn -Pquality verify` (Checkstyle report). Skip switches: `SKIP_SECURITY=1` for the scripts, `-Dsecurity.skip=true` for the profile.
-- **Hardening:** security headers at the gateway (HSTS in `prod`) and CSP in nginx, login rate limit (429 + `Retry-After`), actuator limited to `health,info`. Rationale: [ADR 0010](docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md).
+Apache License 2.0, assim como o projeto original Apolo (veja [LICENSE](LICENSE)).

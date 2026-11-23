@@ -112,7 +112,56 @@ class TenantContextFilterTest {
         TenantContext.runAs(other, () -> ran.set(TenantContext.requireTenantId()));
         assertThat(ran.get()).isEqualTo(other);
         assertThat(TenantContext.currentTenantId()).isEmpty();
+        assertThat(TenantContext.currentScope()).isEmpty();
         assertThatThrownBy(TenantContext::requireTenantId).isInstanceOf(TenantMissingException.class);
         assertThatThrownBy(() -> new TenantContext.Scope(null, null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void wrapsTasksAndDecoratesExecutorsAcrossThreads() throws Exception {
+        OlympusPrincipal user = new OlympusPrincipal(UUID.randomUUID(), "ada", null, null, TENANT, "acme", false,
+                null, null, null);
+        OlympusPrincipal noTenant = new OlympusPrincipal(UUID.randomUUID(), "bob", null, null, null, null, false,
+                null, null, null);
+        assertThatThrownBy(() -> TenantContext.callAs(noTenant, () -> "x"))
+                .isInstanceOf(TenantMissingException.class);
+
+        TenantContext.runAs(user, () -> {
+            assertThat(TenantContext.currentScope()).isPresent();
+            Runnable wrappedRunnable = TenantContext.wrap(() -> {
+                assertThat(TenantContext.requireTenantId()).isEqualTo(TENANT);
+                assertThat(TenantContext.currentPrincipal()).contains(user);
+            });
+            java.util.function.Supplier<UUID> wrappedSupplier = TenantContext.wrapSupplier(TenantContext::requireTenantId);
+            java.util.concurrent.Callable<UUID> wrappedCallable = TenantContext.wrapCallable(TenantContext::requireTenantId);
+            Runnable decorated = new TenantTaskDecorator().decorate(() ->
+                    assertThat(TenantContext.requireTenantId()).isEqualTo(TENANT));
+
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+            try {
+                pool.submit(wrappedRunnable).get();
+                assertThat(pool.submit(wrappedSupplier::get).get()).isEqualTo(TENANT);
+                assertThat(pool.submit(wrappedCallable).get()).isEqualTo(TENANT);
+                pool.submit(decorated).get();
+                java.util.concurrent.Executor propagating = TenantContext.propagatingExecutor(pool);
+                AtomicReference<UUID> seen = new AtomicReference<>();
+                java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+                propagating.execute(() -> {
+                    seen.set(TenantContext.requireTenantId());
+                    latch.countDown();
+                });
+                latch.await();
+                assertThat(seen.get()).isEqualTo(TENANT);
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            } finally {
+                pool.shutdownNow();
+            }
+        });
+
+        // Wrapping when no tenant is active clears any lingering scope on the worker thread
+        Runnable clearedTask = TenantContext.wrap(() -> assertThat(TenantContext.currentTenantId()).isEmpty());
+        TenantContext.runAs(TENANT, clearedTask);
+        assertThat(TenantContext.currentTenantId()).isEmpty();
     }
 }

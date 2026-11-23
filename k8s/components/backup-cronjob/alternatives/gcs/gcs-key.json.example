@@ -1,0 +1,7 @@
+{
+  "type": "service_account",
+  "project_id": "change-me-project",
+  "private_key_id": "change-me",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nchange-me\n-----END PRIVATE KEY-----\n",
+  "client_email": "olympus-backup@change-me-project.iam.gserviceaccount.com"
+}

@@ -22,11 +22,12 @@ add() { # add <severity> <url> <check> <detail>
   printf '    %-8s %-28s %s  %s\n' "$1" "$3" "$2" "$4"
 }
 fetch() { # fetch <url> [curl args] -> headers in $HDRS (lower-cased names), prints status
-  "${CURL[@]}" -m 15 -o /dev/null -D - "$@" 2>/dev/null | tr -d '\r' | awk 'NR==1 || /:/ {
+  { "${CURL[@]}" -m 15 -o /dev/null -D - "$@" 2>/dev/null || true; } | tr -d '\r' | awk 'NR==1 || /:/ {
       i = index($0, ":"); if (i) print tolower(substr($0, 1, i - 1)) ":" substr($0, i + 1); else print }' >"$HDRS"
   awk 'NR==1 {print $2}' "$HDRS"
 }
-hdr() { grep -i "^$1:" "$HDRS" | head -1 | cut -d: -f2- | sed 's/^ *//'; }
+# A missing header must yield an empty string, not a failing pipeline (set -e + pipefail would abort the script).
+hdr() { { grep -i "^$1:" "$HDRS" || true; } | head -1 | cut -d: -f2- | sed 's/^ *//'; }
 
 for path in / /index.html /users; do
   url="$FRONTEND_URL$path"

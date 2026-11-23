@@ -4,17 +4,20 @@ import {
   IconForms,
   IconHistory,
   IconLayoutDashboard,
+  IconSettings,
   IconUsers,
   IconUsersGroup,
   type Icon,
 } from '@tabler/icons-react';
-import { P } from '../auth/permissions';
+import { P, SETTINGS_PERMISSIONS } from '../auth/permissions';
 
 export interface NavEntry {
   to: string;
   labelKey: string;
   icon: Icon;
   permission?: string;
+  /** Visible with ANY of these permissions (root always). Combined with `permission` when both are set. */
+  anyOf?: readonly string[];
 }
 
 export interface NavSection {
@@ -36,13 +39,12 @@ export const STATIC_NAV: NavSection[] = [
       { to: '/tenants', labelKey: 'common:nav.tenants', icon: IconBuildingSkyscraper, permission: P.TENANT_LIST },
       { to: '/custom-fields', labelKey: 'common:nav.customFields', icon: IconForms, permission: P.CUSTOM_FIELD_MANAGE },
       { to: '/audit', labelKey: 'common:nav.audit', icon: IconHistory, permission: P.AUDIT_LIST },
+      { to: '/settings', labelKey: 'common:nav.settings', icon: IconSettings, anyOf: SETTINGS_PERMISSIONS },
     ],
   },
   {
     id: 'platform',
     titleKey: 'common:nav.platform',
-    items: [
-      { to: '/modules', labelKey: 'common:nav.modules', icon: IconApps, permission: P.MODULE_LIST },
-    ],
+    items: [{ to: '/modules', labelKey: 'common:nav.modules', icon: IconApps, permission: P.MODULE_LIST }],
   },
 ];

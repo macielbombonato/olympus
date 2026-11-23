@@ -46,6 +46,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
+        # nosemgrep: writable-filesystem-container -- PostgreSQL writes its data dir (PVC) plus /var/run/postgresql and /tmp; a read-only root fs needs emptyDir mounts that are not verifiable without a cluster.
         - name: postgres
           image: postgres:17-alpine
           imagePullPolicy: IfNotPresent

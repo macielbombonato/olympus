@@ -22,6 +22,7 @@ export function useAnalytics(analyticsId: string | null | undefined) {
     window.dataLayer = window.dataLayer ?? [];
     // gtag must push the `arguments` object itself, not an array copy.
     window.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params -- gtag.js requires the Arguments object, not an array
       window.dataLayer!.push(arguments);
     };
     window.gtag('js', new Date());

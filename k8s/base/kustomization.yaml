@@ -12,6 +12,7 @@ resources:
   - gateway.yaml
   - frontend.yaml
   - ingress.yaml
+  - ingress-backups.yaml
   - hpa.yaml
   - pdb.yaml
   - networkpolicy.yaml
@@ -30,6 +31,14 @@ configMapGenerator:
       - OLYMPUS_HEALTH_INTERVAL=PT30S
       - OLYMPUS_CORS_ORIGINS=http://olympus.local
       - OLYMPUS_FILES_DIR=/data/files
+      # Backup/restauração (core-service). Auth/registry URLs já estão acima; o gateway é usado para
+      # forçar o refresh das rotas após um restore. O limite de upload deve acompanhar o nginx do frontend
+      # (location /api/core/backups) e o Ingress olympus-backups (proxy-body-size).
+      - OLYMPUS_GATEWAY_URL=http://gateway:8080
+      - OLYMPUS_BACKUPS_DIR=/data/backups
+      - OLYMPUS_BACKUP_MAX_UPLOAD=2GB
+      - OLYMPUS_BACKUP_RETENTION_COUNT=10
+      - OLYMPUS_BACKUP_RETENTION_DAYS=30
 
 images:
   - name: olympus/auth-service

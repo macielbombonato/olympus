@@ -20,9 +20,14 @@ export const P = {
   AUDIT_LIST: 'AUDIT_LIST',
   CUSTOM_FIELD_MANAGE: 'CUSTOM_FIELD_MANAGE',
   FILE_UPLOAD: 'FILE_UPLOAD',
+  BACKUP_EXPORT: 'BACKUP_EXPORT',
+  BACKUP_IMPORT: 'BACKUP_IMPORT',
 } as const;
 
 export type CorePermission = (typeof P)[keyof typeof P];
+
+/** Settings page (menu + route): visible with ANY of these. Each action inside checks its own permission. */
+export const SETTINGS_PERMISSIONS: readonly CorePermission[] = [P.BACKUP_EXPORT, P.BACKUP_IMPORT];
 
 export interface PermissionSubject {
   root: boolean;

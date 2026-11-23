@@ -1,0 +1,42 @@
+- op: replace
+  path: /spec/jobTemplate/spec/template/spec/containers/0
+  value:
+    name: upload
+    image: mcr.microsoft.com/azure-cli:2.67.0   # fixe a versão/digest que você validar
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-ec"]
+    args:
+      - |
+        FILE=$(cat /backup/FILE_NAME)
+        echo "Enviando $FILE para o container $BACKUP_AZURE_CONTAINER"
+        # AZURE_STORAGE_CONNECTION_STRING é lida automaticamente pelo az (não aparece em argumentos).
+        az storage blob upload --only-show-errors \
+          --container-name "$BACKUP_AZURE_CONTAINER" \
+          --name "${BACKUP_AZURE_PREFIX}${FILE}" \
+          --file "/backup/$FILE"
+        echo "Upload concluído."
+    env:
+      - name: HOME
+        value: /tmp
+      - name: AZURE_CONFIG_DIR
+        value: /tmp/.azure
+      - name: BACKUP_AZURE_CONTAINER
+        valueFrom:
+          configMapKeyRef: { name: olympus-backup-config, key: BACKUP_AZURE_CONTAINER }
+      - name: BACKUP_AZURE_PREFIX
+        valueFrom:
+          configMapKeyRef: { name: olympus-backup-config, key: BACKUP_AZURE_PREFIX }
+      - name: AZURE_STORAGE_CONNECTION_STRING
+        valueFrom:
+          secretKeyRef: { name: olympus-backup-azure, key: AZURE_STORAGE_CONNECTION_STRING }
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    volumeMounts:
+      - { name: backup, mountPath: /backup, readOnly: true }
+      - { name: tmp, mountPath: /tmp }

@@ -1,0 +1,298 @@
+{
+  "title": "Backup e restauração",
+  "subtitle": "Gere backups completos da plataforma, baixe-os e restaure-os em uma instância nova.",
+  "loadError": "Não foi possível carregar as informações de backup",
+  "help": {
+    "title": "Primeira vez com backups? Comece aqui",
+    "intro": "Um backup é um único arquivo com tudo o que é preciso para trazer esta plataforma de volta após um desastre ou para levá-la a um cluster novo. Guarde cópias baixadas fora do cluster: os arquivos armazenados no servidor somem quando o cluster é destruído.",
+    "included": {
+      "title": "O que está incluído",
+      "databases": "Os bancos auth, registry e core: usuários, grupos, permissões, tenants e branding, módulos registrados, campos customizados e a trilha de auditoria.",
+      "files": "Arquivos enviados (como avatares e anexos), quando você escolhe incluí-los.",
+      "modules": "Dados dos módulos que suportam o contrato de backup, quando você escolhe incluir dados de módulos."
+    },
+    "notIncluded": {
+      "title": "O que NÃO está incluído",
+      "secrets": "Chaves JWT e segredos. A instância nova precisa subir com os mesmos segredos, principalmente OLYMPUS_ENCRYPTION_KEY.",
+      "sessions": "Sessões e refresh tokens. Todos, inclusive você, precisam entrar de novo depois da restauração.",
+      "modules": "Dados de módulos que não suportam o contrato de backup. Faça você mesmo o backup do banco desses módulos (por exemplo, com pg_dump).",
+      "cluster": "A configuração do cluster (manifestos Kubernetes, ingress, volumes, DNS e assim por diante)."
+    },
+    "recover": {
+      "title": "Como recuperar numa instância nova",
+      "step1": "Suba a plataforma nova com os mesmos secrets (principalmente OLYMPUS_ENCRYPTION_KEY) e com versão igual ou mais nova.",
+      "step2": "Entre com o rootuser.",
+      "step3": "Abra Administração → Configurações, seção Backup e restauração.",
+      "step4": "Clique em Restaurar backup e envie o arquivo de backup.",
+      "step5": "Informe a senha, se o arquivo for criptografado.",
+      "step6": "Clique em Validar (simulação). Nada é alterado ainda.",
+      "step7": "Confira o relatório e corrija qualquer problema apontado.",
+      "step8": "Clique em Restaurar e digite RESTAURAR BACKUP para confirmar.",
+      "step9": "Entre novamente com as credenciais que estavam no backup.",
+      "step10": "Suba ou registre novamente os módulos, se necessário."
+    }
+  },
+  "modules": {
+    "title": "Módulos",
+    "description": "Só os módulos que suportam o contrato de backup têm os dados salvos no backup.",
+    "summary": "{{included}} de {{total}} módulos têm os dados incluídos no backup.",
+    "empty": "Nenhum módulo registrado.",
+    "errorTitle": "Não foi possível verificar os módulos",
+    "error": "A lista de módulos não pôde ser carregada: {{error}}. Os dados dos módulos podem estar fora dos backups.",
+    "disabled": "Desabilitado",
+    "included": "Incluído no backup",
+    "notIncludedTitle": "Dados NÃO incluídos no backup",
+    "notIncludedText": "Faça o backup do banco deste módulo por conta própria (pg_dump).",
+    "reason": "Motivo: {{reason}}",
+    "columns": {
+      "module": "Módulo",
+      "health": "Saúde",
+      "backup": "Backup"
+    }
+  },
+  "download": {
+    "title": "Baixar backup",
+    "description": "Gera um backup completo da plataforma e baixa para o seu computador assim que ficar pronto.",
+    "contentsTitle": "O que o backup inclui",
+    "contents": {
+      "users": "Todos os usuários (inclusive hashes de senha e perfis)",
+      "groups": "Grupos e participação nos grupos",
+      "permissions": "Permissões concedidas a grupos e diretamente a usuários",
+      "tenants": "Tenants e o branding de cada um (nome, cores e ícone)",
+      "customFields": "Campos personalizados e seus valores",
+      "modules": "Módulos registrados: rotas, menus, permissões e traduções",
+      "audit": "A trilha de auditoria",
+      "files": "Arquivos enviados (opcional)",
+      "moduleData": "Dados dos módulos que suportam o contrato de backup (opcional, veja a lista de Módulos)"
+    },
+    "action": "Baixar backup",
+    "noPermission": "Você precisa da permissão \"Exportar backup\" (BACKUP_EXPORT) para baixar backups. Peça a um administrador.",
+    "warningModalTitle": "Antes de baixar o backup",
+    "warningTitle": "O servidor pode ficar instável",
+    "warningText": "Gerar e baixar um backup completo coloca o servidor sob alta demanda: todos os bancos, arquivos enviados e módulos são lidos de uma vez. Enquanto isso acontece, a plataforma pode ficar lenta ou instável para todos.",
+    "warningAdvice": "Prefira fazer isso fora do horário de pico.",
+    "warningContinue": "Entendi, continuar",
+    "warningDownload": "Entendi, baixar",
+    "optionsTitle": "Opções do backup",
+    "submit": "Gerar e baixar",
+    "started": "Backup iniciado. O download começa automaticamente quando ele ficar pronto."
+  },
+  "restoreAction": {
+    "title": "Restaurar backup",
+    "description": "Substitui os dados atuais da plataforma pelo conteúdo de um arquivo de backup.",
+    "steps": {
+      "upload": "Envie o arquivo de backup (e informe a senha, se ele for criptografado).",
+      "validate": "Rode a validação (simulação). Nada é alterado ainda.",
+      "confirm": "Restaure e confirme digitando a frase de confirmação."
+    },
+    "irreversibleTitle": "Esta ação não pode ser desfeita",
+    "irreversible": "A restauração substitui TODOS os usuários, grupos, permissões, tenants, módulos e configurações pelo conteúdo do backup e desconecta todo mundo, inclusive você.",
+    "action": "Restaurar backup",
+    "noPermission": "Você precisa da permissão \"Restaurar backup\" (BACKUP_IMPORT) para restaurar backups. Peça a um administrador."
+  },
+  "create": {
+    "includeFiles": "Incluir arquivos enviados",
+    "includeFilesHint": "Avatares, anexos e outros arquivos guardados pela plataforma.",
+    "includeModules": "Incluir dados de módulos",
+    "includeModulesHint": "Apenas para módulos que suportam o contrato de backup.",
+    "encryptionTitle": "Criptografe o backup",
+    "encryptionWarning": "O backup contém hashes de senha e dados sensíveis. Recomendamos fortemente protegê-lo com uma senha.",
+    "password": "Senha de criptografia",
+    "passwordHint": "Pelo menos {{min}} caracteres. Deixe vazio para gerar um backup sem criptografia.",
+    "passwordTooShort": "Use pelo menos {{min}} caracteres",
+    "passwordConfirm": "Confirme a senha de criptografia",
+    "passwordMismatch": "As senhas não coincidem",
+    "passwordUnrecoverable": "A senha não pode ser recuperada. Sem ela, não é possível restaurar o backup.",
+    "acknowledge": "Entendo que o arquivo não será criptografado",
+    "busy": "Outra operação de backup está em andamento. Aguarde ela terminar."
+  },
+  "stored": {
+    "title": "Backups no servidor",
+    "retention": "O servidor mantém os últimos {{keep}} backups por até {{days}} dias.",
+    "ephemeral": "Estes arquivos somem se o cluster for destruído. Baixe-os e guarde em um lugar seguro.",
+    "loadError": "Não foi possível carregar os backups.",
+    "emptyTitle": "Nenhum backup ainda",
+    "emptyDescription": "Gere um backup para vê-lo aqui.",
+    "columns": {
+      "name": "Nome",
+      "created": "Criado",
+      "size": "Tamanho",
+      "contents": "Conteúdo",
+      "actions": "Ações"
+    },
+    "encrypted": "Criptografado",
+    "notEncrypted": "Sem criptografia",
+    "createdBy": "por {{user}}",
+    "filesIncluded": "Arquivos enviados incluídos",
+    "filesNotIncluded": "Arquivos enviados não incluídos",
+    "modulesIncluded": "Módulos incluídos: {{modules}}",
+    "modulesSkipped": "Módulos ignorados: {{modules}}",
+    "warning": "Aviso: {{warning}}",
+    "download": "Baixar",
+    "downloadAria": "Baixar {{name}}",
+    "restore": "Restaurar este",
+    "restoreAria": "Restaurar {{name}}",
+    "deleteAria": "Apagar {{name}}",
+    "deleteTitle": "Apagar backup",
+    "deleteMessage": "Apagar {{name}} do servidor? Esta ação não pode ser desfeita.",
+    "deleted": "Backup apagado"
+  },
+  "restore": {
+    "title": "Restaurar a partir de um arquivo",
+    "description": "Envie um arquivo de backup, valide-o com uma simulação e só então restaure.",
+    "warningTitle": "Restaurar é destrutivo",
+    "warning": "A restauração substitui TODOS os dados atuais da plataforma pelo conteúdo do backup. Todas as sessões caem e todos precisam entrar de novo.",
+    "dropAria": "Escolher ou soltar um arquivo de backup",
+    "dropTitle": "Arraste o arquivo de backup aqui ou clique para escolher",
+    "dropHint": "Arquivos aceitos: .zip e .enc",
+    "fileInput": "Arquivo de backup",
+    "limit": "Tamanho máximo do arquivo: {{max}}",
+    "invalidExtension": "Arquivo não suportado. Escolha um backup .zip ou .enc.",
+    "tooLarge": "O arquivo tem {{size}}, acima do limite de {{max}}.",
+    "uploading": "Enviando... {{percent}}%",
+    "uploadProgress": "Progresso do envio",
+    "sourceUpload": "Arquivo enviado",
+    "sourceStored": "Guardado no servidor",
+    "remove": "Remover arquivo",
+    "password": "Senha do backup",
+    "passwordHint": "Este arquivo é criptografado. Informe a senha usada quando ele foi gerado.",
+    "validate": "Validar (simulação)",
+    "restore": "Restaurar",
+    "validated": "Validação concluída com sucesso. Você já pode restaurar este arquivo.",
+    "validateFirst": "Valide o arquivo primeiro. A restauração só é liberada após uma validação bem-sucedida do mesmo arquivo e da mesma senha.",
+    "confirmTitle": "Confirmar restauração",
+    "confirmIrreversible": "Esta ação não pode ser desfeita",
+    "confirmMessage": "TODOS os dados atuais (usuários, grupos, permissões, tenants, módulos e configurações) serão substituídos pelo conteúdo do backup e todas as sessões serão encerradas, inclusive a sua.",
+    "confirmFile": "Arquivo de backup:",
+    "confirmPhrase": "RESTAURAR BACKUP",
+    "confirmLabel": "Digite {{phrase}} para confirmar",
+    "confirmHint": "Digite a frase exatamente como aparece, em letras maiúsculas.",
+    "confirmMismatch": "O texto não corresponde à frase de confirmação.",
+    "confirmButton": "Restaurar agora"
+  },
+  "job": {
+    "startedBy": "Iniciado por {{user}}",
+    "unknownUser": "usuário desconhecido",
+    "currentStep": "{{step}} — {{percent}}%",
+    "progress": "Progresso: {{percent}}%",
+    "progressLabel": "Progresso da operação",
+    "steps": "Etapas",
+    "failed": "A operação falhou",
+    "exportDone": "Backup criado",
+    "exportDoneHint": "O arquivo está no servidor. Baixe-o e guarde uma cópia fora do cluster.",
+    "download": "Baixar este backup"
+  },
+  "jobType": {
+    "EXPORT": "Backup",
+    "VALIDATE": "Validação (simulação)",
+    "RESTORE": "Restauração"
+  },
+  "jobStatus": {
+    "QUEUED": "Na fila",
+    "RUNNING": "Em andamento",
+    "SUCCEEDED": "Concluído",
+    "FAILED": "Falhou"
+  },
+  "steps": {
+    "PREPARE": "Preparando",
+    "AUTH": "Exportando dados de autenticação",
+    "REGISTRY": "Exportando registro de módulos",
+    "CORE": "Exportando dados do core",
+    "FILES": "Exportando arquivos enviados",
+    "MODULES": "Exportando dados dos módulos",
+    "FINALIZE": "Finalizando o backup",
+    "EXTRACT": "Extraindo o arquivo",
+    "VERIFY": "Verificando a integridade",
+    "VALIDATE": "Validando o conteúdo",
+    "RESTORE_AUTH": "Restaurando dados de autenticação",
+    "RESTORE_REGISTRY": "Restaurando registro de módulos",
+    "RESTORE_CORE": "Restaurando dados do core",
+    "RESTORE_FILES": "Restaurando arquivos enviados",
+    "RESTORE_MODULES": "Restaurando dados dos módulos",
+    "REFRESH": "Atualizando a plataforma",
+    "HEALTH": "Verificando a saúde"
+  },
+  "stepStatus": {
+    "PENDING": "Pendente",
+    "RUNNING": "Em andamento",
+    "DONE": "Concluída",
+    "WARNING": "Atenção",
+    "FAILED": "Falhou",
+    "SKIPPED": "Ignorada"
+  },
+  "errorCode": {
+    "WRONG_PASSWORD": "Senha incorreta. Confira e tente de novo.",
+    "PASSWORD_REQUIRED": "Este backup é criptografado e precisa de senha.",
+    "CORRUPTED": "O arquivo de backup está corrompido ou incompleto.",
+    "CHECKSUM_MISMATCH": "A verificação de integridade do arquivo falhou. O arquivo foi alterado ou danificado.",
+    "UNSUPPORTED_FORMAT": "Este formato de backup não é suportado por esta versão.",
+    "SCHEMA_TOO_NEW": "O backup veio de uma versão mais nova da plataforma. Atualize esta instância primeiro.",
+    "UNSAFE_ENTRY": "O backup contém entradas inseguras e foi rejeitado.",
+    "TOO_LARGE": "O backup é maior que o limite permitido.",
+    "SERVICE_UNAVAILABLE": "Um serviço da plataforma está indisponível. Tente de novo em alguns minutos.",
+    "INVALID_DUMP": "O dump do banco dentro do backup é inválido.",
+    "BUSY": "Já existe outra operação de backup em andamento.",
+    "INTERNAL": "Ocorreu um erro interno. Verifique os logs do servidor."
+  },
+  "errors": {
+    "tooLarge": "O arquivo é maior que o tamanho máximo de envio.",
+    "rateLimited": "Muitas requisições. Aguarde um instante e tente de novo."
+  },
+  "component": {
+    "auth": "Autenticação (usuários, grupos, tenants)",
+    "registry": "Registro de módulos",
+    "core": "Core (auditoria, campos, metadados de arquivos)",
+    "files": "Arquivos enviados",
+    "module": "Módulo {{key}}"
+  },
+  "componentStatus": {
+    "INCLUDED": "Incluído",
+    "VALID": "Válido",
+    "RESTORED": "Restaurado",
+    "SKIPPED": "Ignorado",
+    "FAILED": "Falhou"
+  },
+  "report": {
+    "title": "Relatório",
+    "format": "Versão do formato {{version}}",
+    "platformVersion": "Versão da plataforma {{version}}",
+    "createdAt": "Criado em {{date}}",
+    "sessionInvalidated": "Todas as sessões caem após a restauração. Todos precisam entrar de novo.",
+    "warnings": "Avisos",
+    "modulesWithoutBackup": "Módulos sem backup",
+    "modulesWithoutBackupHint": "Os dados destes módulos não estão no backup. Faça o backup dos bancos deles por conta própria (pg_dump).",
+    "moduleSkip": "{{name}} ({{key}}): {{reason}}",
+    "columns": {
+      "component": "Componente",
+      "status": "Status",
+      "schema": "Versão do schema",
+      "contents": "Conteúdo"
+    },
+    "schemaFromTo": "backup {{from}} → destino {{to}}",
+    "rows": "Linhas: {{value}}",
+    "files": "Arquivos: {{value}}",
+    "showTables": "Mostrar tabelas de {{name}}",
+    "hideTables": "Ocultar tabelas de {{name}}",
+    "tablesOf": "Tabelas de {{name}}",
+    "skippedColumns": "Colunas ignoradas: {{columns}}"
+  },
+  "jobs": {
+    "title": "Operações recentes",
+    "empty": "Nenhuma operação ainda.",
+    "loadError": "Não foi possível carregar as operações recentes.",
+    "columns": {
+      "type": "Tipo",
+      "status": "Status",
+      "user": "Solicitado por",
+      "when": "Quando"
+    },
+    "view": "Ver detalhes",
+    "viewAria": "Ver detalhes de {{type}} ({{status}})"
+  },
+  "postRestore": {
+    "title": "Restauração concluída",
+    "message": "A restauração terminou com sucesso. Todas as sessões foram encerradas, então você precisa entrar novamente com as credenciais que estavam no backup.",
+    "hint": "Depois de entrar, suba ou registre novamente os módulos, se necessário.",
+    "login": "Ir para o login"
+  }
+}

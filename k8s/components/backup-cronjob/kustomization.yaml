@@ -1,0 +1,60 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Backup agendado do Olympus (OPCIONAL — não faz parte de nenhum overlay por padrão).
+#
+# O que faz, todo dia às 02:00 (America/Sao_Paulo), em um único Pod efêmero:
+#   1. initContainer `fetch` (curlimages/curl): POST http://core-service:8083/internal/backups
+#      (X-Internal-Key) -> o core gera o backup de forma síncrona (.zip, ou .zip.enc se houver senha)
+#      -> GET /internal/backups/{id}/download para um emptyDir.
+#   2. container `upload` (amazon/aws-cli): copia o arquivo para o bucket (S3 ou compatível).
+#      Alternativas (GCS, Azure Blob, rclone) em ./alternatives/ — ver README.md deste diretório.
+#
+# Como habilitar em overlays/prod (a partir da raiz do repositório):
+#   cp k8s/components/backup-cronjob/secrets.env.example    k8s/components/backup-cronjob/secrets.env
+#   cp k8s/components/backup-cronjob/s3-secrets.env.example k8s/components/backup-cronjob/s3-secrets.env
+#   $EDITOR k8s/components/backup-cronjob/{secrets.env,s3-secrets.env}     # ambos são ignorados pelo git
+#   # em k8s/overlays/prod/kustomization.yaml:
+#   #   components:
+#   #     - ../../components/backup-cronjob
+#   #   patches:                                  # destino do bucket (sobrescreve o placeholder do componente)
+#   #     - target: { kind: ConfigMap, name: olympus-backup-config }
+#   #       patch: |-
+#   #         - op: replace
+#   #           path: /data/BACKUP_S3_URI
+#   #           value: s3://meu-bucket/olympus/prod/
+#   kubectl apply -k k8s/overlays/prod
+#
+# Pré-requisito: o Secret `olympus-secrets` (chave OLYMPUS_INTERNAL_KEY) do overlay — o mesmo usado pelo core.
+# IMPORTANTE: liste o componente DIRETAMENTE no overlay que define o secretGenerator `olympus-secrets` (overlays/prod).
+# Se você o incluir num overlay empilhado por cima de `../prod`, o Kustomize não reescreve as referências aos
+# Secrets/ConfigMaps com hash e o Pod fica com `secret "olympus-secrets" not found`.
+# Restrição do Kustomize: `kubectl kustomize` só aceita arquivos dentro do diretório do componente
+# (por isso os .env ficam aqui, ao lado deste arquivo).
+
+resources:
+  - cronjob.yaml
+
+# Secret `olympus-backup`: senha de criptografia (AES-256-GCM + PBKDF2) do arquivo de backup.
+# Deixe OLYMPUS_BACKUP_PASSWORD vazio para NÃO criptografar (não recomendado: o backup contém hashes de
+# senha, tokens e dados de todos os tenants). GUARDE a senha fora do cluster: sem ela o backup é irrecuperável.
+# Secret `olympus-backup-s3`: credenciais do uploader S3 (use IRSA/Workload Identity quando possível e
+# remova este Secret). Os nomes ganham sufixo de hash; as referências do CronJob são reescritas.
+secretGenerator:
+  - name: olympus-backup
+    envs:
+      - secrets.env
+  - name: olympus-backup-s3
+    envs:
+      - s3-secrets.env
+
+# Valores NÃO secretos: destino e escopo do backup. Sobrescreva no overlay com `patches` (um generator
+# `behavior: merge` no overlay NÃO enxerga ConfigMaps gerados por componentes).
+configMapGenerator:
+  - name: olympus-backup-config
+    literals:
+      - BACKUP_S3_URI=s3://change-me-bucket/olympus/
+      - BACKUP_INCLUDE_FILES=true
+      - BACKUP_INCLUDE_MODULES=true
+      # Endpoint S3 compatível (MinIO, Cloudflare R2, Oracle…). Vazio = AWS S3.
+      - BACKUP_S3_ENDPOINT=

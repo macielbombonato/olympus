@@ -41,6 +41,27 @@ public record OlympusPrincipal(
         return root || permissions.containsAll(required);
     }
 
+    /** True when the caller is root or holds at least one of the permissions. */
+    public boolean hasAny(Collection<String> anyOf) {
+        if (root) {
+            return true;
+        }
+        if (anyOf == null || anyOf.isEmpty()) {
+            return false;
+        }
+        for (String permission : anyOf) {
+            if (permissions.contains(permission)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when the caller is root or holds at least one of the permissions. */
+    public boolean hasAny(String... anyOf) {
+        return anyOf != null && hasAny(List.of(anyOf));
+    }
+
     /**
      * Maps the claims of a validated token. Missing {@code tid} yields a principal without tenant (rejected by
      * {@code TenantContextFilter}); a malformed subject or {@code tid} throws {@link IllegalArgumentException}.

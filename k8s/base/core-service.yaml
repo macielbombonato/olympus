@@ -18,6 +18,28 @@ spec:
     requests:
       storage: 10Gi
 ---
+# Backups gerados/recebidos pelo core-service (OLYMPUS_BACKUPS_DIR=/data/backups): .zip ou .zip.enc.
+# Volume SEPARADO do core-files de propósito (o diretório de backups não pode ficar dentro de /data/files,
+# senão cada backup incluiria os backups anteriores).
+# Dimensionamento: >= 2x o MAIOR backup que você pretende manter/restaurar, mais a retenção local
+# (OLYMPUS_BACKUP_RETENTION_COUNT=10 / _DAYS=30). O fator 2x existe porque o restore extrai o backup
+# para uma área temporária antes de aplicá-lo (arquivo enviado + conteúdo extraído coexistem em disco).
+# Exemplo: backups de ~2 GB com retenção de 10 => 10 x 2 GB + 2 x 2 GB ~ 24 GB; 20Gi cobre o uso típico.
+# Mesmas regras do core-files: ReadWriteOnce + 1 réplica + Recreate (ver comentário acima).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: core-backups
+  labels:
+    app.kubernetes.io/name: core-service
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: core
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -101,12 +123,17 @@ spec:
               mountPath: /tmp
             - name: files
               mountPath: /data/files
+            - name: backups
+              mountPath: /data/backups
       volumes:
         - name: tmp
           emptyDir: {}
         - name: files
           persistentVolumeClaim:
             claimName: core-files
+        - name: backups
+          persistentVolumeClaim:
+            claimName: core-backups
 ---
 apiVersion: v1
 kind: Service

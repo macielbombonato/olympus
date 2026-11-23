@@ -2,6 +2,8 @@
 
 # ---- build ----
 FROM node:22-alpine AS build
+# pipefail: a failing command on the left of a pipe must fail the RUN (BusyBox ash supports it).
+SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -17,7 +19,7 @@ ARG SECURITY_SCAN_LEVEL=fast
 ARG SECURITY_SCAN_SEVERITY=HIGH
 RUN if [ "$SECURITY_SCAN" = "true" ]; then \
       set -e; \
-      level=$(echo "$SECURITY_SCAN_SEVERITY" | tr 'A-Z' 'a-z'); [ "$level" = medium ] && level=moderate; \
+      level=$(echo "$SECURITY_SCAN_SEVERITY" | tr '[:upper:]' '[:lower:]'); [ "$level" = medium ] && level=moderate; \
       omit="--omit=dev"; [ "$SECURITY_SCAN_LEVEL" = "full" ] && omit=""; \
       echo "SECURITY_SCAN: npm audit $omit --audit-level=$level"; \
       npm audit $omit --audit-level="$level"; \
@@ -35,4 +37,4 @@ COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1
+  CMD ["sh", "-c", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]

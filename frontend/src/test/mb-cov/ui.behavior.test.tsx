@@ -90,6 +90,22 @@ vi.mock('../../api/registry', async () => {
   const mocked = await import('./apiMock');
   return { registryApi: mocked.registryApi };
 });
+vi.mock('../../api/backup', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  backupApi: {
+    overview: vi.fn(async () => ({
+      maxUploadBytes: 1000,
+      retentionCount: 5,
+      retentionDays: 30,
+      minPasswordLength: 8,
+      busy: false,
+      modules: [],
+    })),
+    list: vi.fn(async () => []),
+    jobs: vi.fn(async () => []),
+    job: vi.fn(),
+  },
+}));
 vi.mock('../../api/client', async () => {
   const mocked = await import('./apiMock');
   return mocked.clientModule;
@@ -256,6 +272,15 @@ describe('authenticated shell', () => {
     expect(await screen.findByRole('heading', { name: 'Modules' })).toBeInTheDocument();
     await memory.navigate('/branding');
     expect(await screen.findByRole('heading', { name: 'Tenants' })).toBeInTheDocument();
+    await memory.navigate('/settings');
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Backup and restore' })).toBeInTheDocument();
+    // The old Backup page lives in Settings now; bookmarks keep working.
+    await memory.navigate('/modules');
+    await screen.findByRole('heading', { name: 'Modules' });
+    await memory.navigate('/backup');
+    await waitFor(() => expect(memory.state.location.pathname).toBe('/settings'), { timeout: 3000 });
+    expect(await screen.findByRole('heading', { name: 'Settings' }, { timeout: 3000 })).toBeInTheDocument();
     await memory.navigate('/profile');
     expect(await screen.findByRole('heading', { name: 'My profile' })).toBeInTheDocument();
     await memory.navigate('/m/tasks/board');
@@ -609,7 +634,8 @@ describe('widgets', () => {
     await userEvents.click(deleteButtons[deleteButtons.length - 1]);
     expect(confirmed).toHaveBeenCalled();
     confirmAction({ title: 'Node', message: <strong>node message</strong>, onConfirm: () => Promise.resolve() });
-    expect(await screen.findByText('node message')).toBeInTheDocument();
+    // Mantine keeps the previous modal mounted while its close transition runs, so the text can briefly exist twice.
+    expect((await screen.findAllByText('node message')).length).toBeGreaterThan(0);
 
     const onIcon = vi.fn();
     renderUi(<IconPicker value="bolt" onChange={onIcon} />);

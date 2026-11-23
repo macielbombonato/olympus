@@ -68,7 +68,7 @@ HEALTH=$("${CURL[@]}" "${AUTH[@]}" -X POST "$GATEWAY/api/registry/modules/$MOD_I
 [ "$HEALTH" = UP ] && pass "module health UP" || fail "module health: $HEALTH"
 
 echo "5. Call the module through the gateway (dynamic route, no restart)"
-for i in $(seq 1 20); do
+for _ in $(seq 1 20); do
   CODE=$(status "${AUTH[@]}" "$GATEWAY/api/modules/$MODULE_KEY/whoami"); [ "$CODE" = 200 ] && break; sleep 1
 done
 expect "GET /api/modules/$MODULE_KEY/whoami as root" 200 "$CODE"

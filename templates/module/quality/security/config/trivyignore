@@ -1,0 +1,4 @@
+# Arquivo de exceções do Trivy para o módulo (IDs de CVE ou misconfiguration, um por linha).
+# Toda entrada deve conter motivo e data de revisão (`exp:YYYY-MM-DD`). Exemplo:
+#   # CVE sem correção na imagem base Alpine e não explorável sem shell
+#   CVE-2026-00000 exp:2027-01-31

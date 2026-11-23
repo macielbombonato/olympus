@@ -21,10 +21,15 @@
     "audit": "Audit log",
     "platform": "Platform",
     "modules": "Modules",
+    "settings": "Settings",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "openMenu": "Open navigation",
     "closeMenu": "Close navigation"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Platform-wide administration settings."
   },
   "actions": {
     "label": "Actions",

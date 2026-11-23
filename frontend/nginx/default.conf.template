@@ -21,6 +21,30 @@ server {
         return 200 'ok';
     }
 
+    # Backup/restore of the platform: raw upload (POST /api/core/backups/uploads) and streamed download
+    # (GET /api/core/backups/{id}/download) of files up to 2 GB that can take a long time. Streaming both ways
+    # (no buffering on disk) and a long timeout, scoped to this path only: the rest of /api/ keeps 12m / 120s.
+    # Keep client_max_body_size aligned with OLYMPUS_BACKUP_MAX_UPLOAD (2GB) and the k8s Ingress olympus-backups.
+    # Only the GATEWAY_URL variable is substituted by the image's envsubst; $host, $scheme... stay nginx variables.
+    location /api/core/backups {
+        proxy_pass ${GATEWAY_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        send_timeout 3600s;
+        client_max_body_size 2048m;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
     # API (and module UIs) → Spring Cloud Gateway. Modules set their own headers/CSP.
     location /api/ {
         proxy_pass ${GATEWAY_URL};

@@ -6,3 +6,14 @@ target/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+quality/reports/
+quality/sonarqube/.env
+quality/sonarqube/.token
+quality/security/runtime/.env
+k8s/db-secrets.env
+.dependency-check/
+dependency-check-data/
+**/dependency-check-report.*
+**/.scannerwork/

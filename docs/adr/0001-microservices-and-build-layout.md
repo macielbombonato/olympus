@@ -1,36 +1,34 @@
-# ADR 0001 — Microservices and a single Maven multi-module build
+# ADR 0001 — Microsserviços e layout de build Maven multi-módulo
 
-- Status: accepted
+- **Status:** aceita
 
-## Context
+## Contexto
 
-Apolo was a monolith: one WAR with every concern (auth, tenants, files, audit, UI rendering).
-Olympus has to be pluggable: third-party modules join and leave at runtime, and the platform itself
-should scale and deploy per concern.
+O Apolo era um monolito: um único WAR concentrava autenticação, tenants, arquivos, auditoria e UI. O Olympus precisa ser plugável: módulos de negócio independentes entram e saem em tempo de execução, e a própria plataforma deve escalar e implantar por domínio funcional.
 
-## Decision
+## Decisão
 
-- Split the platform into four Spring Boot 3 / Java 21 services:
-  - `auth-service`: identity, tenants, groups, tokens, JWKS.
-  - `registry-service`: module catalog, manifests, health, permission catalog.
-  - `core-service`: audit trail, files, custom fields.
-  - `gateway`: Spring Cloud Gateway, the single public entry point.
-- Build them from one Maven reactor:
-  - `olympus-parent` (root `pom.xml`) pins Spring Boot, Spring Cloud and plugin versions.
-  - `platform/olympus-common` is a small auto-configured library. It carries the JWT → principal mapping, `@perm` checks, the internal-key filter, problem details and the audit publisher.
-- Each service is its own artifact and its own image (`docker/service.Dockerfile` with `--build-arg SERVICE=`).
-- Modules live outside the reactor (in their own repositories). The module template `templates/module` uses `spring-boot-starter-parent` and does not depend on `olympus-common`, which proves that a module only needs the public contract: JWKS, claims, manifest. It does not need our code.
+- Dividir a plataforma em quatro serviços Spring Boot 3.5 / Java 21:
+  - `auth-service`: identidade, tenants, branding, grupos, tokens RS256 e JWKS.
+  - `registry-service`: catálogo de módulos, manifests, health checks e catálogo de permissões.
+  - `core-service`: trilha de auditoria, arquivos e campos customizados.
+  - `gateway`: Spring Cloud Gateway (WebFlux), ponto único de entrada das APIs.
+- Compilar a plataforma a partir de um único reactor Maven (`olympus-parent` no `pom.xml` raiz):
+  - `platform/olympus-common` fornece mapeamento JWT → principal, `@perm`, `InternalKeyFilter`, `ProblemAdvice` e `HttpAuditPublisher` para os serviços Spring MVC da plataforma.
+  - `platform/olympus-module-sdk` possui `spring-boot-starter-parent` próprio (independente de `olympus-common`), é validado no reactor e publicado no GitHub Packages para consumo externo pelos módulos ([ADR 0011](0011-sdk-github-distribution-latest-and-semver.md)).
+- Cada serviço gera seu próprio artefato e imagem Docker via `docker/service.Dockerfile` (`--build-arg SERVICE=<nome>`).
+- Módulos vivem em repositórios separados fora do reactor e usam `spring-boot-starter-parent` + `olympus-module-sdk`.
 
-## Alternatives
+## Alternativas avaliadas
 
-| Option | Why not |
-|---|---|
-| Gradle multi-project | Equivalent capability; Maven matches the original project and the team's tooling. |
-| One repository per service | Atomic cross-service changes (contract + implementation) become multi-PR; overkill at this size. |
-| Modular monolith | Simpler to run, but modules could not be deployed, scaled or written in other stacks independently, which is the point of the platform. |
+| Opção | Por que não foi escolhida |
+| --- | --- |
+| Gradle multi-projeto | Capacidade equivalente, porém Maven alinha com o legado e com as ferramentas do time |
+| Um repositório por serviço da plataforma | Alterações atômicas entre contrato e serviços exigiriam múltiplos PRs coordenados |
+| Monolito modular | Simplificaria o deploy inicial, mas impediria ciclo de vida e stacks independentes para módulos |
 
-## Consequences
+## Consequências
 
-- `mvn verify` at the root builds and tests everything. A service can be built alone with `-pl services/<name> -am`.
-- Shared code is kept deliberately thin (no shared entities or DTOs) so services can evolve independently.
-- More moving parts at runtime, mitigated by Docker Compose (local) and Kustomize (cluster).
+- `mvn verify` na raiz compila e valida toda a plataforma (com gates JaCoCo ≥90% linhas / ≥80% branches).
+- Código compartilhado permanece enxuto (sem entidades ou DTOs compartilhados entre serviços).
+- Maior número de containers em runtime, mitigado por Docker Compose (local) e Kustomize (`k8s/`).

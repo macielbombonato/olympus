@@ -114,13 +114,13 @@ public class RootSeeder implements ApplicationRunner {
         if (group == null) {
             group = new PermissionGroup();
             group.setName(ADMINISTRATORS);
-            group.setDescription("All core platform permissions.");
+            group.setDescription("All core platform permissions except platform-level backup/restore.");
             group.setStatus(RecordStatus.ACTIVE);
             group.setCreatedBy("system");
             dirty = true;
         }
         for (CorePermission permission : CorePermission.values()) {
-            if (group.getPermissions().add(permission.name())) {
+            if (!permission.platformLevel() && group.getPermissions().add(permission.name())) {
                 dirty = true;
             }
         }

@@ -1,0 +1,26 @@
+# Configuração Gitleaks do módulo: regras padrão + allowlist exclusiva para valores dummy de dev
+# explicitamente documentados em .env.example e k8s/kustomization.yaml. Nunca coloque segredos reais aqui.
+title = "olympus-module"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Padrões públicos de desenvolvimento local"
+regexTarget = "match"
+regexes = [
+  '''dev-only-change-me''',
+  '''sonar-dev-only-change-me''',
+  '''Olympus#Dev2026''',
+  '''Olympus#Sonar2026''',
+]
+
+[[allowlists]]
+description = "Relatórios gerados e artefatos de build"
+paths = [
+  '''quality/reports/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)target/''',
+  '''(^|/)dist/''',
+  '''(^|/)package-lock\.json''',
+]

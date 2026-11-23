@@ -12,6 +12,9 @@ public final class OlympusClaims {
     public static final String GROUPS = "groups";
     public static final String LOCALE = "locale";
     public static final String AUDIENCE = "olympus";
+    /** Present only on service tokens minted for module backup calls; platform services reject such tokens. */
+    public static final String SERVICE = "svc";
+    public static final String SCOPE = "scope";
 
     private OlympusClaims() {
     }

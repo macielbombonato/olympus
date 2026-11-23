@@ -85,6 +85,7 @@ public class OlympusModuleSecurityAutoConfiguration {
                 .headers(h -> h
                         .frameOptions(f -> f.sameOrigin())
                         .contentSecurityPolicy(csp -> csp.policyDirectives("frame-ancestors 'self'")))
+                // nosemgrep: olympus-permit-all-outside-public-paths -- only the paths the module manifest declares public (health/manifest).
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicPaths(manifest).toArray(String[]::new)).permitAll()
                         .anyRequest().authenticated())

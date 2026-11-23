@@ -92,3 +92,22 @@ patches:
           - hosts:
               - olympus.example.com
             secretName: olympus-tls
+  # Ingress dedicado a /api/core/backups (limites altos só nesse path; ver base/ingress-backups.yaml).
+  # Sem cert-manager.io/cluster-issuer de propósito: o Certificate olympus-tls já é criado pelo Ingress
+  # `olympus`; duas annotations de issuer gerariam dois Certificates disputando o mesmo Secret.
+  - target:
+      kind: Ingress
+      name: olympus-backups
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: olympus.example.com
+      - op: add
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1force-ssl-redirect
+        value: "true"
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - olympus.example.com
+            secretName: olympus-tls

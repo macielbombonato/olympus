@@ -1,7 +1,10 @@
 package net.bombonato.olympus.example.task;
 
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.TENANT_A;
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.TENANT_B;
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.USER_ADA;
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.USER_BOB;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -24,7 +27,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import net.bombonato.olympus.sdk.tenant.TenantContext;
+import net.bombonato.olympus.sdk.testing.OlympusTestTokens;
+import net.bombonato.olympus.sdk.testing.PrincipalClaims;
+import net.bombonato.olympus.sdk.testing.TenantTestSupport;
 
 /** Tenant isolation is absolute: another tenant (root included) cannot list, read, change or delete a task. */
 @SpringBootTest
@@ -32,10 +37,6 @@ import net.bombonato.olympus.sdk.tenant.TenantContext;
 @ActiveProfiles("test")
 class TaskTenantIsolationTest {
 
-    private static final UUID TENANT_A = UUID.fromString("aaaaaaaa-0000-0000-0000-0000000000a1");
-    private static final UUID TENANT_B = UUID.fromString("bbbbbbbb-0000-0000-0000-0000000000b1");
-    private static final UUID ADA = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
-    private static final UUID BOB = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     private static final String[] ALL = {"EXAMPLE_TASK_READ", "EXAMPLE_TASK_WRITE", "EXAMPLE_TASK_DELETE"};
 
     @Autowired
@@ -49,15 +50,17 @@ class TaskTenantIsolationTest {
 
     @BeforeEach
     void clean() {
-        TenantContext.runAs(TENANT_A, tasks::deleteAllInBatch);
-        TenantContext.runAs(TENANT_B, tasks::deleteAllInBatch);
+        TenantTestSupport.asTenant(TENANT_A, tasks::deleteAllInBatch);
+        TenantTestSupport.asTenant(TENANT_B, tasks::deleteAllInBatch);
     }
 
     @Test
     void anotherTenantCannotSeeOrTouchTheTask() throws Exception {
-        UUID id = create(user(ADA, TENANT_A, false, ALL), "A's secret");
+        UUID id = create(user(USER_ADA, TENANT_A, false, ALL), "A's secret");
 
-        for (JwtRequestPostProcessor intruder : List.of(user(BOB, TENANT_B, false, ALL), user(BOB, TENANT_B, true))) {
+        for (JwtRequestPostProcessor intruder : List.of(
+                user(USER_BOB, TENANT_B, false, ALL),
+                user(USER_BOB, TENANT_B, true))) {
             String listed = mvc.perform(get("/tasks").with(intruder))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             assertThat(listed).isEqualTo("[]");
@@ -65,17 +68,17 @@ class TaskTenantIsolationTest {
             mvc.perform(delete("/tasks/" + id).with(intruder)).andExpect(status().isNotFound());
         }
 
-        mvc.perform(get("/tasks").with(user(ADA, TENANT_A, false, ALL)))
+        mvc.perform(get("/tasks").with(user(USER_ADA, TENANT_A, false, ALL)))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].title").value("A's secret"))
                 .andExpect(jsonPath("$[0].done").value(false));
-        assertThat(TenantContext.callAs(TENANT_A, () -> tasks.existsById(id))).isTrue();
+        assertThat(TenantTestSupport.callAsTenant(TENANT_A, () -> tasks.existsById(id))).isTrue();
     }
 
     @Test
     void rootSeesOnlyTheTenantItIsSignedInto() throws Exception {
-        create(user(ADA, TENANT_A, false, ALL), "in A");
-        create(user(BOB, TENANT_B, false, ALL), "in B");
+        create(user(USER_ADA, TENANT_A, false, ALL), "in A");
+        create(user(USER_BOB, TENANT_B, false, ALL), "in B");
 
         mvc.perform(get("/tasks").with(user(UUID.randomUUID(), TENANT_B, true)))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -85,24 +88,27 @@ class TaskTenantIsolationTest {
     @Test
     void mineNarrowsToTheCallersOwnTasksWithinTheTenant() throws Exception {
         UUID carol = UUID.randomUUID();
-        create(user(ADA, TENANT_A, false, ALL), "ada's");
+        create(user(USER_ADA, TENANT_A, false, ALL), "ada's");
         create(user(carol, TENANT_A, false, ALL), "carol's");
 
-        mvc.perform(get("/tasks").with(user(ADA, TENANT_A, false, ALL)))
+        mvc.perform(get("/tasks").with(user(USER_ADA, TENANT_A, false, ALL)))
                 .andExpect(jsonPath("$.length()").value(2));
-        mvc.perform(get("/tasks").param("mine", "true").with(user(ADA, TENANT_A, false, ALL)))
+        mvc.perform(get("/tasks").param("mine", "true").with(user(USER_ADA, TENANT_A, false, ALL)))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].title").value("ada's"));
     }
 
     @Test
     void sameTenantCanToggleAndDelete() throws Exception {
-        UUID id = create(user(ADA, TENANT_A, false, ALL), "work");
-        mvc.perform(patch("/tasks/" + id + "/toggle").with(user(ADA, TENANT_A, false, ALL)))
+        UUID id = create(user(USER_ADA, TENANT_A, false, ALL), "work");
+        mvc.perform(patch("/tasks/" + id + "/toggle").with(user(USER_ADA, TENANT_A, false, ALL)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.done").value(true));
-        mvc.perform(delete("/tasks/" + id).with(user(ADA, TENANT_A, false, ALL))).andExpect(status().isNoContent());
-        assertThat(TenantContext.callAs(TENANT_A, () -> tasks.existsById(id))).isFalse();
+        mvc.perform(patch("/tasks/" + id + "/toggle").with(user(USER_ADA, TENANT_A, false, ALL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.done").value(false));
+        mvc.perform(delete("/tasks/" + id).with(user(USER_ADA, TENANT_A, false, ALL))).andExpect(status().isNoContent());
+        assertThat(TenantTestSupport.callAsTenant(TENANT_A, () -> tasks.existsById(id))).isFalse();
     }
 
     private UUID create(JwtRequestPostProcessor token, String title) throws Exception {
@@ -114,11 +120,13 @@ class TaskTenantIsolationTest {
     }
 
     private static JwtRequestPostProcessor user(UUID user, UUID tenant, boolean root, String... perms) {
-        return jwt().jwt(b -> b.subject(user.toString())
-                .claim("username", user.equals(ADA) ? "ada" : "user-" + user.toString().substring(0, 4))
-                .claim("tenant", tenant.equals(TENANT_A) ? "tenant-a" : "tenant-b")
-                .claim("tid", tenant.toString())
-                .claim("root", root)
-                .claim("perms", List.of(perms)));
+        return OlympusTestTokens.token(PrincipalClaims.builder()
+                .userId(user)
+                .username(user.equals(USER_ADA) ? "ada" : "user-" + user.toString().substring(0, 4))
+                .tenantId(tenant)
+                .tenantKey(tenant.equals(TENANT_A) ? "tenant-a" : "tenant-b")
+                .root(root)
+                .permissions(perms)
+                .build());
     }
 }

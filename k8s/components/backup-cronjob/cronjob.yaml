@@ -1,0 +1,184 @@
+# CronJob de backup do Olympus. Ver kustomization.yaml (como habilitar) e README.md (alternativas de destino).
+#
+# Fluxo do Pod (initContainer -> container, compartilhando o emptyDir `backup`):
+#   fetch:  POST core:8083/internal/backups  (síncrono; 200 + job SUCCEEDED)  ->  GET .../{backupId}/download
+#   upload: copia o arquivo baixado para o armazenamento externo (padrão: S3).
+# O core já aplica a retenção LOCAL (OLYMPUS_BACKUP_RETENTION_COUNT/_DAYS); no bucket use uma lifecycle rule.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: olympus-backup
+  labels:
+    app.kubernetes.io/name: olympus-backup
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: backup
+spec:
+  schedule: "0 2 * * *"
+  timeZone: America/Sao_Paulo        # campo GA no Kubernetes >= 1.27
+  concurrencyPolicy: Forbid          # nunca dois backups ao mesmo tempo (o core também responde 409)
+  startingDeadlineSeconds: 3600      # se o controller perdeu a janela por mais de 1 h, pula esta execução
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2                # 3 tentativas no total
+      activeDeadlineSeconds: 10800   # teto de 3 h para backup + download + upload
+      ttlSecondsAfterFinished: 172800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: olympus-backup
+            # part-of=olympus: permite alcançar core:8083 pela NetworkPolicy `allow-olympus-internal`.
+            app.kubernetes.io/part-of: olympus
+            app.kubernetes.io/component: backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: fetch
+              # curl é suficiente: sem jq, o backupId é extraído com sed (o JSON do job é plano e de uma linha).
+              image: curlimages/curl:8.11.1
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  umask 077
+                  CORE="${OLYMPUS_CORE_URL%/}"
+                  INCLUDE_FILES="${BACKUP_INCLUDE_FILES:-true}"
+                  INCLUDE_MODULES="${BACKUP_INCLUDE_MODULES:-true}"
+
+                  # A chave interna vai por `curl -K -` (stdin) para não aparecer na lista de argumentos do processo;
+                  # o corpo (que pode conter a senha) vai por arquivo e é apagado logo após o uso.
+                  auth_cfg() { printf 'header = "X-Internal-Key: %s"\n' "$OLYMPUS_INTERNAL_KEY"; }
+
+                  if [ -n "${OLYMPUS_BACKUP_PASSWORD:-}" ]; then
+                    PW=$(printf '%s' "$OLYMPUS_BACKUP_PASSWORD" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
+                    printf '{"password":"%s","includeFiles":%s,"includeModules":%s}' \
+                      "$PW" "$INCLUDE_FILES" "$INCLUDE_MODULES" > /backup/request.json
+                  else
+                    echo "AVISO: OLYMPUS_BACKUP_PASSWORD vazio — o backup será gerado SEM criptografia."
+                    printf '{"includeFiles":%s,"includeModules":%s}' \
+                      "$INCLUDE_FILES" "$INCLUDE_MODULES" > /backup/request.json
+                  fi
+
+                  echo "Solicitando backup ao core-service (síncrono; pode levar vários minutos)..."
+                  HTTP=$(auth_cfg | curl -sS -K - -m 3000 -o /backup/job.json -w '%{http_code}' \
+                    -X POST -H 'Content-Type: application/json' \
+                    --data-binary @/backup/request.json "$CORE/internal/backups" || true)
+                  rm -f /backup/request.json
+                  if [ "$HTTP" != "200" ]; then
+                    echo "ERRO: POST /internal/backups respondeu HTTP ${HTTP:-???}:" >&2
+                    head -c 2000 /backup/job.json >&2 || true; echo >&2
+                    exit 1
+                  fi
+                  if ! grep -q '"status"[[:space:]]*:[[:space:]]*"SUCCEEDED"' /backup/job.json; then
+                    echo "ERRO: o job de backup não terminou em SUCCEEDED:" >&2
+                    head -c 2000 /backup/job.json >&2; echo >&2
+                    exit 1
+                  fi
+
+                  ID=$(sed -n 's/.*"backupId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /backup/job.json | head -n 1)
+                  case "$ID" in
+                    ""|*[!A-Za-z0-9._-]*) echo "ERRO: backupId ausente ou inválido na resposta do core." >&2; exit 1 ;;
+                  esac
+                  echo "Backup gerado: $ID — baixando..."
+
+                  auth_cfg | curl -sS -f -K - -m 3000 -OJ --output-dir /backup "$CORE/internal/backups/$ID/download"
+                  FILE=$(ls /backup | grep -E '^olympus-backup-.*\.zip(\.enc)?$' | head -n 1 || true)
+                  if [ -z "$FILE" ] || [ ! -s "/backup/$FILE" ]; then
+                    echo "ERRO: arquivo de backup não encontrado/vazio após o download." >&2
+                    exit 1
+                  fi
+                  printf '%s' "$FILE" > /backup/FILE_NAME
+                  echo "Download concluído: $FILE ($(wc -c < "/backup/$FILE") bytes)"
+              env:
+                - name: OLYMPUS_CORE_URL
+                  valueFrom:
+                    configMapKeyRef: { name: olympus-config, key: OLYMPUS_CORE_URL }
+                - name: OLYMPUS_INTERNAL_KEY
+                  valueFrom:
+                    secretKeyRef: { name: olympus-secrets, key: OLYMPUS_INTERNAL_KEY }
+                - name: OLYMPUS_BACKUP_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: olympus-backup, key: OLYMPUS_BACKUP_PASSWORD, optional: true }
+                - name: BACKUP_INCLUDE_FILES
+                  valueFrom:
+                    configMapKeyRef: { name: olympus-backup-config, key: BACKUP_INCLUDE_FILES, optional: true }
+                - name: BACKUP_INCLUDE_MODULES
+                  valueFrom:
+                    configMapKeyRef: { name: olympus-backup-config, key: BACKUP_INCLUDE_MODULES, optional: true }
+              resources:
+                requests: { cpu: 50m, memory: 32Mi }
+                limits: { cpu: 500m, memory: 128Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            # ---- Destino padrão: S3 (ou compatível via BACKUP_S3_ENDPOINT) ----
+            # Para GCS / Azure Blob / rclone, aplique um dos patches de ./alternatives/ (substituem este container).
+            - name: upload
+              image: amazon/aws-cli:2.22.35
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  FILE=$(cat /backup/FILE_NAME)
+                  DEST="${BACKUP_S3_URI%/}/$FILE"
+                  set -- s3 cp "/backup/$FILE" "$DEST" --only-show-errors
+                  if [ -n "${BACKUP_S3_ENDPOINT:-}" ]; then set -- "$@" --endpoint-url "$BACKUP_S3_ENDPOINT"; fi
+                  echo "Enviando $FILE para $DEST"
+                  aws "$@"
+                  echo "Upload concluído."
+              env:
+                - name: HOME                 # o aws-cli grava cache em $HOME; o rootfs é somente leitura
+                  value: /tmp
+                - name: BACKUP_S3_URI
+                  valueFrom:
+                    configMapKeyRef: { name: olympus-backup-config, key: BACKUP_S3_URI }
+                - name: BACKUP_S3_ENDPOINT
+                  valueFrom:
+                    configMapKeyRef: { name: olympus-backup-config, key: BACKUP_S3_ENDPOINT, optional: true }
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: { name: olympus-backup-s3, key: AWS_ACCESS_KEY_ID }
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: { name: olympus-backup-s3, key: AWS_SECRET_ACCESS_KEY }
+                - name: AWS_DEFAULT_REGION
+                  valueFrom:
+                    secretKeyRef: { name: olympus-backup-s3, key: AWS_DEFAULT_REGION, optional: true }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: "1", memory: 512Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backup
+              emptyDir:
+                # Área temporária do arquivo baixado (usa o armazenamento efêmero do nó). Dimensione >= maior backup.
+                sizeLimit: 10Gi
+            - name: tmp
+              emptyDir: {}

@@ -47,8 +47,9 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
+        # nosemgrep: writable-filesystem-container -- PostgreSQL writes its data dir (PVC) plus /var/run/postgresql and /tmp.
         - name: postgres
-          image: postgres:17-alpine
+          image: postgres:17.12-alpine
           imagePullPolicy: IfNotPresent
           ports:
             - name: postgres

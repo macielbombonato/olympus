@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Destino ALTERNATIVO: Google Cloud Storage (substitui o container `upload` S3 do componente base).
+# Uso (em overlays/prod/kustomization.yaml; ORDEM importa — o componente base vem primeiro):
+#   components:
+#     - ../../components/backup-cronjob
+#     - ../../components/backup-cronjob/alternatives/gcs
+# Credenciais: chave JSON de uma service account com roles/storage.objectCreator no bucket (somente criação).
+#   cp gcs-key.json.example gcs-key.json && $EDITOR gcs-key.json      # (ignorado pelo git; use a chave real)
+# O componente base ainda gera o Secret `olympus-backup-s3`: crie um s3-secrets.env VAZIO (`touch s3-secrets.env`).
+# Destino: literal BACKUP_GCS_URI (gs://bucket/prefixo/) — sobrescreva no overlay com `patches` (op replace em /data/<CHAVE> do ConfigMap olympus-backup-config).
+# Retenção no bucket: use uma Object Lifecycle rule (ex.: Delete após 30–90 dias).
+
+secretGenerator:
+  - name: olympus-backup-gcs
+    files:
+      - key.json=gcs-key.json
+
+configMapGenerator:
+  - name: olympus-backup-config
+    behavior: merge
+    literals:
+      - BACKUP_GCS_URI=gs://change-me-bucket/olympus/
+
+patches:
+  - target:
+      kind: CronJob
+      name: olympus-backup
+    path: patch.yaml

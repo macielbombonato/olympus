@@ -1,51 +1,57 @@
 #!/usr/bin/env bash
-# Scaffold a new, self-contained Olympus module from the in-repo template templates/module.
+# Gera um repositório independente e completo de módulo Olympus a partir de templates/module.
 #
-#   scripts/new-module.sh <dest-dir> <key> [port]
+# Uso:
+#   scripts/new-module.sh <dest-dir> <key> [port] [route-prefix]
 #
-#   scripts/new-module.sh ~/code/olympus-billing billing 8091
+# Exemplos:
+#   scripts/new-module.sh ../olympus-billing billing 8091
+#   scripts/new-module.sh ../olympus-hr hr-portal 8092 rh
 #
-# <key> follows the registry rule ^[a-z][a-z0-9-]{1,39}$ and becomes the module key AND route prefix.
-# Renames: Java package, class names, Maven artifact, compose project/service/container, permission prefix
-# (EXAMPLE_ -> <KEY>_), UI title, HTTP port (default 8090) and the module database (<key>-db service, database
-# <key> with - -> _, volume <key>-db-data, private network <key>-private). The result does not depend on this repo:
-# put it in its own Git repository and start it with its own `docker compose up -d --build`.
-# The generated compose publishes no host port (only olympus-net); docker-compose.debug.yml is the opt-in override.
+# <key> segue a regra do registry ^[a-z][a-z0-9-]{1,39}$. [route-prefix] assume <key> quando omitido.
+# Gera: código Java + Flyway + UI iframe + testes de isolamento + gate JaCoCo (>=90% linhas / >=80% branches)
+#       + Dockerfile/Compose consumindo olympus-module-sdk `latest` do GitHub Packages + pasta quality/ completa
+#       (Gitleaks, Semgrep, Hadolint, IaC/Compose, kube-linter, Dependency-Check, OSV, SpotBugs, Trivy, SBOM,
+#       DAST/runtime pelo gateway, SonarQube opcional) + workflow .github/workflows/module-ci.yml + k8s/.
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <dest-dir> <key> [port]" >&2
+  echo "uso: $0 <dest-dir> <key> [port] [route-prefix]" >&2
   exit 2
 }
 
-[[ $# -ge 2 && $# -le 3 ]] || usage
+[[ $# -ge 2 && $# -le 4 ]] || usage
 DEST="$1"
 KEY="$2"
 PORT="${3:-8090}"
+PREFIX="${4:-$KEY}"
 
 if [[ ! "$KEY" =~ ^[a-z][a-z0-9-]{1,39}$ ]]; then
-  echo "error: key '$KEY' must match ^[a-z][a-z0-9-]{1,39}\$ (lowercase, digits, dashes)" >&2
+  echo "erro: key '$KEY' deve casar com ^[a-z][a-z0-9-]{1,39}\$ (minúsculas, dígitos, hífen)" >&2
+  exit 2
+fi
+if [[ ! "$PREFIX" =~ ^[a-z][a-z0-9-]{1,39}$ ]]; then
+  echo "erro: route-prefix '$PREFIX' deve casar com ^[a-z][a-z0-9-]{1,39}\$" >&2
   exit 2
 fi
 if [[ ! "$PORT" =~ ^[0-9]{2,5}$ ]]; then
-  echo "error: port '$PORT' is not a number" >&2
+  echo "erro: port '$PORT' deve ser numérica" >&2
   exit 2
 fi
 if [[ -e "$DEST" && -n "$(ls -A "$DEST" 2>/dev/null)" ]]; then
-  echo "error: destination '$DEST' already exists and is not empty" >&2
+  echo "erro: destino '$DEST' já existe e não está vazio" >&2
   exit 1
 fi
-command -v perl >/dev/null || { echo "error: perl is required" >&2; exit 1; }
+command -v perl >/dev/null || { echo "erro: perl é obrigatório" >&2; exit 1; }
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-SDK_DIR="$REPO/platform/olympus-module-sdk"
 SRC="${OLYMPUS_MODULE_TEMPLATE:-$REPO/templates/module}"
 if [[ ! -f "$SRC/pom.xml" ]]; then
-  echo "error: module template not found at $SRC (expected templates/module; override with OLYMPUS_MODULE_TEMPLATE)" >&2
+  echo "erro: template de módulo não encontrado em $SRC (defina OLYMPUS_MODULE_TEMPLATE se necessário)" >&2
   exit 1
 fi
 
-UPPER="$(printf '%s' "$KEY" | tr 'a-z-' 'A-Z_')"
+UPPER="$(printf '%s' "$KEY" | tr '[:lower:]-' '[:upper:]_')"
 PKG="$(printf '%s' "$KEY" | tr -d '-')"
 PASCAL="$(printf '%s' "$KEY" | perl -pe 's/(^|-)([a-z0-9])/\U$2/g')"
 CAMEL="$(printf '%s' "$PASCAL" | perl -pe 's/^(.)/\l$1/')"
@@ -54,7 +60,7 @@ DBNAME="$(printf '%s' "$KEY" | tr '-' '_')"
 
 mkdir -p "$DEST"
 DEST="$(cd "$DEST" && pwd)"
-(cd "$SRC" && tar --exclude='./target' -cf - .) | (cd "$DEST" && tar -xf -)
+(cd "$SRC" && tar --exclude='./target' --exclude='./quality/reports' -cf - .) | (cd "$DEST" && tar -xf -)
 
 for base in "$DEST/src/main/java/net/bombonato/olympus" "$DEST/src/test/java/net/bombonato/olympus"; do
   if [[ -d "$base/example" && "$PKG" != "example" ]]; then
@@ -65,18 +71,27 @@ find "$DEST/src" -type f -name 'Example*.java' | while read -r f; do
   mv "$f" "$(dirname "$f")/${PASCAL}$(basename "$f" | sed 's/^Example//')"
 done
 
-export KEY UPPER PKG PASCAL CAMEL TITLE PORT DBNAME SDK_DIR
+export KEY PREFIX UPPER PKG PASCAL CAMEL TITLE PORT DBNAME
+# shellcheck disable=SC2016 # perl program: $ENV{...} is perl, not shell
 RENAME='
   s/net\.bombonato\.olympus\.example\b/net.bombonato.olympus.$ENV{PKG}/g;
-  s/\bexample-db\b/$ENV{KEY}-db/g;
-  s/\bexample-private\b/$ENV{KEY}-private/g;
+  s{\.routePrefix\("example"\)}{.routePrefix("$ENV{PREFIX}")}g;
+  s{jsonPath\("\$\.routePrefix"\)\.value\("example"\)}{jsonPath("\$.routePrefix").value("$ENV{PREFIX}")}g;
+  s{\bMODULE_ROUTE_PREFIX(=|:-)example\b}{MODULE_ROUTE_PREFIX$1$ENV{PREFIX}}g;
+  s{\bMODULE_KEY(=|:-)example\b}{MODULE_KEY$1$ENV{KEY}}g;
+  s{\bolympus-example-module\b}{olympus-$ENV{KEY}-module}g;
+  s{\bolympus-example-sonar\b}{olympus-$ENV{KEY}-sonar}g;
+  s{\bolympus-example\b}{olympus-$ENV{KEY}}g;
+  s{Olympus module example}{Olympus module $ENV{KEY}}g;
+  s{\bexample-sonar\b}{$ENV{KEY}-sonar}g;
+  s{\bexample-db\b}{$ENV{KEY}-db}g;
+  s{\bexample-private\b}{$ENV{KEY}-private}g;
   s{(:5432/)example\b}{$1$ENV{DBNAME}}g;
   s/\b(DB_NAME|DB_USER|DB_USERNAME)(:-|=|:)example\b/$1$2$ENV{DBNAME}/g;
   s/\bjdbc:h2:mem:example\b/jdbc:h2:mem:$ENV{DBNAME}/g;
-  s{\$\{OLYMPUS_SDK_DIR:-\.\./\.\./platform/olympus-module-sdk\}}{\${OLYMPUS_SDK_DIR:-$ENV{SDK_DIR}}}g;
   s/\bexample-module\b/$ENV{KEY}-module/g;
-  s{/api/modules/example/}{/api/modules/$ENV{KEY}/}g;
-  s{/m/example/}{/m/$ENV{KEY}/}g;
+  s{/api/modules/example/}{/api/modules/$ENV{PREFIX}/}g;
+  s{/m/example/}{/m/$ENV{PREFIX}/}g;
   s/"example"/"$ENV{KEY}"/g;
   s/'"'"'example'"'"'/'"'"'$ENV{KEY}'"'"'/g;
   s/`(key=)?example`/`$1$ENV{KEY}`/g;
@@ -91,25 +106,27 @@ RENAME='
 '
 find "$DEST" -type f \( -name '*.java' -o -name '*.yml' -o -name '*.yaml' -o -name '*.xml' -o -name '*.js' \
     -o -name '*.html' -o -name '*.md' -o -name 'Dockerfile' -o -name '.dockerignore' -o -name '.gitignore' \
-    -o -name '*.properties' -o -name '.env.example' \) |
+    -o -name '*.properties' -o -name '.env.example' -o -name '*.sh' -o -name '*.toml' \) |
   while IFS= read -r f; do
     perl -pi -e "$RENAME" "$f"
   done
 perl -0pi -e 's/\n?<!-- template-only -->.*?<!-- \/template-only -->\n?/\n/gs' "$DEST/README.md"
 
-echo "Created module '$KEY' in $DEST"
-echo "  Java package : net.bombonato.olympus.$PKG"
-echo "  Permissions  : ${UPPER}_*"
-echo "  Route        : /api/modules/$KEY/**  (register base URL http://$KEY-module:$PORT)"
-echo "  Host port    : none (reachable only on olympus-net, via the gateway; debug: docker-compose.debug.yml)"
-echo "  Database     : own PostgreSQL service $KEY-db, database $DBNAME, volume $KEY-db-data,"
-echo "                 private network $KEY-private (not on olympus-net); migrations in src/main/resources/db/migration"
-echo "  SDK          : net.bombonato.olympus:olympus-module-sdk, Docker build context $SDK_DIR"
-echo "                 (override with OLYMPUS_SDK_DIR in .env, or use GitHub Packages — see docs/adr/0009)"
+find "$DEST" -type f \( -name '*.sh' -o -name 'pre-commit' \) | while IFS= read -r f; do chmod +x "$f"; done
+
+echo "Módulo '$KEY' gerado em $DEST"
+echo "  Pacote Java   : net.bombonato.olympus.$PKG"
+echo "  Permissões    : ${UPPER}_*"
+echo "  Rota Gateway  : /api/modules/$PREFIX/**  (registrar base URL http://$KEY-module:$PORT)"
+echo "  Porta no host : nenhuma (acesso exclusivo via olympus-net / gateway; debug: docker-compose.debug.yml)"
+echo "  Banco próprio : PostgreSQL $KEY-db, database $DBNAME, volume $KEY-db-data, rede interna $KEY-private"
+echo "  SDK           : net.bombonato.olympus:olympus-module-sdk:\${olympus.sdk.version} (padrão: latest no GitHub Packages)"
+echo "  Qualidade     : scripts/verify.sh · quality/security/ · quality/sonarqube/ · .github/workflows/module-ci.yml"
 echo
-echo "Next steps:"
-echo "  mvn -f $SDK_DIR/pom.xml install   # once, so a local 'mvn verify' finds the SDK"
-echo "  cd $DEST && cp .env.example .env && git init && git add . && git commit -m 'Initial $KEY module'"
-echo "  docker compose up -d --build      # needs the platform running (network olympus-net)"
-echo "  docker compose logs $KEY-module | grep 'Register in Olympus'"
-echo "Then rename the sample 'tasks' domain to your own and register the module under Modules → Register."
+echo "Próximos passos:"
+echo "  cd $DEST"
+echo "  cp .env.example .env    # preencha GITHUB_TOKEN (read:packages) ou MAVEN_SETTINGS_FILE e DB_PASSWORD"
+echo "  git init && git add . && git commit -m 'chore: initial $KEY module'"
+echo "  docker compose up -d --build"
+echo "  docker compose logs -f $KEY-module   # confirme 'Register in Olympus with base URL: http://$KEY-module:$PORT'"
+echo "Depois renomeie o domínio de exemplo 'tasks' para o seu negócio e registre em Módulos -> Registrar módulo."

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Hook Git pre-commit opt-in: bloqueia commits com possíveis segredos no diff staged (Gitleaks).
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+CONFIG="quality/security/config/gitleaks.toml"
+cd "$ROOT" || exit 1
+# shellcheck source=../../versions.env
+. "$ROOT/quality/versions.env"
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config "$CONFIG" .
+elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  docker run --rm -v "$ROOT:/src" -w /src \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+    "$GITLEAKS_IMAGE" git --pre-commit --staged --redact --no-banner --config "$CONFIG" .
+else
+  echo "pre-commit: gitleaks e Docker indisponíveis — verificação ignorada." >&2
+  exit 0
+fi
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "pre-commit: Gitleaks detectou possíveis segredos nas alterações staged." >&2
+fi
+exit "$rc"

@@ -1,0 +1,33 @@
+- op: replace
+  path: /spec/jobTemplate/spec/template/spec/containers/0
+  value:
+    name: upload
+    image: rclone/rclone:1.68.2   # fixe a versão/digest que você validar
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-ec"]
+    args:
+      - |
+        FILE=$(cat /backup/FILE_NAME)
+        echo "Enviando $FILE para ${BACKUP_RCLONE_PATH%/}/"
+        rclone copyto "/backup/$FILE" "${BACKUP_RCLONE_PATH%/}/$FILE"
+        echo "Upload concluído."
+    env:
+      - name: HOME
+        value: /tmp
+      - name: BACKUP_RCLONE_PATH
+        valueFrom:
+          configMapKeyRef: { name: olympus-backup-config, key: BACKUP_RCLONE_PATH }
+    envFrom:
+      - secretRef:
+          name: olympus-backup-rclone
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    volumeMounts:
+      - { name: backup, mountPath: /backup, readOnly: true }
+      - { name: tmp, mountPath: /tmp }

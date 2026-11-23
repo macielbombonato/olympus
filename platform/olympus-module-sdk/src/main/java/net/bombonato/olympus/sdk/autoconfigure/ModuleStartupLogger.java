@@ -46,12 +46,16 @@ public class ModuleStartupLogger implements ApplicationListener<ApplicationReady
 
     List<String> lines(String baseUrl) {
         String ui = manifest.ui() == null ? "(none)" : manifest.ui().url();
+        String backup = manifest.supportsBackup()
+                ? manifest.backup().exportPath() + " | " + manifest.backup().importPath()
+                : "not supported (module data stays out of the platform backup)";
         return List.of(
                 "Olympus module '" + manifest.key() + "' ready",
                 "Register in Olympus with base URL: " + baseUrl,
                 "Manifest: " + baseUrl + ModuleManifestController.PATH,
                 "Gateway path: " + manifest.gatewayPath(),
-                "UI: " + ui);
+                "UI: " + ui,
+                "Platform backup: " + backup);
     }
 
     static String baseUrl(String configured, String applicationName, String hostname, int port) {

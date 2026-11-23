@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Supressões OWASP Dependency-Check. Toda entrada deve justificar falso positivo ou não-explorabilidade e definir validade (`until`). -->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

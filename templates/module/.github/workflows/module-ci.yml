@@ -1,0 +1,151 @@
+# Pipeline CI/CD padrão do módulo Olympus (espelha o modelo quality-security.yml da plataforma).
+# Secrets recomendados no repositório do módulo:
+#   - OLYMPUS_PACKAGES_TOKEN : PAT com escopo `read:packages` (obrigatório quando o repo do SDK é privado
+#                              ou pertence a outra conta; fallback para GITHUB_TOKEN dentro do mesmo dono).
+#   - NVD_API_KEY            : opcional para acelerar o OWASP Dependency-Check no job `heavy`.
+#   - SONAR_TOKEN / SONAR_HOST_URL : opcionais para habilitar o job `sonar`.
+# Nenhuma expressão ${{ ... }} é interpolada diretamente em `run:` (tudo via `env:`).
+name: module-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      heavy:
+        description: Executar checagens pesadas (Dependency-Check, OSV, SpotBugs, Trivy imagem, SBOM)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: module-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NO_COLOR: "1"
+
+jobs:
+  fast:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MAVEN_AUTH_TOKEN: ${{ secrets.OLYMPUS_PACKAGES_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: x-access-token
+          server-password: MAVEN_AUTH_TOKEN
+
+      - name: Invalidar cache local do SDK `latest` antes do build
+        run: rm -rf ~/.m2/repository/net/bombonato/olympus/olympus-module-sdk/latest
+
+      - name: Testes, migrations Flyway, gate JaCoCo (>=90% linhas / >=80% branches) e frontend
+        run: SKIP_SECURITY=1 scripts/verify.sh
+
+      - name: Segurança rápida em build-time (Gitleaks, Semgrep, Hadolint, IaC, kube-linter)
+        run: |
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then export GITLEAKS_LOG_OPTS="origin/${GITHUB_BASE_REF}..HEAD"; fi
+          quality/security/build-time.sh
+
+      - name: Upload de relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-quality-reports-fast
+          path: |
+            quality/reports/
+            target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  heavy:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.heavy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      MAVEN_AUTH_TOKEN: ${{ secrets.OLYMPUS_PACKAGES_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: x-access-token
+          server-password: MAVEN_AUTH_TOKEN
+
+      - name: Invalidar cache local do SDK `latest`
+        run: rm -rf ~/.m2/repository/net/bombonato/olympus/olympus-module-sdk/latest
+
+      - name: Cache NVD Dependency-Check
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/olympus/dependency-check
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+
+      - name: Segurança pesada (Dependency-Check, OSV, SpotBugs, Trivy imagem, SBOM)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.OLYMPUS_PACKAGES_TOKEN || github.token }}
+        run: |
+          docker build --secret id=github_token -t olympus/example-module:latest .
+          quality/security/build-time.sh --heavy-only
+
+      - name: Upload relatórios pesados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-quality-reports-heavy
+          path: quality/reports/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  sonar:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MAVEN_AUTH_TOKEN: ${{ secrets.OLYMPUS_PACKAGES_TOKEN || github.token }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+    steps:
+      - name: SonarQube não configurado
+        if: env.SONAR_TOKEN == '' || env.SONAR_HOST_URL == ''
+        run: echo "Secrets SONAR_TOKEN / SONAR_HOST_URL ausentes — análise SonarQube ignorada."
+
+      - uses: actions/checkout@v4
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: x-access-token
+          server-password: MAVEN_AUTH_TOKEN
+
+      - name: Análise SonarQube
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        run: quality/sonarqube/analyze.sh --wait

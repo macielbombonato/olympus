@@ -1,0 +1,177 @@
+# EXEMPLO — backup do banco de um módulo que NÃO implementa o contrato de backup do Olympus.
+#
+# O backup da plataforma (core-service) só inclui o banco de um módulo se ele expuser o contrato opcional de
+# backup. Todo módulo tem banco PRÓPRIO (nunca o Postgres da plataforma), então os que não implementam o contrato
+# precisam do próprio `pg_dump`. Este CronJob roda no namespace do módulo e faz:
+#   initContainer `dump`  : postgres:17-alpine -> pg_dump -Fc (formato custom, comprimido, restaurável com pg_restore)
+#                           para um emptyDir;
+#   container `upload`    : envia o .dump para o bucket (S3; para GCS/Azure/rclone veja k8s/components/backup-cronjob/).
+#
+# COMO USAR (adapte os valores marcados com "change-me" / "example"):
+#   1. Substitua `example-module` / `example-db` pelo nome do seu módulo e do Service/Secret do banco
+#      (em módulos gerados por templates/module/k8s/db.yaml o Secret `<key>-db` tem DB_NAME, DB_USER, DB_PASSWORD).
+#   2. Crie o Secret das credenciais do bucket (NÃO versione valores reais):
+#        kubectl -n <namespace-do-modulo> create secret generic example-module-backup-s3 \
+#          --from-literal=AWS_ACCESS_KEY_ID='change-me' \
+#          --from-literal=AWS_SECRET_ACCESS_KEY='change-me' \
+#          --from-literal=AWS_DEFAULT_REGION='us-east-1'
+#   3. kubectl -n <namespace-do-modulo> apply -f k8s/examples/module-pgdump-cronjob.yaml
+#   4. Teste agora:  kubectl -n <ns> create job --from=cronjob/example-module-db-backup teste-backup-$(date +%s)
+#
+# RESTAURAÇÃO (num banco vazio do módulo, com o módulo parado):
+#   aws s3 cp s3://change-me-bucket/modules/example/example-module-db-<data>.dump ./db.dump
+#   kubectl -n <ns> exec -i example-db-0 -- pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists --no-owner < db.dump
+#
+# Retenção no bucket: lifecycle rule do próprio bucket (ex.: expirar objetos de modules/ após 30–90 dias).
+# Para criptografar o dump antes do envio, use SSE-KMS no bucket (--sse aws:kms) ou adicione `gpg --symmetric`.
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: example-module-db-backup
+  labels:
+    app.kubernetes.io/name: example-module-db-backup
+    app.kubernetes.io/part-of: example-module
+    app.kubernetes.io/component: backup
+spec:
+  schedule: "30 2 * * *"           # 02:30, depois do backup da plataforma (02:00)
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      ttlSecondsAfterFinished: 172800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: example-module-db-backup
+            app.kubernetes.io/part-of: example-module
+            app.kubernetes.io/component: backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70                # usuário `postgres` da imagem alpine
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              image: postgres:17-alpine  # use a MESMA major version do Postgres do módulo (pg_dump não faz downgrade)
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  umask 077
+                  FILE="example-module-db-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  echo "pg_dump -Fc de $PGDATABASE em $PGHOST ..."
+                  pg_dump -Fc --no-owner -f "/backup/$FILE"
+                  [ -s "/backup/$FILE" ] || { echo "ERRO: dump vazio" >&2; exit 1; }
+                  printf '%s' "$FILE" > /backup/FILE_NAME
+                  echo "Dump concluído: $FILE ($(wc -c < "/backup/$FILE") bytes)"
+              env:                       # pg_dump lê PGHOST/PGUSER/PGPASSWORD/PGDATABASE (senha fora dos argumentos)
+                - name: PGHOST
+                  value: example-db
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef: { name: example-db, key: DB_NAME }
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: { name: example-db, key: DB_USER }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: example-db, key: DB_PASSWORD }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+                - { name: tmp, mountPath: /tmp }
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.22.35
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  FILE=$(cat /backup/FILE_NAME)
+                  DEST="s3://change-me-bucket/modules/example/$FILE"
+                  echo "Enviando $FILE para $DEST"
+                  aws s3 cp "/backup/$FILE" "$DEST" --only-show-errors
+                  echo "Upload concluído."
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: { name: example-module-backup-s3, key: AWS_ACCESS_KEY_ID }
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: { name: example-module-backup-s3, key: AWS_SECRET_ACCESS_KEY }
+                - name: AWS_DEFAULT_REGION
+                  valueFrom:
+                    secretKeyRef: { name: example-module-backup-s3, key: AWS_DEFAULT_REGION, optional: true }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: "1", memory: 512Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - { name: backup, mountPath: /backup, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: backup
+              emptyDir:
+                sizeLimit: 5Gi           # >= tamanho do dump (alternativa: PVC dedicado para bancos grandes)
+            - name: tmp
+              emptyDir: {}
+---
+# O NetworkPolicy do banco do módulo (templates/module/k8s/db.yaml) só admite os pods do módulo.
+# Esta regra ADITIVA admite também os pods do CronJob de backup (a união das políticas é permitida).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-example-db-from-backup
+  labels:
+    app.kubernetes.io/part-of: example-module
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: example-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: example-module-db-backup
+      ports:
+        - port: 5432
+          protocol: TCP
+# ---------------------------------------------------------------------------------------------------------
+# EQUIVALENTE PARA DOCKER COMPOSE (módulo rodando em olympus-net; banco = serviço `db` do compose do módulo):
+#
+#   # backup (gera ./backups/<módulo>-db-<data>.dump; agende no cron do host: 30 2 * * *)
+#   mkdir -p backups
+#   docker compose exec -T -e PGPASSWORD="$DB_PASSWORD" db \
+#     pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc --no-owner > "backups/example-module-db-$(date -u +%Y%m%dT%H%M%SZ).dump"
+#   aws s3 cp backups/example-module-db-*.dump s3://change-me-bucket/modules/example/     # opcional
+#
+#   # restauração (módulo parado, banco vazio)
+#   docker compose exec -T -e PGPASSWORD="$DB_PASSWORD" db \
+#     pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists --no-owner < backups/<arquivo>.dump
+#
+# (`backups/` já está no .gitignore do Olympus; o template de módulo deve ignorá-lo também.)

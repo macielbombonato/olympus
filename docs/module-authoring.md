@@ -1,94 +1,126 @@
-# Module authoring
+# Criação e manutenção de módulos Olympus
 
-Short, self-contained rules for building an Olympus module. An AI agent can read only this file plus
-the template [`templates/module`](../templates/module/README.md) and get a module right without exploring the rest
-of the monorepo. Design rationale: [ADR 0009](adr/0009-module-sdk-db-per-module-tenant-isolation.md).
+Este é o guia prático completo — do zero até o módulo aparecer no menu da plataforma e em manutenção contínua no ciclo de vida real. Um agente de IA pode ler **apenas** este arquivo (junto com [`docs/sdk.md`](sdk.md) e a pasta gerada pelo template) para construir um módulo seguro sem precisar indexar o restante do monorepo.
 
-The template is not a platform service and is not run from the Olympus tree. A real module is a **separate
-repository** created from it:
+Decisões arquiteturais relacionadas: [ADR 0008](adr/0008-independent-module-repos-and-startup.md), [ADR 0009](adr/0009-module-sdk-db-per-module-tenant-isolation.md) e [ADR 0011](adr/0011-sdk-github-distribution-latest-and-semver.md).
+
+---
+
+## Arquitetura do ciclo de criação e execução
+
+```mermaid
+flowchart LR
+  GEN["1. Gerar repo<br/>./scripts/new-module.sh ../olympus-billing billing 8091"]
+  CFG["2. Configurar segredos locais<br/>cp .env.example .env (GITHUB_TOKEN + DB_PASSWORD)"]
+  SDK["GitHub Packages<br/>olympus-module-sdk:latest"]
+  UP["3. Subir módulo (Docker)<br/>docker compose up -d --build"]
+  REG["4. Registrar na UI<br/>http://billing-module:8091"]
+  PERM["5. Conceder permissões<br/>BILLING_* -> Grupo/Usuário"]
+  MENU["6. Módulo ativo no menu e /api/modules/billing/**"]
+
+  GEN --> CFG --> UP
+  SDK -. "BuildKit secret no docker build" .-> UP
+  UP --> REG --> PERM --> MENU
+```
+
+---
+
+## Regras inegociáveis (enforced no startup pelo SDK)
+
+| Regra | Como o `olympus-module-sdk` garante |
+| --- | --- |
+| **Banco de dados próprio e isolado** | Cada módulo sobe seu `<key>-db` PostgreSQL em rede privada (`<key>-private`), nunca em `olympus-net`. `PlatformDatabaseGuard` aborta o startup se o datasource apontar para qualquer banco `olympus_*` |
+| **Todas as entidades isoladas por tenant** | Toda `@Entity` deve estender `TenantScopedEntity` (`tenant_id` + `@TenantId`). `TenantScopeVerifier` falha o startup se houver entidade sem escopo de tenant; `TenantScopeListener` bloqueia acessos cruzados |
+| **Nenhum SQL nativo sem `tenant_id`** | Preferir sempre JPA/Spring Data. Qualquer query nativa ou `JdbcTemplate` deve filtrar explicitamente `tenant_id = :tid` |
+| **Todo endpoint exige permissão** | `@RequiresPermission("<KEY>_...")` na classe ou método (suporta `any = true` para OR). `EndpointPermissionVerifier` falha o startup se algum endpoint fora de `publicPaths` estiver aberto ou usar chave ausente do manifest |
+| **Tenant não cruza — nem para `rootuser`** | `rootuser` ignora verificação de permissão, **nunca** isolamento de tenant: enxerga exclusivamente o tenant da sessão atual |
+| **Requisição autenticada sempre tem `tid`** | `TenantContextFilter` retorna `403` se o JWT não possuir claim de tenant |
+| **Dados da plataforma somente via `PlatformClient`** | Leitura de tenant/usuário logado apenas pelo `PlatformClient` (encaminhando o Bearer token ao `auth-service /me`) |
+| **Sem porta publicada no host** | Acesso em runtime exclusivamente via gateway (`:8088`) e iframe da UI; `docker-compose.debug.yml` só para depuração pontual em `127.0.0.1` |
+
+---
+
+## Passo a passo do zero até aparecer no menu (à prova de erro)
+
+### Pré-requisitos obrigatórios
+
+1. A plataforma Olympus rodando com Docker na raiz de `olympus` (cria a rede externa `olympus-net`):
+   ```bash
+   cp .env.example .env    # se ainda não tiver
+   docker compose up -d --build
+   ```
+2. Um **Personal Access Token (PAT)** do GitHub com escopo **`read:packages`** (para baixar `net.bombonato.olympus:olympus-module-sdk` do GitHub Packages — necessário mesmo que o repositório seja público). Veja detalhes em [ADR 0011](adr/0011-sdk-github-distribution-latest-and-semver.md).
+
+### Passo 1 — Gerar o repositório independente do módulo
+
+Execute na raiz do repositório `olympus`:
 
 ```bash
-mvn -f platform/olympus-module-sdk install                    # once, from the Olympus root
-./scripts/new-module.sh ~/code/olympus-billing billing 8091   # <dest-dir> <key> [port]
-cd ~/code/olympus-billing && git init && cp .env.example .env && docker compose up -d --build
-docker compose logs billing-module | grep "Register in Olympus"   # the base URL to register
+./scripts/new-module.sh ../olympus-billing billing 8091
 ```
 
-## Non-negotiable rules
+Sintaxe completa do gerador:
 
-| Rule | Enforced by |
-|---|---|
-| **Own database.** Every module ships its own PostgreSQL service in its own `docker-compose.yml`, own named volume, on a module-private network. Flyway migrations live in the module. Module data never goes to `olympus_auth`, `olympus_registry` or `olympus_core`. | compose layout; SDK `PlatformDatabaseGuard` refuses to start against an `olympus_*` database |
-| **Every business table is tenant-scoped.** Every `@Entity` extends `TenantScopedEntity` (column `tenant_id`, Hibernate `@TenantId`). Hibernate adds `tenant_id = <token tid>` to every load, query, update and delete — including `findById`. **Escape hatches: none.** No native SQL / `JdbcTemplate` without a `tenant_id` predicate (prefer not to use them at all). | SDK `TenantScopeVerifier` (startup fails on an unscoped entity); `TenantScopeListener` (rejects rows of another tenant, even loaded by native SQL) |
-| **Every endpoint requires a permission** with `@RequiresPermission("<KEY>_...")` on the method or class. The only exceptions are the manifest `publicPaths` (UI assets, manifest, health). | SDK `EndpointPermissionVerifier` (startup fails listing unguarded endpoints or undeclared permissions); `RequiresPermissionInterceptor` (403 at runtime) |
-| **Tenant data never crosses tenants — root included.** A root user bypasses permission checks, never tenant scoping: root sees only the tenant it is signed into and switches tenant in the shell to see another. | Hibernate tenant filter uses the token's `tid` for everyone |
-| **Authenticated requests must carry a tenant.** | SDK `TenantContextFilter` (403 `Token has no tenant`) |
-| **Platform data comes from the platform**, through `PlatformClient` (current tenant + current user, forwarding the caller's bearer token). No reads of platform databases, no cross-tenant listing. | API surface of `PlatformClient` |
-
-## Other mandatory practices
-
-- **One repository per module, one Compose project per module.** The module never lives inside the
-  platform's compose; the app joins the external Docker network `olympus-net`, its database does **not**.
-- **Platform starts first** (`docker compose up -d --build` in the Olympus root), then the module
-  (`cp .env.example .env && docker compose up -d --build` in the module folder, any path).
-- **Access only through Olympus.** The module compose publishes **no host port** (app or database). Users reach
-  it through the shell (iframe) and the gateway route `/api/modules/<routePrefix>/**`. A
-  `docker-compose.debug.yml` override that publishes `127.0.0.1:<port>` is allowed for debugging only.
-- **The manifest is the single source** of permissions, menu, public paths, UI URL and i18n: one
-  `ModuleManifestProvider` bean built with `ModuleManifest.builder(...)`. The SDK serves it at
-  `/.well-known/module-manifest`; the registry imports it. Never register permissions or menus by hand.
-- **i18n:** every menu label has a `labelKey` with `en` and `pt-BR` entries in the manifest; the UI follows
-  the `locale` sent by the shell.
-- **Tests:** manifest contract test; 401/403/2xx on business endpoints; `X-Frame-Options: SAMEORIGIN` on `/ui/**`;
-  and a **cross-tenant isolation test** (tenant B cannot list, read, update or delete tenant A's rows by id —
-  see `TaskTenantIsolationTest`).
-- **Quality gates:** the generated `pom.xml` runs JaCoCo on `mvn verify` and fails below **90% line coverage**
-  (only `*Application` excluded). `mvn -Psecurity verify` adds SpotBugs + Find Security Bugs and OWASP
-  Dependency-Check (fails at CVSS ≥ 7; filters in `security/`), the same rules as the Olympus `security` profile
-  ([quality-security.md](quality-security.md)).
-- **No secrets in the repo**: credentials come from the module `.env` (gitignored), documented in `.env.example`
-  with dev-only defaults.
-
-## The SDK in one screen
-
-Dependency: `net.bombonato.olympus:olympus-module-sdk` (auto-configured; no Olympus parent POM needed).
-
-```java
-@Component
-class BillingManifest implements ModuleManifestProvider {
-    public ModuleManifest manifest() {
-        return ModuleManifest.builder("billing", "Billing", "0.1.0")
-                .description("Invoices")
-                .ui("receipt")                                    // -> /api/modules/billing/ui/index.html
-                .menu("Invoices", "menu.invoices", "invoices", "receipt", "BILLING_INVOICE_READ")
-                .permission("BILLING_INVOICE_READ", "Read invoices")
-                .permission("BILLING_INVOICE_WRITE", "Create invoices")
-                .i18n("en", Map.of("menu", Map.of("invoices", "Invoices")))
-                .i18n("pt-BR", Map.of("menu", Map.of("invoices", "Faturas")))
-                .build();                                         // validates key, prefixes, menu permissions
-    }
-}
-
-@Entity class Invoice extends TenantScopedEntity { @Id @GeneratedValue UUID id; String number; }
-
-@RestController @RequiresPermission("BILLING_INVOICE_READ")
-class InvoiceController {
-    @GetMapping("/invoices") List<Invoice> list() { return repo.findAll(); }          // only the caller's tenant
-    @PostMapping("/invoices") @RequiresPermission("BILLING_INVOICE_WRITE") Invoice create(...) { ... }
-}
+```bash
+./scripts/new-module.sh <dir-destino> <key> [porta] [route-prefix]
 ```
 
-- `CurrentUser.get()` → `OlympusPrincipal` (userId, username, name, email, tenantId, tenantKey, root, permissions,
-  groups, locale). Per-user scoping (e.g. "my items") is an explicit query on `createdBy`, on top of tenant scoping.
-- `@PreAuthorize("@perm.has('BILLING_INVOICE_READ')")` also works; `@RequiresPermission` is the default.
-- `PlatformClient.currentTenant()` / `currentUser()` → `TenantInfo` / `UserProfile` from `auth-service /me`
-  (cached ~30 s per token).
-- `ApiProblem.notFound(...)` etc. render RFC 7807 JSON; cross-tenant ids surface as `404`, never `403`.
-- Configuration: `olympus.module.jwks-uri`, `issuer`, `platform-url`, `public-base-url`.
+| Parâmetro | Regra / Padrão | Exemplo |
+| --- | --- | --- |
+| `<dir-destino>` | Sempre **fora** da árvore do `olympus` (será o repositório Git próprio do módulo) | `../olympus-billing` |
+| `<key>` | `^[a-z][a-z0-9-]{1,39}$` — chave única e prefixo de permissões (`BILLING_*`) | `billing` |
+| `[porta]` | Opcional (padrão `8090`, única dentro do cluster/compose) | `8091` |
+| `[route-prefix]` | Opcional (padrão igual à `<key>`) | `fat` |
 
-## Startup log
+O gerador copia `templates/module` completo: aplicação Spring Boot 3.5, Flyway, testes com `sdk.testing.*`, `Dockerfile` com BuildKit secrets, `docker-compose.yml`, `docker-compose.debug.yml`, `k8s/`, `scripts/`, pasta **`quality/`** completa (JaCoCo ≥90%/80%, Checkstyle, Gitleaks, Semgrep, Hadolint, IaC/kube-linter, Dependency-Check, OSV, SpotBugs, Trivy, SBOM, DAST/runtime e SonarQube opcional) e workflow `.github/workflows/module-ci.yml`.
 
-On `ApplicationReadyEvent` the SDK prints what to register:
+### Passo 2 — Configurar credenciais locais (`.env` e Maven)
+
+Entre na pasta do novo módulo e crie o `.env`:
+
+```bash
+cd ../olympus-billing
+git init
+cp .env.example .env
+```
+
+Edite `.env` (gitignored) e preencha:
+
+```dotenv
+DB_PASSWORD=billing-dev-password-troque
+GITHUB_ACTOR=seu-usuario-github
+GITHUB_TOKEN=ghp_seu_token_com_read_packages
+```
+
+*(Alternativamente, se preferir usar `~/.m2/settings.xml` com `<server><id>github</id>`, configure `MAVEN_SETTINGS_FILE=~/.m2/settings.xml` no `.env`.)*
+
+### Passo 3 — Validar antes de subir (testes, cobertura e lint)
+
+Para rodar os testes locais e garantir o gate de cobertura **≥ 90% linhas / ≥ 80% branches**:
+
+```bash
+# Se o token está em ~/.m2/settings.xml:
+scripts/verify.sh
+
+# Ou apenas testes + cobertura offline usando o SDK já instalado localmente no ~/.m2:
+SKIP_SECURITY=1 scripts/verify.sh
+```
+
+> Se o antivírus/EDR corporativo bloquear `aquasec/trivy`, use `IAC_SKIP_TRIVY=1 scripts/verify.sh`.
+
+### Passo 4 — Subir com Docker Compose próprio
+
+```bash
+docker compose up -d --build
+```
+
+Verifique o log de startup para obter a URL exata de registro na plataforma:
+
+```bash
+docker compose logs billing-module | grep "Register in Olympus"
+```
+
+Saída esperada:
 
 ```text
 Olympus module 'billing' ready
@@ -98,46 +130,208 @@ Gateway path: /api/modules/billing/
 UI: /api/modules/billing/ui/index.html
 ```
 
-The base URL comes from `olympus.module.public-base-url` (`OLYMPUS_MODULE_BASE_URL` in the compose). A warning
-follows if it points at `localhost`: the registry and gateway run in other containers and cannot reach it.
+> **Nunca use `http://localhost:8091` no registro**: o `registry-service` e o `gateway` rodam dentro de containers na rede `olympus-net` e acessam o módulo pelo nome DNS do serviço Docker (`http://billing-module:8091`).
+
+### Passo 5 — Registrar na UI administrativa do Olympus
+
+1. Acesse **<http://localhost:3000>** e faça login como `rootuser` (ou usuário com `MODULE_MANAGE`).
+2. No menu lateral, vá em **Módulos → Registrar módulo**.
+3. No campo **URL Base**, cole `http://billing-module:8091`.
+4. Clique em **Buscar manifest** — os campos de nome, versão, permissões, prefixo de rota, menus e i18n serão preenchidos automaticamente.
+5. Confirme que **Habilitado** está marcado e clique em **Salvar**.
+6. Clique no botão de verificação de saúde (**Health check**) e confirme status **`UP`**.
+
+### Passo 6 — Conceder permissões e ver o módulo no menu
+
+- Para `rootuser` / membros de um grupo `root`, o menu do módulo aparece automaticamente na barra lateral em até `10s` (`OLYMPUS_ROUTES_REFRESH`).
+- Para usuários comuns:
+  1. Acesse **Administração → Grupos** (ou **Usuários → Editar**).
+  2. Marque as permissões do módulo (ex.: `BILLING_TASK_READ`, `BILLING_TASK_WRITE`).
+  3. Faça logout e login novamente (ou aguarde a renovação automática do token JWT).
+  4. Clique no item do menu do módulo: o console abrirá `/m/billing/...` carregando o iframe via `/api/modules/billing/ui/index.html`.
+
+---
+
+## Manutenção contínua do módulo
+
+### 1. Atualizar a versão do `olympus-module-sdk`
+
+O template usa **`<olympus.sdk.version>latest</olympus.sdk.version>`** por padrão:
+
+- **Receber a versão mais recente (`latest`) no Docker:**
+  ```bash
+  docker compose build --no-cache billing-module
+  docker compose up -d billing-module
+  ```
+  *(O `Dockerfile` do template já limpa `/root/.m2/.../olympus-module-sdk/latest` antes do build quando `OLYMPUS_SDK_VERSION=latest`, garantindo download fresco mesmo com cache Maven).*
+- **Receber `latest` no Maven local (`mvn verify`):**
+  ```bash
+  rm -rf ~/.m2/repository/net/bombonato/olympus/olympus-module-sdk/latest
+  mvn -U verify
+  ```
+- **Fixar uma versão SemVer imutável (recomendado para branches de release/produção):**
+  1. Edite `pom.xml` (`<olympus.sdk.version>1.1.0</olympus.sdk.version>`) **ou** defina `OLYMPUS_SDK_VERSION=1.1.0` no `.env`.
+  2. Rode `mvn verify` para garantir compatibilidade com eventuais mudanças de API.
+
+### 2. Evoluir o schema do banco com migrations Flyway
+
+O módulo usa `spring.jpa.hibernate.ddl-auto=validate`: o Hibernate **nunca** cria nem altera tabelas automaticamente.
+
+1. Crie `src/main/resources/db/migration/V2__<descricao>.sql`.
+2. Toda tabela nova de negócio precisa de `tenant_id UUID NOT NULL` + índice começando por `tenant_id` + colunas de auditoria (`created_at`, `created_by`, `created_by_name`, `updated_at`, `updated_by`).
+3. Nunca edite uma migration `V1__...` já aplicada em outro ambiente — crie sempre uma versão `V2__`, `V3__`, etc.
+4. Teste a migration rodando `mvn verify` (os testes usam H2 em modo PostgreSQL e validam `ddl-auto=validate` no boot).
+
+### 3. Versionar o módulo e atualizar o manifest
+
+1. Incremente `<version>` no `pom.xml` e a string de versão no `ModuleManifest.builder(key, name, version)` (ou injete via `@Value("${project.version:...}")`).
+2. Sempre que adicionar permissões, novos itens de menu ou chaves i18n no manifest:
+   - Suba a nova versão do container do módulo (`docker compose up -d --build`).
+   - Na UI do Olympus em **Módulos**, clique em **Atualizar manifest** (ou chame `POST /api/registry/modules/{id}/refresh-manifest`) para importar as novas permissões e menus sem precisar apagar e recriar o módulo.
+
+### 4. Publicar a imagem em registry / Kubernetes
+
+```bash
+# Build com secret via ~/.m2/settings.xml (nunca use ARG/ENV para token!)
+docker build \
+  --secret id=maven_settings,src="$HOME/.m2/settings.xml" \
+  --build-arg OLYMPUS_SDK_VERSION=1.1.0 \
+  -t ghcr.io/seu-org/olympus-billing:1.1.0 .
+
+docker push ghcr.io/seu-org/olympus-billing:1.1.0
+
+# Atualizar kustomization e aplicar
+cd k8s && kustomize edit set image olympus/billing-module=ghcr.io/seu-org/olympus-billing:1.1.0
+kubectl apply -k . -n olympus
+```
+
+### 5. Desativar ou remover um módulo
+
+- **Parar temporariamente (sem perder dados nem cadastro):** no repositório do módulo execute `docker compose down`. O Olympus marcará saúde `DOWN`, retornará `503` controlado na rota do módulo e continuará operando normalmente no restante da plataforma. Ao subir novamente (`docker compose up -d`), volta a funcionar sozinho.
+- **Remover do catálogo do Olympus:** na UI em **Módulos → Excluir**. Isso remove o cadastro no `registry-service` e a rota no gateway; as permissões antigas param de ser listadas no catálogo.
+- **Apagar dados do módulo:** no repositório do módulo execute `docker compose down -v` (remove o volume `<key>-db-data`).
+
+### 6. Participar do backup da plataforma (opcional, recomendado)
+
+A seção **Backup e restauração** de **Administração → Configurações** (`/settings`) do Olympus gera um arquivo único
+com os dados da plataforma e dos módulos que implementam o **contrato de backup**. Módulo sem o contrato fica fora do
+arquivo (a UI avisa, no card **Módulos**, quais estão incluídos e quais não) e precisa de `pg_dump` próprio — o que
+importa em ambientes efêmeros, como um cluster recriado a cada 90 dias.
+
+**Módulos gerados pelo template já participam:** `ExampleManifest` chama `.backup()` e o pacote `backup/`
+(`TaskBackup` + `TaskBackupController` + `TaskBackupTest`) implementa o contrato para a tabela `task`. Ao criar novas
+tabelas, inclua-as no `TaskBackup` (pais antes dos filhos) e estenda o teste.
+
+1. Declare no manifest com o SDK: `ModuleManifest.builder(...)….backup()` (caminhos padrão
+   `/internal/olympus/backup/export|import`) ou `.backup(exportPath, importPath)` sob `/internal/`. Em JSON puro:
+   `capabilities: ["backup"]` e, opcionalmente, um objeto `backup` com `exportPath`/`importPath`.
+2. Exponha `GET exportPath` (stream `application/octet-stream`) e `POST importPath?dryRun=true|false` (mesmo
+   conteúdo; resposta JSON com resumo), aceitando **só** o token de serviço (`svc=olympus-backup`, `aud`
+   `module:<key>`, `scope` `backup:export`/`backup:import`). Com o SDK, a primeira linha de cada endpoint é
+   `BackupServiceToken.require(jwt, manifest, BackupServiceToken.SCOPE_EXPORT|SCOPE_IMPORT)` (→ `403` para qualquer
+   outro token, inclusive root). Use `@PreAuthorize("isAuthenticated()")` nesses endpoints (o token não tem
+   permissões; `@RequiresPermission` bloquearia a chamada). Nos testes, use
+   `OlympusTestTokens.serviceToken("<key>", BackupServiceToken.SCOPE_EXPORT)`.
+3. Exporte **todos os tenants**, grave a versão Flyway, recuse schema mais novo, faça o import idempotente numa
+   transação (dry-run = rollback) e nunca logue conteúdo de linhas.
+
+Contrato completo e implementação de referência reaproveitando o motor do `olympus-common`:
+[backup-restore.md §9](backup-restore.md#9-contrato-de-backup-para-módulos). Exemplo de `pg_dump` para módulos sem o
+contrato: [`k8s/examples/module-pgdump-cronjob.yaml`](../k8s/examples/module-pgdump-cronjob.yaml).
+
+---
+
+## Migração de módulos existentes (ex.: `olympus-vibemanager`, `olympus-billing`)
+
+Se você já criou repositórios antes da adoção do GitHub Packages (`latest`) e da pasta `quality/` embarcada, migre o repositório do módulo sem recriá-lo do zero seguindo este roteiro:
+
+1. **`pom.xml`:**
+   - Adicione `<properties><olympus.sdk.version>latest</olympus.sdk.version><olympus.sdk.repo>macielbombonato/olympus</olympus.sdk.repo></properties>`.
+   - Adicione o `<repository><id>github</id><url>https://maven.pkg.github.com/${olympus.sdk.repo}</url>...</repository>`.
+   - Troque a versão fixa de `olympus-module-sdk` por `${olympus.sdk.version}`.
+   - Alinhe o gate JaCoCo para `0.90` (linhas) e `0.80` (branches), e os perfis `security`/`quality` lendo `quality/security/config/...` (copiando o padrão de `templates/module/pom.xml`).
+2. **`Dockerfile` + `docker-compose.yml` + `.env.example`:**
+   - Remova `FROM scratch AS olympus-sdk` / `additional_contexts` / `OLYMPUS_SDK_DIR`.
+   - Use o `Dockerfile` multi-stage de `templates/module/Dockerfile` com `--mount=type=secret,id=maven_settings` / `github_token` e a pasta `.docker/empty-secret`.
+3. **Testes:**
+   - Substitua qualquer classe local `TestTokens` pelos helpers oficiais `OlympusTestTokens`, `PrincipalClaims` e `TenantTestSupport` do pacote `net.bombonato.olympus.sdk.testing` (`templates/module/src/test/...`).
+4. **Qualidade e CI:**
+   - Copie `templates/module/quality/`, `templates/module/scripts/` e `templates/module/.github/workflows/module-ci.yml` ajustando o prefixo/porta/nome do módulo onde aplicável.
+
+---
+
+## Troubleshooting
+
+| Sintoma / Erro | Causa provável | Solução |
+| --- | --- | --- |
+| `network olympus-net declared as external, but could not be found` | A plataforma ainda não foi iniciada com `docker compose up` | Suba a plataforma primeiro na raiz de `olympus` (`docker compose up -d --build`) |
+| `Could not find artifact net.bombonato.olympus:olympus-module-sdk:pom:latest` no `docker build` | `GITHUB_TOKEN` sem escopo `read:packages`, expirado ou não configurado no `.env` / `~/.m2/settings.xml` | Gere um PAT com `read:packages`, preencha `GITHUB_TOKEN` + `GITHUB_ACTOR` no `.env` do módulo (ou `MAVEN_SETTINGS_FILE`) |
+| `olympus-module-sdk:latest` continua usando código antigo | Cache local do Maven em `~/.m2` (ou layer cache do Docker) | Local: `rm -rf ~/.m2/repository/net/bombonato/olympus/olympus-module-sdk/latest && mvn -U verify`. Docker: `docker compose build --no-cache` |
+| Falha no startup: `PlatformDatabaseGuard` | `DB_URL` aponta para um banco chamado `olympus_*` | Mantenha o banco exclusivo do módulo no `docker-compose.yml` (`<key>-db`, banco `<key>`) |
+| Falha no startup: `TenantScopeVerifier` | Alguma `@Entity` não estende `TenantScopedEntity` | Faça todas as entidades estenderem `TenantScopedEntity` e inclua `tenant_id` na migration |
+| Falha no startup: `EndpointPermissionVerifier` | Controller sem `@RequiresPermission` ou usando permissão não listada no `ModuleManifestProvider` | Anote o controller/método e declare a mesma chave `<KEY>_*` no manifest |
+| Falha ao buscar manifest na UI: `Connection refused` / `UnknownHostException` | Tentou registrar `http://localhost:8091` em vez do DNS do container | Registre exatamente a URL exibida no log de startup: `http://<key>-module:<porta>` |
+| Módulo cadastrado com `healthStatus = DOWN`, mas responde no container | Health check configurado errado ou aplicação demorou a subir | Confira `healthPath: /actuator/health` e clique em **Health check** na UI após o container ficar healthy |
+| Menu não aparece na barra lateral após salvar o módulo | A permissão do `menu` não foi concedida ao usuário ou o JWT atual ainda não foi renovado | Conceda `<KEY>_*` a um grupo do usuário (ou faça login como `rootuser`) e refaça o login |
+| Iframe em branco ou `Refused to display in a frame` | Configuração de segurança customizada bloqueando iframe | Nunca declare seu próprio `SecurityFilterChain`; use o do SDK (que envia `X-Frame-Options: SAMEORIGIN` e `frame-ancestors 'self'`) |
+| `mvn verify` falha no JaCoCo (`branches covered ratio < 0.80`) | Faltam testes cobrindo desvios (`if`, ternários, toggles) | Verifique `<modulo>/target/site/jacoco/index.html` e adicione testes para ambos os ramos |
+| EDR / CrowdStrike bloqueia `aquasec/trivy` em `scripts/verify.sh` | Política corporativa local no Docker | Use `IAC_SKIP_TRIVY=1 quality/security/build-time.sh` localmente; o CI no GitHub executa o scan completo |
+| **Configurações → Backup e restauração** mostra o módulo como "Dados NÃO incluídos no backup" | Manifest sem `capabilities: ["backup"]`/`backup` (faltou `.backup()` no builder), caminhos fora de `/internal/` ou manifest inacessível | Declare a capability (seção 6 da manutenção), confira `GET /.well-known/module-manifest` e a linha `Platform backup:` no log de startup; o registry relê a cada consulta |
+| Startup do módulo falha com `Invalid module manifest: backup path '…' must match ^/internal/…` ou `… must not be covered by publicPaths` | Caminho de backup inválido ou coberto por `publicPaths` | Use os caminhos padrão (`.backup()`) ou caminhos sob `/internal/` que não estejam em `publicPaths` |
+| Backup da plataforma termina com aviso "Module … was not included" | Endpoint de export do módulo falhou, recusou o token de serviço ou excedeu 5 GB | Veja o log do módulo; aceite tokens com `svc=olympus-backup` e `aud` `module:<key>` nesses caminhos |
+
+---
+
+## Checklist antes de entregar um módulo
+
+- [ ] Criado com `./scripts/new-module.sh` em repositório **fora** de `olympus/`
+- [ ] `pom.xml` usa `spring-boot-starter-parent` e `olympus-module-sdk` (`latest` por padrão ou versão SemVer fixada)
+- [ ] Banco PostgreSQL exclusivo no `docker-compose.yml` (`<key>-private`, sem publicar porta no host)
+- [ ] Todas as entidades estendem `TenantScopedEntity` e têm migrations Flyway em `db/migration` com `tenant_id` + índices + colunas de auditoria
+- [ ] Todos os endpoints protegidos com `@RequiresPermission("<KEY>_...")` declarados em um único `ModuleManifestProvider`
+- [ ] Ações críticas registradas via `ModuleAuditRecorder`
+- [ ] Textos e itens de menu com `i18n` em `en` e `pt-BR`
+- [ ] Testes cobrindo manifest, 401/403/2xx, `X-Frame-Options: SAMEORIGIN` e **isolamento cross-tenant** (usando `sdk.testing.*`)
+- [ ] `scripts/verify.sh` verde (JaCoCo ≥ 90% linhas / ≥ 80% branches + Checkstyle + segurança build-time rápida)
+- [ ] `quality/security/runtime/run.sh` validado contra o módulo registrado no gateway `:8088`
+- [ ] Nenhum arquivo `.env` ou segredo real commitado
+- [ ] Backup: contrato de backup implementado (capability `backup`) **ou** `pg_dump` do banco do módulo documentado/agendado ([backup-restore.md](backup-restore.md#9-contrato-de-backup-para-módulos))
+
+---
 
 ## AI prompt (paste into an agent)
 
 ```text
-You are creating a new Olympus module. Work only inside the new module folder.
+Você está criando um novo módulo independente para a plataforma Olympus. Trabalhe apenas dentro da pasta do novo módulo e escreva código/comentários limpos.
 
-Read ONLY: docs/module-authoring.md and the generated module folder (pom.xml, docker-compose.yml, .env.example,
-application.yml, db/migration, <Key>Manifest.java, task/*.java, <Key>ModuleWebTest.java,
-TaskTenantIsolationTest.java, static/ui/app.js). Do not index the rest of the Olympus repository; never edit
-templates/module or create the module inside the Olympus tree.
+Leia APENAS: docs/module-authoring.md, docs/sdk.md e os arquivos gerados na pasta do módulo (pom.xml, docker-compose.yml, .env.example, application.yml, db/migration, <Key>Manifest.java, task/*.java, <Key>ModuleWebTest.java, TaskTenantIsolationTest.java, static/ui/app.js, quality/README.md). Não indexe o restante do repositório olympus; nunca edite templates/module nem crie o módulo dentro da árvore do olympus.
 
-Start: from the Olympus root run `mvn -f platform/olympus-module-sdk install` once, then
-`./scripts/new-module.sh <dest-dir> <key> [port]` (key ^[a-z][a-z0-9-]{1,39}$ = module key AND route prefix;
-<dest-dir> outside the Olympus repo — it becomes the module's own Git repository).
-Then replace the sample "tasks" domain with: <DESCRIBE YOUR DOMAIN HERE>.
+Início: a partir da raiz do repositório olympus, gere o repositório do módulo:
+`./scripts/new-module.sh <dest-dir> <key> [port] [route-prefix]`
+(<key> ^[a-z][a-z0-9-]{1,39}$, <dest-dir> fora da árvore do olympus — será um repositório Git próprio).
+Em seguida substitua o domínio de exemplo "tasks" por: <DESCREVA SEU DOMÍNIO AQUI>.
 
-Must:
-- Depend on net.bombonato.olympus:olympus-module-sdk (parent stays spring-boot-starter-parent; never the
-  Olympus parent or olympus-common). Do not write your own SecurityFilterChain, JWT decoding or manifest controller.
-- Declare the manifest in ONE ModuleManifestProvider bean; permission keys start with <KEY_UPPERCASE>_.
-- Every @Entity extends TenantScopedEntity; every table has tenant_id uuid not null + the audit columns
-  (created_at, created_by, created_by_name, updated_at, updated_by) in a Flyway migration under db/migration.
-  No native SQL/JdbcTemplate without a tenant_id predicate.
-- Every controller method (or class) has @RequiresPermission(<declared key>); only manifest publicPaths are public.
-- Keep the module's own Postgres service (<key>-db, database <key>, volume <key>-db-data) on the private
-  network <key>-private; only the app joins the external olympus-net; no `ports:` anywhere.
-- Credentials via .env (gitignored) with dev defaults in .env.example; never commit secrets.
-- Platform data only via PlatformClient (current tenant/user). Never read olympus_* databases.
-- UI under /ui/**: post {type:"olympus:ready"} to window.parent; accept {type:"olympus:context"} only from
-  window.parent; call the API via the apiBase it gives (/api/modules/<routePrefix>).
-- i18n: en and pt-BR for every labelKey.
+Regras obrigatórias:
+- Dependência única da plataforma: net.bombonato.olympus:olympus-module-sdk (versão padrão `latest` via GitHub Packages https://maven.pkg.github.com/macielbombonato/olympus; parent permanece spring-boot-starter-parent; nunca use olympus-parent nem olympus-common). Nunca escreva SecurityFilterChain próprio, decodificador JWT nem controller de manifest.
+- Declare o manifest em UM único bean ModuleManifestProvider; todas as permissões começam com <KEY_UPPERCASE>_.
+- Toda @Entity estende TenantScopedEntity; toda tabela tem `tenant_id uuid not null`, índice começando em `tenant_id` e colunas de auditoria (`created_at`, `created_by`, `created_by_name`, `updated_at`, `updated_by`) em migration Flyway sob `db/migration`. Nenhum SQL nativo ou JdbcTemplate sem predicado `tenant_id`.
+- Todo endpoint de negócio (classe ou método) tem @RequiresPermission(<chave declarada no manifest>); somente `publicPaths` do manifest são públicos.
+- Tarefas assíncronas/agendadas devem preservar o tenant via TenantTaskDecorator / TenantContext.wrap* / propagatingExecutor / runAs.
+- Registre auditoria de negócio com ModuleAuditRecorder.
+- Mantenha o PostgreSQL próprio do módulo (`<key>-db`, banco `<key>`, volume `<key>-db-data`) na rede privada `<key>-private`; apenas o app entra na rede externa `olympus-net`; nunca publique `ports:` no compose principal.
+- Segredos apenas via `.env` (gitignored) documentado em `.env.example` (GITHUB_TOKEN read:packages / MAVEN_SETTINGS_FILE / DB_PASSWORD); Dockerfile usa apenas BuildKit secrets (nunca ARG/ENV para tokens).
+- Dados da plataforma somente via PlatformClient (tenant/usuário atual). Nunca acesse bancos `olympus_*`.
+- UI em `/ui/**`: envie `{type:"olympus:ready"}` para `window.parent`; aceite `{type:"olympus:context"}` apenas de `window.parent`; chame a API via `apiBase` recebido (`/api/modules/<routePrefix>`).
+- i18n completo em `en` e `pt-BR` para todo `labelKey` do manifest e textos da UI.
 
-Tests (mvn verify must pass): manifest contract; 401/403/2xx per endpoint; SAMEORIGIN on /ui/**; a cross-tenant
-isolation test proving tenant B (and root signed into B) cannot list, read, update or delete tenant A's rows by id.
-Keep line coverage >= 90% (JaCoCo gate in pom.xml; never lower coverage.line.minimum). Before handing over, run
-`mvn -Psecurity verify` (SpotBugs/FindSecBugs + Dependency-Check) and fix findings; suppress only with a reason.
+Testes e Qualidade obrigatórios:
+- Use `net.bombonato.olympus.sdk.testing.*` (`OlympusTestTokens`, `PrincipalClaims`, `TenantTestSupport`).
+- Testes obrigatórios: contrato do manifest; 401/403/2xx por endpoint; `X-Frame-Options: SAMEORIGIN` em `/ui/**`; e teste de isolamento cross-tenant provando que o tenant B (inclusive root logado no tenant B) não consegue listar, ler, atualizar nem excluir registros do tenant A.
+- Mantenha cobertura JaCoCo >= 90% linhas e >= 80% branches (nunca reduza os mínimos do pom.xml).
+- Valide `scripts/verify.sh`, `scripts/lint-shell.sh`, `quality/security/build-time.sh --heavy` (se Docker/NVD disponíveis) e `quality/security/runtime/run.sh` após registrar no gateway.
 
-Register: `docker compose logs <key>-module | grep "Register in Olympus"` → Olympus UI → Modules → Register
-module → that base URL (http://<key>-module:<port>, never localhost) → Fetch manifest → Save → grant <KEY>_*
-permissions to a group.
+Registro no Olympus:
+`cp .env.example .env && docker compose up -d --build`
+`docker compose logs <key>-module | grep "Register in Olympus"`
+-> Olympus UI -> Módulos -> Registrar módulo -> URL `http://<key>-module:<port>` (nunca localhost) -> Buscar manifest -> Salvar -> conceder permissões `<KEY>_*` ao grupo/usuário.
 ```

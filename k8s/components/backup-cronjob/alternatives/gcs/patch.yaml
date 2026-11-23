@@ -1,0 +1,41 @@
+- op: replace
+  path: /spec/jobTemplate/spec/template/spec/containers/0
+  value:
+    name: upload
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:513.0.0-alpine   # fixe a versão/digest que você validar
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-ec"]
+    args:
+      - |
+        FILE=$(cat /backup/FILE_NAME)
+        gcloud auth activate-service-account --key-file=/var/run/gcs/key.json --quiet
+        echo "Enviando $FILE para ${BACKUP_GCS_URI%/}/"
+        gcloud storage cp "/backup/$FILE" "${BACKUP_GCS_URI%/}/$FILE" --quiet
+        echo "Upload concluído."
+    env:
+      - name: HOME
+        value: /tmp
+      - name: CLOUDSDK_CONFIG
+        value: /tmp/gcloud
+      - name: BACKUP_GCS_URI
+        valueFrom:
+          configMapKeyRef: { name: olympus-backup-config, key: BACKUP_GCS_URI }
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    volumeMounts:
+      - { name: backup, mountPath: /backup, readOnly: true }
+      - { name: tmp, mountPath: /tmp }
+      - { name: gcs-key, mountPath: /var/run/gcs, readOnly: true }
+- op: add
+  path: /spec/jobTemplate/spec/template/spec/volumes/-
+  value:
+    name: gcs-key
+    secret:
+      secretName: olympus-backup-gcs
+      defaultMode: 256   # 0400 em octal

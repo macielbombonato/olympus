@@ -12,6 +12,7 @@ export ROOT QUALITY_ROOT
 
 REPORTS_DIR="${QUALITY_REPORTS_DIR:-$QUALITY_ROOT/reports}"
 SEVERITY="$(printf '%s' "${SEVERITY:-HIGH}" | tr '[:lower:]' '[:upper:]')"
+# shellcheck disable=SC2034 # used by the scripts that source this file
 CURL=(curl -sS --noproxy '*')
 export REPORTS_DIR SEVERITY
 
@@ -121,6 +122,7 @@ resolve_mvn() {
     MVN=(mvn -B)
   else
     require_docker
+    # shellcheck disable=SC2034 # used by the scripts that source this file
     MVN=(docker run --rm --add-host host.docker.internal:host-gateway -v "$ROOT:$ROOT" -w "$ROOT"
          -v olympus-m2:/root/.m2 "$MAVEN_IMAGE" mvn -B)
   fi

@@ -1,0 +1,43 @@
+# Ingress DEDICADO ao upload/download de backups (core-service, via gateway):
+#   POST /api/core/backups/uploads            corpo bruto de até 2 GB (OLYMPUS_BACKUP_MAX_UPLOAD)
+#   GET  /api/core/backups/{id}/download      stream do arquivo (pode demorar)
+#
+# Por que um segundo objeto Ingress em vez de aumentar as annotations do Ingress `olympus`?
+# As annotations do ingress-nginx valem para TODOS os paths do objeto. Aumentar `proxy-body-size` e os
+# timeouts no Ingress principal abriria 2 GB / 1 h para a API inteira (login, usuários, uploads de
+# avatar…), o que amplia muito a superfície de DoS. Dois objetos Ingress para o MESMO host são mesclados
+# pelo controller e o location mais específico (/api/core/backups) vence o /api — então só esse path
+# recebe os limites altos e o resto da API continua com 12m / timeouts padrão.
+#
+# Overlays: o patch de host/TLS do overlay prod precisa cobrir este objeto também (já faz).
+# Se mudar OLYMPUS_BACKUP_MAX_UPLOAD, ajuste proxy-body-size aqui e o client_max_body_size no
+# frontend/nginx/default.conf.template (hoje 2048m).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: olympus-backups
+  labels:
+    app.kubernetes.io/name: olympus-backups
+    app.kubernetes.io/part-of: olympus
+    app.kubernetes.io/component: ingress
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 2048m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    # Streaming de ponta a ponta: não grava o corpo do upload/download em disco no nginx.
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: olympus.local
+      http:
+        paths:
+          - path: /api/core/backups
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8080

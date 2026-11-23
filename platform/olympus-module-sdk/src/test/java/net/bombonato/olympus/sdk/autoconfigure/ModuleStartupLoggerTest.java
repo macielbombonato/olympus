@@ -20,7 +20,18 @@ class ModuleStartupLoggerTest {
                 "Register in Olympus with base URL: http://example-module:8090",
                 "Manifest: http://example-module:8090/.well-known/module-manifest",
                 "Gateway path: /api/modules/example/",
-                "UI: /api/modules/example/ui/index.html");
+                "UI: /api/modules/example/ui/index.html",
+                "Platform backup: not supported (module data stays out of the platform backup)");
+    }
+
+    @Test
+    void printsTheBackupEndpointsWhenDeclared() {
+        ModuleManifest withBackup = ModuleManifest.builder("example", "Example", "1.0.0")
+                .permission("EXAMPLE_TASK_READ", "Read").backup().build();
+        ModuleStartupLogger logger = new ModuleStartupLogger(withBackup, new OlympusModuleProperties());
+
+        assertThat(logger.lines("http://example-module:8090")).contains("UI: (none)",
+                "Platform backup: /internal/olympus/backup/export | /internal/olympus/backup/import");
     }
 
     @Test

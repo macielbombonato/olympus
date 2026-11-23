@@ -18,6 +18,7 @@ import enDashboard from './locales/en/dashboard.json';
 import enProfile from './locales/en/profile.json';
 import enErrors from './locales/en/errors.json';
 import enBranding from './locales/en/branding.json';
+import enBackup from './locales/en/backup.json';
 
 import ptCommon from './locales/pt-BR/common.json';
 import ptAuth from './locales/pt-BR/auth.json';
@@ -31,6 +32,7 @@ import ptDashboard from './locales/pt-BR/dashboard.json';
 import ptProfile from './locales/pt-BR/profile.json';
 import ptErrors from './locales/pt-BR/errors.json';
 import ptBranding from './locales/pt-BR/branding.json';
+import ptBackup from './locales/pt-BR/backup.json';
 
 dayjs.extend(relativeTime);
 dayjs.extend(localizedFormat);
@@ -56,6 +58,7 @@ export const NAMESPACES = [
   'profile',
   'errors',
   'branding',
+  'backup',
 ] as const;
 
 export const LANGUAGE_STORAGE_KEY = 'olympus.lang';
@@ -98,6 +101,7 @@ void i18n
         profile: enProfile,
         errors: enErrors,
         branding: enBranding,
+        backup: enBackup,
       },
       'pt-BR': {
         common: ptCommon,
@@ -112,6 +116,7 @@ void i18n
         profile: ptProfile,
         errors: ptErrors,
         branding: ptBranding,
+        backup: ptBackup,
       },
     },
     ns: [...NAMESPACES],

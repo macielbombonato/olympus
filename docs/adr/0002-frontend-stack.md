@@ -1,39 +1,29 @@
-# ADR 0002 — Frontend: React + Vite + TypeScript with Mantine
+# ADR 0002 — Frontend: React + Vite + TypeScript com Mantine
 
-- Status: accepted
+- **Status:** aceita
 
-## Context
+## Contexto
 
-The admin console replaces Apolo's AngularJS + Bootstrap UI. It needs:
+O console administrativo substitui a antiga UI AngularJS + Bootstrap do Apolo. Ele demanda telas densas (tabelas, modais, formulários), barra lateral retrátil, tema claro/escuro com cores por tenant, i18n (`en` / `pt-BR` + bundles de módulos) e hospedagem de UIs remotas. Como é uma SPA autenticada atrás do gateway, SEO e SSR não agregam valor.
 
-- Data-heavy admin screens: tables, forms, modals.
-- A responsive layout with a collapsible sidebar.
-- Light/dark themes, plus per-tenant colour.
-- i18n, including bundles shipped by modules.
-- A host for module UIs.
+## Decisão
 
-It is an authenticated SPA behind a gateway; SEO and server rendering are irrelevant.
+- **React 19 + Vite 8 + TypeScript 5.9**, `react-router-dom` 7, `@tanstack/react-query` 5, `axios`, `react-i18next`.
+- **Biblioteca de componentes:** **Mantine 9** (`core`, `hooks`, `form`, `notifications`, `modals`, `dates`, `@tabler/icons-react`).
+  - Entrega todos os blocos administrativos em um único ecossistema coeso.
+  - Suporte nativo a CSS variables e troca dinâmica de esquema claro/escuro e paleta primária por tenant sem runtime pesado de CSS-in-JS.
 
-## Decision
+## Alternativas avaliadas
 
-- React 19 + Vite + TypeScript, react-router 7, TanStack Query, axios, react-i18next.
-- Component library: **Mantine**.
-  - It ships everything an admin console needs in one coherent kit: AppShell, forms, modals, notifications, dates, spotlight-style menus.
-  - Theming is built in: a colour-scheme manager, CSS variables, and a per-tenant `primaryColor`.
-  - Accessible defaults, no CSS-in-JS runtime cost (CSS modules), and good TypeScript types.
+| Opção | Trade-off |
+| --- | --- |
+| MUI | Popular, porém acoplamento forte ao visual Material, runtime Emotion e data grids avançados pagos |
+| Ant Design | Completo, porém linguagem visual opinativa e personalização de paleta por tenant menos direta |
+| shadcn/ui + Tailwind | Controle máximo, porém maior custo de manutenção de componentes copiados no repositório |
+| Angular / Vue 3 | Reescrita ocorreria de qualquer forma; React + Mantine ofereceu ecossistema mais produtivo e tipagem forte |
+| Next.js | Traz SSR/RSC e servidor Node desnecessários quando a UI é um bundle estático servido por nginx atrás do gateway |
 
-## Alternatives
+## Consequências
 
-| Option | Trade-off |
-|---|---|
-| MUI | Most popular, but Material look is hard to escape and the emotion runtime adds weight; data grid features we would want are in the paid tier. |
-| Ant Design | Very complete for admin apps, but opinionated visual language and heavier bundle; theming per tenant is less direct. |
-| shadcn/ui + Tailwind | Maximum control, but every component is copied in and maintained by us; slower to reach full admin coverage. |
-| **Angular** | Batteries included (DI, forms, router) and familiar to Apolo's AngularJS heritage, but AngularJS → Angular is a rewrite anyway, and React has the larger ecosystem for module authors and remote-UI tooling. |
-| **Vue 3** | Excellent DX and lighter, but smaller ecosystem of admin-grade component kits and fewer engineers on our side. |
-| **Next.js** | Brings SSR/RSC and a Node server we do not need: the UI is a static bundle served by nginx behind the gateway; routing/auth are client-side and APIs live in Java services. |
-
-## Consequences
-
-- The frontend is a static build (nginx) with `/api` proxied to the gateway; no Node runtime in production.
-- Module UIs are independent of this stack (see ADR 0003), so choosing React does not constrain module authors.
+- O frontend gera apenas arquivos estáticos servidos por `nginx` (que também faz proxy de `/api/` para o gateway).
+- Módulos são independentes da stack do shell (ADR 0003).

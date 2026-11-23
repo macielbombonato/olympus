@@ -67,6 +67,55 @@ class ManifestClientTest {
     }
 
     @Test
+    void acceptsTheBackupCapabilityOfTheSdkManifest() {
+        String body = MANIFEST.replace("\"extra\": \"ignored\"", """
+                "capabilities": ["backup", "reports", null],
+                "backup": { "exportPath": "/internal/olympus/backup/export", "importPath": "/internal/olympus/backup/import" }
+                """);
+        server.expect(requestTo("http://example:8090/.well-known/module-manifest"))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        Manifest m = client.fetch("http://example:8090");
+
+        assertThat(m.capabilities()).containsExactly("backup", "reports");
+        assertThat(m.declaresBackup()).isTrue();
+        assertThat(m.backupExportPath()).isEqualTo(Manifest.DEFAULT_BACKUP_EXPORT_PATH);
+        assertThat(m.backupImportPath()).isEqualTo(Manifest.DEFAULT_BACKUP_IMPORT_PATH);
+        assertThat(m.backupPathError()).isNull();
+    }
+
+    @Test
+    void olderManifestsWithoutCapabilitiesStillImport() {
+        server.expect(requestTo("http://example:8090/.well-known/module-manifest"))
+                .andRespond(withSuccess(MANIFEST, MediaType.APPLICATION_JSON));
+
+        Manifest m = client.fetch("http://example:8090");
+
+        assertThat(m.capabilities()).isEmpty();
+        assertThat(m.backup()).isNull();
+        assertThat(m.declaresBackup()).isFalse();
+        assertThat(m.backupPathError()).isNull();
+    }
+
+    @Test
+    void backupPathsOutsideInternalAreRefusedOnImport() {
+        String body = MANIFEST.replace("\"extra\": \"ignored\"",
+                "\"capabilities\": [\"backup\"], \"backup\": { \"exportPath\": \"/api/dump\" }");
+        server.expect(requestTo("http://example:8090/.well-known/module-manifest"))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.fetch("http://example:8090"))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                    assertThat(e.getMessage()).contains("backup capability with invalid paths");
+                });
+        assertThat(Manifest.isSafeBackupPath(null)).isFalse();
+        assertThat(Manifest.isSafeBackupPath("/internal/../x")).isFalse();
+        assertThat(new Manifest("k", "n", null, null, null, null, null, null, null, null, null, null,
+                new Manifest.Backup("/internal/a", "/internal/../b")).backupPathError()).contains("/internal/");
+    }
+
+    @Test
     void nonSuccessStatusIsBadGateway() {
         server.expect(requestTo("http://example:8090/.well-known/module-manifest")).andRespond(withResourceNotFound());
 

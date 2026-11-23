@@ -129,6 +129,7 @@
     render();
   }
 
+  // nosemgrep: insufficient-postmessage-origin-validation -- the sender is verified by event.source === window.parent (the Olympus shell that embeds this UI).
   window.addEventListener("message", function (event) {
     if (!state.embedded || event.source !== window.parent) return;
     var data = event.data;

@@ -5,6 +5,10 @@
 #      services and modules (gateway -> services/modules, registry -> modules, auth/registry -> core…)
 # Postgres has its own policy in components/postgres. Kubelet probes are not affected by these.
 # Adjust the namespaceSelector if your ingress controller is not in the `ingress-nginx` namespace.
+# Backup/restauração: o core-service chama auth:8081, registry:8082, gateway:8080 e módulos (todos com
+# part-of=olympus => permitidos por `allow-olympus-internal`); o pod do CronJob de backup
+# (components/backup-cronjob, labels part-of=olympus + component=backup) alcança core:8083 pela mesma regra.
+# O egress é aberto, então o envio ao S3/GCS/Azure não precisa de regra extra.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

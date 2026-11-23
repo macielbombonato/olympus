@@ -1,0 +1,22 @@
+# osv-scanner accepted risks for the PLATFORM (used by quality/battery; pass with `--config`).
+# Rules: one entry per advisory, a reason backed by evidence in this repository, and an `ignoreUntil` date after which
+# the finding comes back. Never add an advisory that is reachable in the platform code.
+#
+# All three advisories below affect Spring Framework 6.2.0 - 6.2.19 (6.2.19 is the last 6.2.x release; the fix only exists in
+# 7.0.9+, i.e. Spring Boot 4.x, a major migration tracked separately). Reachability was checked on 2026-11-21:
+#   rg 'XsltView|SseEmitter|text/event-stream|FragmentsRendering|ServerSentEvent|RouterFunction' services platform templates  => no match
+
+[[IgnoredVulns]]
+id = "GHSA-pc63-qcmh-9cmg"
+ignoreUntil = 2027-02-21
+reason = "Spring MVC XsltView SSRF/RCE: the platform never configures XsltView/XsltViewResolver and exposes only @RestController JSON endpoints (no view rendering, no catch-all view mapping)."
+
+[[IgnoredVulns]]
+id = "GHSA-j9f9-w8pj-32f8"
+ignoreUntil = 2027-02-21
+reason = "SSE stream corruption with view fragments: no SseEmitter/text-event-stream/FragmentsRendering in the platform; the gateway proxies bytes and renders no fragments."
+
+[[IgnoredVulns]]
+id = "GHSA-9qf2-26p9-2q2q"
+ignoreUntil = 2027-02-21
+reason = "WebFlux functional-endpoint header predicate bypass in a pre-flight request: no RouterFunction/functional endpoints exist (the gateway uses routes, not functional endpoints) and CORS is handled by the gateway/nginx."

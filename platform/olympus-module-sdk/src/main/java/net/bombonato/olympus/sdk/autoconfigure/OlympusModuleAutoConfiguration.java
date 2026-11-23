@@ -13,9 +13,13 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Role;
+import org.springframework.core.task.TaskDecorator;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import net.bombonato.olympus.sdk.audit.LoggingModuleAuditPublisher;
+import net.bombonato.olympus.sdk.audit.ModuleAuditPublisher;
+import net.bombonato.olympus.sdk.audit.ModuleAuditRecorder;
 import net.bombonato.olympus.sdk.manifest.ModuleManifest;
 import net.bombonato.olympus.sdk.manifest.ModuleManifestController;
 import net.bombonato.olympus.sdk.manifest.ModuleManifestProvider;
@@ -24,9 +28,10 @@ import net.bombonato.olympus.sdk.platform.PlatformClient;
 import net.bombonato.olympus.sdk.security.EndpointPermissionVerifier;
 import net.bombonato.olympus.sdk.security.PermissionChecker;
 import net.bombonato.olympus.sdk.security.RequiresPermissionInterceptor;
+import net.bombonato.olympus.sdk.tenant.TenantTaskDecorator;
 import net.bombonato.olympus.sdk.web.ModuleProblemAdvice;
 
-/** Manifest endpoint, permission enforcement, problem JSON, platform client and startup log of a module. */
+/** Manifest endpoint, permission enforcement, problem JSON, platform client, async tenant propagation and audit. */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(OlympusModuleProperties.class)
@@ -71,6 +76,24 @@ public class OlympusModuleAutoConfiguration {
     @Bean
     public EndpointPermissionVerifier olympusEndpointPermissionVerifier(ApplicationContext context, ModuleManifest manifest) {
         return new EndpointPermissionVerifier(context, manifest, OlympusModuleSecurityAutoConfiguration.publicPaths(manifest));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(TaskDecorator.class)
+    public TaskDecorator olympusTenantTaskDecorator() {
+        return new TenantTaskDecorator();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ModuleAuditPublisher.class)
+    public ModuleAuditPublisher olympusModuleAuditPublisher() {
+        return new LoggingModuleAuditPublisher();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ModuleAuditRecorder.class)
+    public ModuleAuditRecorder olympusModuleAuditRecorder(ModuleManifest manifest, ModuleAuditPublisher publisher) {
+        return new ModuleAuditRecorder(manifest, publisher);
     }
 
     @Bean

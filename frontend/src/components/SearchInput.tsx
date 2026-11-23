@@ -18,7 +18,9 @@ export function SearchInput({
   useEffect(() => setLocal(value), [value]);
   useEffect(() => {
     if (debounced !== value) onChange(debounced);
-  }, [debounced]); // only react to the debounced value; `value`/`onChange` change on every parent render
+    // Only react to the debounced value; `value`/`onChange` change on every parent render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced]);
 
   const label = placeholder ?? t('common:search');
   return (

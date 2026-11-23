@@ -9,6 +9,8 @@
 #      host namespaces, docker.sock mounts, unconfined seccomp/apparmor, dangerous capabilities, host port 8080
 #      (reserved on dev machines), databases published on every interface, third-party images without a pinned tag.
 # Reports: quality/reports/iac/{trivy-config.json,trivy-config-rendered.json,compose-findings.json}
+# IAC_SKIP_TRIVY=1 runs only the Compose policy check (no Docker daemon / Trivy needed): used by quality/battery on hosts
+# where Docker or the Trivy binary is unavailable.
 set -euo pipefail
 . "$(dirname "$0")/../lib/common.sh"
 validate_severity; require_cmd jq
@@ -33,7 +35,9 @@ trivy_config() { # trivy_config <host-dir> <report-name> [extra trivy args...]
   TOTAL=$((TOTAL + n))
 }
 
-if have docker && docker info >/dev/null 2>&1; then
+if [ "${IAC_SKIP_TRIVY:-0}" = 1 ]; then
+  info "IAC_SKIP_TRIVY=1: Trivy config scan skipped (run it separately); the Compose policy check still runs"
+elif have docker && docker info >/dev/null 2>&1; then
   step "Trivy config — repository ($TRIVY_IMAGE, severities $SEVS)"
   trivy_config "$ROOT" trivy-config.json \
     --skip-dirs node_modules --skip-dirs frontend/node_modules --skip-dirs .tmp --skip-dirs quality/reports \
@@ -61,7 +65,7 @@ if have docker && docker info >/dev/null 2>&1; then
       rm -f "$RENDER/module-template.yaml"
     fi
     if ls "$RENDER"/*.yaml >/dev/null 2>&1; then
-      step "Trivy config — rendered overlays ($(cd "$RENDER" && ls ./*.yaml | tr '\n' ' '))"
+      step "Trivy config — rendered overlays ($(cd "$RENDER" && printf '%s ' ./*.yaml))"
       trivy_config "$RENDER" trivy-config-rendered.json
     fi
   else

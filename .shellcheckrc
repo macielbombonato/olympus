@@ -1,0 +1,9 @@
+# ShellCheck configuration for every script in the repository (scripts/, quality/, docker/).
+
+# `source ./../lib/common.sh` and friends are resolved relative to the script being checked.
+external-sources=true
+source-path=SCRIPTDIR
+
+# SC2015 ("A && B || C is not if-then-else"): the repository uses the `cond && pass "..." || fail "..."` idiom where
+# `pass`/`info`/`rm -f` cannot fail, so C never runs when A is true. Every other SC2xxx check stays enabled.
+disable=SC2015

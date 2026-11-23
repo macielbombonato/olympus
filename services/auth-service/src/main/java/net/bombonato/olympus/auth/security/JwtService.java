@@ -82,6 +82,52 @@ public class JwtService {
         }
     }
 
+    /**
+     * Short-lived token for platform → module calls (backup). It carries no permission and no root flag, the module
+     * audience and the {@code svc}/{@code scope} claims; platform services reject any token with {@code svc}.
+     */
+    public record ServiceClaims(
+            UUID subject,
+            String service,
+            String scope,
+            String audience,
+            String tenantKey,
+            UUID tenantId,
+            String issuer,
+            Instant issuedAt,
+            java.time.Duration ttl) {
+    }
+
+    public String issueService(ServiceClaims claims, RSAPrivateKey privateKey, String kid) {
+        try {
+            Instant issuedAt = claims.issuedAt().truncatedTo(ChronoUnit.SECONDS);
+            JWTClaimsSet set = new JWTClaimsSet.Builder()
+                    .issuer(claims.issuer())
+                    .subject(claims.subject().toString())
+                    .jwtID(UUID.randomUUID().toString())
+                    .issueTime(Date.from(issuedAt))
+                    .expirationTime(Date.from(issuedAt.plus(claims.ttl())))
+                    .claim("aud", List.of(OlympusClaims.AUDIENCE, claims.audience()))
+                    .claim(OlympusClaims.USERNAME, claims.service())
+                    .claim(OlympusClaims.NAME, claims.service())
+                    .claim(OlympusClaims.TENANT, claims.tenantKey())
+                    .claim(OlympusClaims.TENANT_ID, claims.tenantId().toString())
+                    .claim(OlympusClaims.ROOT, false)
+                    .claim(OlympusClaims.PERMISSIONS, List.of())
+                    .claim(OlympusClaims.GROUPS, List.of())
+                    .claim(OlympusClaims.LOCALE, "en")
+                    .claim(OlympusClaims.SERVICE, claims.service())
+                    .claim(OlympusClaims.SCOPE, claims.scope())
+                    .build();
+            JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(kid).type(JOSEObjectType.JWT).build();
+            SignedJWT jwt = new SignedJWT(header, set);
+            jwt.sign(new RSASSASigner(privateKey));
+            return jwt.serialize();
+        } catch (JOSEException ex) {
+            throw new IllegalStateException("Could not sign service token", ex);
+        }
+    }
+
     /** Public keys only. */
     public Map<String, Object> jwks(List<JwkMaterial> keys) {
         List<JWK> jwks = new ArrayList<>();

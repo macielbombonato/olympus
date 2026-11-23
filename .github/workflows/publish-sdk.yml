@@ -1,0 +1,82 @@
+# Publicação contínua do olympus-module-sdk no GitHub Packages e GitHub Releases (docs/adr/0011).
+# A cada commit na main (ou disparo manual):
+#   1. Roda testes unitários/integração e o gate JaCoCo (90% linhas / 80% branches) do SDK.
+#   2. Calcula o próximo SemVer via Conventional Commits desde a última tag `sdk-v*`.
+#   3. Publica a versão imutável (SemVer X.Y.Z + tag `sdk-vX.Y.Z` + GitHub Release).
+#   4. Remove a versão `latest` anterior no GitHub Packages e republica `latest` + release móvel `sdk-latest`.
+# Nenhuma expressão ${{ ... }} é interpolada diretamente em `run:` (tudo vai via `env:`).
+name: publish-sdk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      override_version:
+        description: "Versão SemVer explícita (opcional, ex.: 1.2.0). Vazio = calcular pelos commits."
+        required: false
+        default: ""
+      dry_run:
+        description: "Testar build e cálculo de versão sem publicar no GitHub Packages/Releases"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: publish-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout completo (com tags para SemVer)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Configurar Git para tags de release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Configurar Java 21 e registry GitHub Packages
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: ${{ github.actor }}
+          server-password: MAVEN_AUTH_TOKEN
+
+      - name: Validar SDK (testes + gate JaCoCo >= 90% linhas / >= 80% branches)
+        run: mvn -B -f platform/olympus-module-sdk/pom.xml verify
+
+      - name: Publicar SemVer e republicar latest
+        env:
+          GH_TOKEN: ${{ secrets.SDK_PUBLISH_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ secrets.SDK_PUBLISH_TOKEN || github.token }}
+          MAVEN_AUTH_TOKEN: ${{ secrets.SDK_PUBLISH_TOKEN || github.token }}
+          OVERRIDE_VERSION: ${{ inputs.override_version || '' }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN_INPUT" = "true" ]; then
+            .github/scripts/sdk-release.sh --dry-run
+          else
+            .github/scripts/sdk-release.sh
+          fi
+
+      - name: Upload relatório de cobertura do SDK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-jacoco-report
+          path: platform/olympus-module-sdk/target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14

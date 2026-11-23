@@ -1,0 +1,4 @@
+# Configuração Hadolint do módulo (quality/security/scan-dockerfiles.sh).
+ignored:
+  # DL3018: Alpine remove versões antigas dos mirrors; imagens base já são pinadas por tag.
+  - DL3018

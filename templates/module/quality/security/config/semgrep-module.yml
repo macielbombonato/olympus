@@ -1,0 +1,38 @@
+# Regras Semgrep específicas de módulos Olympus (além dos rulesets OWASP/Java/Dockerfile/Kubernetes).
+rules:
+  - id: olympus-module-native-query-without-tenant
+    languages: [java]
+    severity: WARNING
+    message: >-
+      SQL nativo ignora o filtro Hibernate @TenantId do olympus-module-sdk. Inclua predicado explícito
+      tenant_id = :tid ou prefira consultas JPQL/derivadas em entidades TenantScopedEntity.
+    patterns:
+      - pattern: '@Query(..., nativeQuery = true, ...)'
+      - pattern-not-regex: '(?i)tenant'
+    metadata:
+      category: security
+      cwe: "CWE-639: Authorization Bypass Through User-Controlled Key"
+
+  - id: olympus-module-custom-security-chain
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Módulos não devem declarar seu próprio SecurityFilterChain; o olympus-module-sdk autoconfigura a
+      cadeia stateless (JWKS + TenantContextFilter + headers iframe).
+    pattern: |
+      @Bean
+      public SecurityFilterChain $METHOD(...) { ... }
+    metadata:
+      category: security
+      cwe: "CWE-862: Missing Authorization"
+
+  - id: olympus-module-permit-all
+    languages: [java]
+    severity: WARNING
+    message: >-
+      permitAll() abre endpoints sem autenticação. Em módulos, controle rotas públicas via
+      ModuleManifest.Builder.publicPaths() e nunca em código de controller/security.
+    pattern: $X.permitAll()
+    metadata:
+      category: security
+      cwe: "CWE-862: Missing Authorization"

@@ -55,6 +55,7 @@ export const tokenStore = {
     accessToken = tr.accessToken;
     claims = decodeJwt(tr.accessToken);
     try {
+      // nosemgrep: olympus-token-in-local-storage -- accepted and documented above (ADR 0005): short access TTL, refresh rotation, strict CSP.
       localStorage.setItem(REFRESH_KEY, tr.refreshToken);
     } catch {
       /* storage unavailable (private mode): session survives only in memory */

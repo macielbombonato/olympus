@@ -1,7 +1,8 @@
 package net.bombonato.olympus.example;
 
-import static net.bombonato.olympus.example.TestTokens.TENANT_A;
-import static net.bombonato.olympus.example.TestTokens.token;
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.TENANT_A;
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.USER_ADA;
+import static net.bombonato.olympus.sdk.testing.OlympusTestTokens.token;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -72,7 +73,10 @@ class ExampleModuleWebTest {
                 .andExpect(jsonPath("$.i18n.en.menu.tasks").value("Tasks"))
                 .andExpect(jsonPath("$.i18n.en.menu.about").value("About"))
                 .andExpect(jsonPath("$.i18n['pt-BR'].menu.tasks").value("Tarefas"))
-                .andExpect(jsonPath("$.i18n['pt-BR'].menu.about").value("Sobre"));
+                .andExpect(jsonPath("$.i18n['pt-BR'].menu.about").value("Sobre"))
+                .andExpect(jsonPath("$.capabilities[0]").value("backup"))
+                .andExpect(jsonPath("$.backup.exportPath").value("/internal/olympus/backup/export"))
+                .andExpect(jsonPath("$.backup.importPath").value("/internal/olympus/backup/import"));
     }
 
     @Test
@@ -123,7 +127,7 @@ class ExampleModuleWebTest {
                 .andExpect(jsonPath("$.title").value("Buy milk"))
                 .andExpect(jsonPath("$.done").value(false))
                 .andExpect(jsonPath("$.createdBy").value("ada"))
-                .andExpect(jsonPath("$.createdById").value(TestTokens.ADA.toString()));
+                .andExpect(jsonPath("$.createdById").value(USER_ADA.toString()));
     }
 
     @Test

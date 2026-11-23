@@ -48,3 +48,19 @@ dependency-check-data/
 **/.scannerwork/
 # Frontend coverage output (npm run test:coverage)
 frontend/coverage/
+
+# Backup/restauração (docs/backup-restore.md): arquivos de backup gerados em dev/smoke e segredos do componente k8s
+# (ancorado na raiz: um pacote/diretório `backups` em services/ ou frontend/ NÃO deve ser ignorado)
+/backups/
+**/data/backups/
+*.zip.enc
+*.olympus-backup.zip
+olympus-backup-*.zip
+olympus-backup-*.zip.enc
+k8s/components/**/secrets.env
+k8s/components/**/*-secrets.env
+k8s/components/**/gcs-key.json
+!k8s/components/**/*.example
+
+# Análise nativa do SonarQube / scanner (gerado)
+.sonar/

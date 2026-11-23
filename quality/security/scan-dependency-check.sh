@@ -24,7 +24,7 @@ mkdir -p "$DATA_DIR" 2>/dev/null || true
 PROJECTS=("olympus:$ROOT/pom.xml")
 for d in "$ROOT"/modules/*/; do [ -f "$d/pom.xml" ] && PROJECTS+=("olympus-$(basename "$d"):${d%/}/pom.xml"); done
 
-ODC_ARGS=(-DdataDirectory="$DATA_DIR" -Dformats=HTML,JSON,SARIF -DfailBuildOnCVSS=11
+ODC_ARGS=(-DdataDirectory="$DATA_DIR" "-Dformats=HTML,JSON,SARIF" -DfailBuildOnCVSS=11
   -DsuppressionFiles="$QUALITY_ROOT/security/config/dependency-check-suppressions.xml"
   -DossIndexAnalyzerEnabled=false -DnodeAuditAnalyzerEnabled=false -DnodeAnalyzerEnabled=false
   -DyarnAuditAnalyzerEnabled=false -DpnpmAuditAnalyzerEnabled=false -DretireJsAnalyzerEnabled=false
@@ -44,6 +44,7 @@ for entry in "${PROJECTS[@]}"; do
   json="$dest/dependency-check-report.json"
   [ -f "$json" ] || { err "no JSON report for $name"; ERROR=1; continue; }
   # Score = CVSS v3/v4/v2 base score, or the textual severity mapped to its CVSS floor when no score is given.
+  # shellcheck disable=SC2016 # jq program
   filter='def floor: ascii_upcase | {"CRITICAL": 9, "HIGH": 7, "MEDIUM": 4, "MODERATE": 4, "LOW": 0.1}[.] // 0;
     [.dependencies[]? | .fileName as $f | .vulnerabilities[]?
     | {f: $f, id: .name, score: (.cvssv3.baseScore // .cvssv4.baseScore // .cvssv2.score // ((.severity // "") | floor))}

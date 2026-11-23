@@ -1,55 +1,78 @@
-# olympus-module-sdk
+# `olympus-module-sdk`
 
-`net.bombonato.olympus:olympus-module-sdk` — the library every Olympus module depends on. Spring Boot
-auto-configuration; no Olympus parent POM required (parent: `spring-boot-starter-parent` 3.5).
-Rules and examples: [docs/module-authoring.md](../../docs/module-authoring.md). Rationale:
-[ADR 0009](../../docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md).
+`net.bombonato.olympus:olympus-module-sdk` é o SDK oficial obrigatório para todos os módulos do **Olympus** (Spring Boot 3.5 / Java 21, auto-configuração padrão, sem dependência do `pom.xml` pai do monorepo nem de `olympus-common`).
+
+- **Guia detalhado com exemplos de código:** [docs/sdk.md](../../docs/sdk.md)
+- **Criação e manutenção de módulos:** [docs/module-authoring.md](../../docs/module-authoring.md)
+- **Decisão arquitetural de isolamento e banco próprio:** [ADR 0009](../../docs/adr/0009-module-sdk-db-per-module-tenant-isolation.md)
+- **Decisão de distribuição via GitHub Packages (`latest` + SemVer):** [ADR 0011](../../docs/adr/0011-sdk-github-distribution-latest-and-semver.md)
 
 ```xml
 <dependency>
     <groupId>net.bombonato.olympus</groupId>
     <artifactId>olympus-module-sdk</artifactId>
-    <version>1.0.0</version>
+    <version>${olympus.sdk.version}</version> <!-- padrão: latest -->
 </dependency>
 ```
 
-## What it gives a module
+## O que o SDK entrega pronto
 
-| Package | API |
-|---|---|
-| `sdk.security` | `OlympusPrincipal`, `CurrentUser`, `@RequiresPermission`, `@perm` bean (`has`, `any`, `root`) |
-| `sdk.tenant` | `TenantContext` (`currentTenantId`, `requireTenantId`, `callAs`/`runAs` for jobs), `TenantContextFilter` |
-| `sdk.persistence` | `TenantScopedEntity` (`tenant_id` + audit columns), `TenantOwned`, tenant resolver, startup verifiers |
-| `sdk.manifest` | `ModuleManifest.builder(...)`, `ModuleManifestProvider`, `/.well-known/module-manifest` |
-| `sdk.platform` | `PlatformClient` (`currentTenant()`, `currentUser()`) |
-| `sdk.web` | `ApiProblem` (`notFound`, `badRequest`, `conflict`, `forbidden`), RFC 7807 handler |
+| Pacote | APIs principais |
+| --- | --- |
+| `sdk.autoconfigure` | `OlympusModuleAutoConfiguration`, `OlympusModuleSecurityAutoConfiguration`, `OlympusModuleJpaAutoConfiguration`, `OlympusModuleProperties`, `ModuleStartupLogger` |
+| `sdk.security` | `OlympusPrincipal`, `CurrentUser` (`get`, `find`, `has`, `hasAny`, `isRoot`), `@RequiresPermission` (suporta `any = true`), `@perm` bean SpEL |
+| `sdk.tenant` | `TenantContext` (`currentTenantId`, `requireTenantId`, `currentScope`, `callAs`, `runAs`, `wrap`, `wrapSupplier`, `wrapCallable`, `propagatingExecutor`), `TenantContextFilter`, `TenantTaskDecorator` |
+| `sdk.persistence` | `TenantScopedEntity` (`tenant_id` + auditoria), `TenantOwned`, `OlympusTenantIdentifierResolver`, `TenantScopeListener`, `TenantScopeVerifier`, `PlatformDatabaseGuard` |
+| `sdk.manifest` | `ModuleManifest.builder(...)` (`routePrefix`, `menu`, `i18n`, `i18nMessage`, `hasPermission`, `hasI18nKey`, `capability`, `backup()`), `ModuleManifestProvider`, `/.well-known/module-manifest` |
+| `sdk.backup` | `BackupServiceToken` (`require(jwt, manifest, scope)`, `SCOPE_EXPORT`, `SCOPE_IMPORT`) para os endpoints do [contrato de backup](../../docs/backup-restore.md#9-contrato-de-backup-para-módulos) |
+| `sdk.audit` | `ModuleAuditRecorder`, `ModuleAuditPublisher`, `LoggingModuleAuditPublisher`, `ModuleAuditEvent` |
+| `sdk.platform` | `PlatformClient` (`currentTenant()`, `currentUser()` via `auth-service /me`) |
+| `sdk.web` | `ApiProblem` (`notFound`, `badRequest`, `conflict`, `forbidden`), `ModuleProblemAdvice`, `PageResponse<T>` |
+| `sdk.testing` | `OlympusTestTokens` (inclui `serviceToken(moduleKey, scope)`), `PrincipalClaims`, `TenantTestSupport` |
 
-Startup **fails** when an entity is not tenant-scoped, an endpoint outside the public paths has no permission
-(or uses one the manifest does not declare), the datasource is an `olympus_*` database, or there is not exactly one
-`ModuleManifestProvider`.
+O startup **falha automaticamente** se houver:
+1. Qualquer `@Entity` que não estenda `TenantScopedEntity` / implemente `TenantOwned`;
+2. Qualquer endpoint fora de `publicPaths` sem `@RequiresPermission` (ou usando permissão não declarada no manifest);
+3. Um `DataSource` apontando para um banco da plataforma (`olympus_*`);
+4. Ausência ou duplicidade do bean `ModuleManifestProvider`;
+5. Manifest com caminhos de backup inválidos (fora de `/internal/`, com `..`, iguais ou cobertos por `publicPaths`).
 
-## Configuration (`olympus.module.*`)
+## Distribuição e versões (GitHub Packages)
 
-| Property | Env in the example compose | Default |
-|---|---|---|
-| `jwks-uri` | `OLYMPUS_JWKS_URI` | `http://auth-service:8081/.well-known/jwks.json` |
-| `issuer` | `OLYMPUS_ISSUER` | `olympus` |
-| `audience` | — | `olympus` |
-| `platform-url` | `OLYMPUS_PLATFORM_URL` | `http://auth-service:8081` |
-| `platform-cache-ttl` / `platform-timeout` | — | `30s` / `3s` |
-| `public-base-url` | `OLYMPUS_MODULE_BASE_URL` | `spring.application.name`, else `HOSTNAME`, + `server.port` |
+A cada push na branch `main` do repositório `olympus`, o workflow [`.github/workflows/publish-sdk.yml`](../../.github/workflows/publish-sdk.yml) executa [`.github/scripts/sdk-release.sh`](../../.github/scripts/sdk-release.sh) e publica:
 
-## Build and publish
+1. Uma **versão imutável SemVer** (`X.Y.Z`) derivada via *Conventional Commits* + tag `sdk-vX.Y.Z` + GitHub Release.
+2. A versão rolante **`latest`**, republicada apontando sempre para o último commit da `main`.
+
+Comandos para build e uso local sem GitHub Packages (fallback offline/desenvolvimento):
 
 ```bash
-mvn -f platform/olympus-module-sdk install   # local ~/.m2 (also built by the root reactor)
-mvn -f platform/olympus-module-sdk deploy    # GitHub Packages; needs <server id="github"> with a token in ~/.m2/settings.xml
+# No repositório olympus (instala no ~/.m2 local ou .tmp/m2)
+mvn -f platform/olympus-module-sdk install
+
+# Ou com o wrapper local offline do sandbox:
+bash .tmp/mvn.sh -B -o -pl platform/olympus-module-sdk install
 ```
 
-Override the target repository with `-Dgithub.repository=<owner>/<repo>`. Bump `<version>` for every release;
-changes to claims, entity columns or annotations are breaking for every module.
+Para publicar manualmente no GitHub Packages (exige `<server id="github">` em `~/.m2/settings.xml` com token `write:packages`):
 
-## Changelog
+```bash
+mvn -f platform/olympus-module-sdk deploy
+```
 
-- **1.0.0** — first release: tenant-scoped JPA, `@RequiresPermission`, security auto-configuration, manifest
-  endpoint, `PlatformClient`, startup verifiers and log.
+## Propriedades (`olympus.module.*`)
+
+| Propriedade | Variável de ambiente | Padrão |
+| --- | --- | --- |
+| `jwks-uri` | `OLYMPUS_JWKS_URI` | `http://auth-service:8081/.well-known/jwks.json` |
+| `issuer` | `OLYMPUS_ISSUER` | `olympus` |
+| `audience` | `OLYMPUS_AUDIENCE` | `olympus` |
+| `platform-url` | `OLYMPUS_PLATFORM_URL` | `http://auth-service:8081` |
+| `platform-cache-ttl` / `platform-timeout` | — | `30s` / `3s` |
+| `public-base-url` | `OLYMPUS_MODULE_BASE_URL` | `http://<spring.application.name>:<port>` |
+
+## Histórico de versões
+
+- **Próxima versão (ainda não publicada)** — Contrato de backup da plataforma: `ModuleManifest` ganha `capabilities` e `backup` (compatível com manifests antigos; builder `capability(...)`, `backup()`, `backup(export, import)` com validação), `sdk.backup.BackupServiceToken`, `OlympusTestTokens.serviceToken/serviceJwt` e a linha `Platform backup:` no log de startup.
+- **1.1.0 / `latest`** — Adicionados `@RequiresPermission(any = true)`, `CurrentUser.has/hasAny/isRoot`, `TenantContext.wrap/wrapSupplier/wrapCallable/propagatingExecutor` + `TenantTaskDecorator`, `sdk.audit` (`ModuleAuditRecorder`), `PageResponse<T>`, pacotes públicos `sdk.testing.*` (`OlympusTestTokens`, `PrincipalClaims`, `TenantTestSupport`) e distribuição automática `latest` + SemVer via GitHub Packages.
+- **1.0.0** — Primeira release: JPA multi-tenant (`TenantScopedEntity`), `@RequiresPermission`, auto-configuração OAuth2/JWKS, manifest, `PlatformClient`, verificadores de startup e log de registro.

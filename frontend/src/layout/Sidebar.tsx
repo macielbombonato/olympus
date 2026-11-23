@@ -173,7 +173,7 @@ export function Sidebar({
   onNavigate: () => void;
 }) {
   const { t, i18n } = useTranslation('common');
-  const { hasPermission } = useAuth();
+  const { hasPermission, hasAny } = useAuth();
   const { data: modules, isLoading } = useUiModules();
   const { pathname } = useLocation();
   const [groupsState, setGroupsState] = useLocalStorage<NavGroupsState>({
@@ -194,14 +194,17 @@ export function Sidebar({
       STATIC_NAV.map((section) => ({
         ...section,
         groupId: staticGroupId(section.id),
-        items: section.items.filter((it) => !it.permission || hasPermission(it.permission)),
+        items: section.items.filter(
+          (it) => (!it.permission || hasPermission(it.permission)) && (!it.anyOf || hasAny(it.anyOf)),
+        ),
       })).filter((section) => section.items.length > 0),
-    [hasPermission],
+    [hasPermission, hasAny],
   );
 
   // i18n.resolvedLanguage: module labels come from i18next bundles and must follow language switches.
   const moduleGroups = useMemo(
     () => buildModuleGroups(modules ?? [], menuItemLabel),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run on language switch
     [modules, i18n.resolvedLanguage],
   );
 

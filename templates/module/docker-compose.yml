@@ -1,20 +1,19 @@
-# Example module — its own Compose project, independent from the platform, WITH ITS OWN DATABASE.
-# Start the platform first (it creates the external network "olympus-net" and auth-service), then from this folder:
-#   cp .env.example .env              # module DB credentials (dev defaults) and base URL
-#   docker compose up -d --build      # start / update (module + its PostgreSQL)
-#   docker compose logs -f example-module   # look for "Register in Olympus with base URL: ..."
-#   docker compose down               # stop (data stays in the volume example-db-data; `down -v` deletes it)
+# Módulo independente — projeto Docker Compose próprio com banco PostgreSQL próprio.
+# Suba a plataforma Olympus antes (cria a rede externa "olympus-net" e o auth-service), depois nesta pasta:
+#   cp .env.example .env                    # preencha GITHUB_TOKEN (read:packages) ou MAVEN_SETTINGS_FILE e senha do banco
+#   docker compose up -d --build            # builda (baixando o SDK do GitHub) e sobe módulo + PostgreSQL
+#   docker compose logs -f example-module   # procure por "Register in Olympus with base URL: ..."
+#   docker compose down                     # para os containers (dados persistem no volume example-db-data)
 #
-# Networks:
-#   - example-private: internal network shared ONLY by example-module and example-db. The database is not on
-#     olympus-net, so the platform and other modules cannot reach it, and it publishes no host port.
-#   - olympus-net (external): the module app only, so registry/gateway call http://example-module:8090.
-# Debug only (NOT the default): docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d --build
+# Redes:
+#   - example-private: rede interna exclusiva de example-module e example-db (banco inacessível fora do módulo).
+#   - olympus-net (externa): apenas example-module participa, sem publicar porta no host (acesso só via gateway).
+# Debug opcional no host: docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d --build
 name: olympus-example-module
 
 services:
   example-db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     container_name: example-db
     restart: unless-stopped
     environment:
@@ -34,9 +33,13 @@ services:
   example-module:
     build:
       context: .
-      # olympus-module-sdk built from source (see Dockerfile). Outside the Olympus repo set OLYMPUS_SDK_DIR in .env.
-      additional_contexts:
-        olympus-sdk: ${OLYMPUS_SDK_DIR:-../../platform/olympus-module-sdk}
+      args:
+        OLYMPUS_SDK_VERSION: ${OLYMPUS_SDK_VERSION:-latest}
+        OLYMPUS_SDK_REPO: ${OLYMPUS_SDK_REPO:-macielbombonato/olympus}
+      secrets:
+        - maven_settings
+        - github_actor
+        - github_token
     image: olympus/example-module:${MODULE_VERSION:-latest}
     container_name: example-module
     restart: unless-stopped
@@ -62,6 +65,14 @@ services:
     networks:
       - olympus-net
       - example-private
+
+secrets:
+  maven_settings:
+    file: ${MAVEN_SETTINGS_FILE:-./.docker/empty-secret}
+  github_actor:
+    environment: GITHUB_ACTOR
+  github_token:
+    environment: GITHUB_TOKEN
 
 volumes:
   example-db-data:

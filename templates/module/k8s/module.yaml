@@ -103,3 +103,25 @@ spec:
     - name: http
       port: 8090
       targetPort: http
+---
+# The module is reachable only by Olympus pods (gateway proxy, registry manifest/health). Combined with the platform's
+# default-deny-ingress this keeps the module off the pod network for everyone else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-example-module-from-olympus
+  labels:
+    app.kubernetes.io/part-of: olympus
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: example-module
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: olympus
+      ports:
+        - port: 8090
+          protocol: TCP

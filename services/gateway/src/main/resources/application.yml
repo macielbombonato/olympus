@@ -16,7 +16,9 @@ spring:
         webflux:
           httpclient:
             connect-timeout: 5000
-            response-timeout: 120s
+            # Maximum idle time between reads of a downstream response, counted after the request was sent. It does
+            # not cap the total length of a streamed backup upload/download; raise it only for slow synchronous calls.
+            response-timeout: ${OLYMPUS_GATEWAY_RESPONSE_TIMEOUT:120s}
           globalcors:
             cors-configurations:
               '[/**]':

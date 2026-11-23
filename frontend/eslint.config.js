@@ -33,7 +33,10 @@ export default tseslint.config(
       // Warn only — fixing every existing call site is out of scope for this pass.
       'react-hooks/rules-of-hooks': 'warn',
       'react-hooks/exhaustive-deps': 'warn',
-      'react-refresh/only-export-components': 'warn',
+      // Off on purpose: it only decides whether Vite hot-reloads a file or does a full reload in development (files that
+      // export a component plus a hook/helper). It has no runtime, security or build impact; the project co-locates small
+      // hooks/helpers with their component. Re-enable when splitting those files.
+      'react-refresh/only-export-components': 'off',
     },
   },
 );

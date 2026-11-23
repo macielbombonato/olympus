@@ -18,6 +18,9 @@ regexes = [
   '''dev-only-change-me''',
   '''sonar-dev-only-change-me''',
   '''Reader#12345''',
+  # Documentation of BuildKit/Kustomize wiring: they name an env var / a file, they are not key material.
+  '''nvd_api_key,env=NVD_API_KEY''',
+  '''OLYMPUS_JWT_PRIVATE_KEY=jwt-private-key\.pem''',
 ]
 
 [[allowlists]]

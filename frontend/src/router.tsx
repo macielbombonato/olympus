@@ -1,6 +1,6 @@
 import { lazy, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
-import { P } from './auth/permissions';
+import { P, SETTINGS_PERMISSIONS } from './auth/permissions';
 import { RedirectIfAuthenticated, RequireAuth, RequirePermission } from './auth/guards';
 import { NotFoundPage } from './features/errors/NotFoundPage';
 import { RouteErrorPage } from './features/errors/RouteErrorPage';
@@ -20,12 +20,16 @@ const CustomFieldsPage = lazy(() =>
 );
 const AuditPage = lazy(() => import('./features/audit/AuditPage').then((m) => ({ default: m.AuditPage })));
 const ModulesPage = lazy(() => import('./features/modules/ModulesPage').then((m) => ({ default: m.ModulesPage })));
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const ModuleHostPage = lazy(() =>
   import('./modules-host/ModuleHostPage').then((m) => ({ default: m.ModuleHostPage })),
 );
 
 const guard = (perm: string, element: ReactNode) => <RequirePermission perm={perm}>{element}</RequirePermission>;
+const guardAny = (anyOf: readonly string[], element: ReactNode) => (
+  <RequirePermission anyOf={anyOf}>{element}</RequirePermission>
+);
 
 export const router = createBrowserRouter([
   {
@@ -53,6 +57,9 @@ export const router = createBrowserRouter([
           { path: 'custom-fields', element: guard(P.CUSTOM_FIELD_MANAGE, <CustomFieldsPage />) },
           { path: 'audit', element: guard(P.AUDIT_LIST, <AuditPage />) },
           { path: 'modules', element: guard(P.MODULE_LIST, <ModulesPage />) },
+          { path: 'settings', element: guardAny(SETTINGS_PERMISSIONS, <SettingsPage />) },
+          // Backup and restore now live in Settings; keep old links and bookmarks working.
+          { path: 'backup', element: <Navigate to="/settings" replace /> },
           // Branding is edited per tenant now (Tenants → edit → Branding tab).
           { path: 'branding', element: <Navigate to="/tenants" replace /> },
           { path: 'profile', element: <ProfilePage /> },

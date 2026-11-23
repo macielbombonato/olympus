@@ -1,0 +1,8 @@
+# Configuração kube-linter do módulo (quality/security/scan-kube-linter.sh).
+checks:
+  addAllBuiltIn: true
+  exclude:
+    # Overlay local/dev usa :latest intencionalmente; em produção fixe `images[].newTag` no Kustomize.
+    - latest-tag
+    - required-annotation-email
+    - required-label-owner

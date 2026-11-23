@@ -40,6 +40,20 @@ olympus:
   internal-key: ${OLYMPUS_INTERNAL_KEY:dev-internal-key-change-me}
   public-paths:
     - "/files/*/content"
+  public-get-paths:
+    # authorized by a single-use download ticket instead of the bearer token
+    - "/backups/*/download"
+  backup:
+    dir: ${OLYMPUS_BACKUPS_DIR:./data/backups}
+    auth-url: ${OLYMPUS_AUTH_URL:http://localhost:8081}
+    registry-url: ${OLYMPUS_REGISTRY_URL:http://localhost:8082}
+    gateway-url: ${OLYMPUS_GATEWAY_URL:http://localhost:8080}
+    platform-version: "@project.version@"
+    max-upload-size: ${OLYMPUS_BACKUP_MAX_UPLOAD:2GB}
+    max-extracted-size: ${OLYMPUS_BACKUP_MAX_EXTRACTED:20GB}
+    retention-count: ${OLYMPUS_BACKUP_RETENTION_COUNT:10}
+    retention-days: ${OLYMPUS_BACKUP_RETENTION_DAYS:30}
+    min-password-length: ${OLYMPUS_BACKUP_MIN_PASSWORD:12}
 
 core:
   files-dir: ${OLYMPUS_FILES_DIR:./data/files}

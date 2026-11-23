@@ -20,10 +20,14 @@ spec:
         app.kubernetes.io/component: frontend
     spec:
       automountServiceAccountToken: false
+      # The stock nginx image starts as root to bind :80 and drops to the nginx user for workers; moving to nginx-unprivileged
+      # (:8080, uid 101) is tracked in quality/battery/README.md (Riscos aceitos).
+      # nosemgrep: run-as-non-root-security-context-pod-level -- see the comment above
       securityContext:
         seccompProfile:
           type: RuntimeDefault
       containers:
+        # nosemgrep: writable-filesystem-container -- nginx writes /var/cache/nginx and /var/run (see the comment above); needs nginx-unprivileged.
         - name: frontend
           image: olympus/frontend
           imagePullPolicy: IfNotPresent
