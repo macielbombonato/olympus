@@ -6,9 +6,6 @@ checks:
   exclude:
     # The dev overlay uses locally built `:latest` images on purpose (kind/minikube); prod pins newTag per release.
     - latest-tag
-    # The nginx frontend writes to /var/cache/nginx and /var/run; documented in k8s/base/frontend.yaml
-    # (switch to nginx-unprivileged to enable readOnlyRootFilesystem). Java services already set it.
-    - no-read-only-root-fs
     # Organisation metadata conventions not used by this project.
     - required-annotation-email
     - required-label-owner
@@ -35,8 +32,3 @@ checks:
     - sorted-keys
     # Overlays set the namespace; templates/module/k8s is namespace-agnostic by design (`kubectl apply -n <ns>`).
     - use-namespace
-    # nginx (frontend) listens on :80 as root in the stock image. Moving to nginx-unprivileged (:8080, uid 101) changes the
-    # image, the Service/Ingress/Compose ports and needs a build to verify, so it is tracked as a hardening backlog item
-    # (quality/battery/README.md, "Riscos aceitos") rather than changed blindly.
-    - privileged-ports
-    - run-as-non-root

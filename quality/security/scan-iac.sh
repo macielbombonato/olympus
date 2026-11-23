@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # IaC / configuration scan:
 #   1. Trivy `config` (Docker) over the repository: Kubernetes manifests (k8s/, templates/module/k8s), Dockerfiles,
-#      Kustomize files.
+#      Kustomize files. k8s/overlays is left out of this raw pass when kubectl is installed (see step 2).
 #   2. Trivy `config` over the RENDERED Kustomize overlays (k8s/overlays/*) and the module template
-#      (templates/module/k8s) when kubectl is installed, so patches are evaluated the way they are applied.
+#      (templates/module/k8s) when kubectl is installed, so patches are evaluated the way they are applied
+#      (an overlay that fails to render is an error).
 #      kube-linter (scan-kube-linter.sh) lints the same rendered manifests with Kubernetes best-practice checks.
 #   3. Docker Compose policy check (`docker compose config` + jq; Trivy has no Compose scanner): privileged,
 #      host namespaces, docker.sock mounts, unconfined seccomp/apparmor, dangerous capabilities, host port 8080
@@ -38,10 +39,13 @@ trivy_config() { # trivy_config <host-dir> <report-name> [extra trivy args...]
 if [ "${IAC_SKIP_TRIVY:-0}" = 1 ]; then
   info "IAC_SKIP_TRIVY=1: Trivy config scan skipped (run it separately); the Compose policy check still runs"
 elif have docker && docker info >/dev/null 2>&1; then
+  RAW_SKIP=(--skip-dirs node_modules --skip-dirs frontend/node_modules --skip-dirs .tmp --skip-dirs quality/reports
+            --skip-dirs '**/target')
+  # Overlay files are strategic-merge patches (partial Deployments without the base securityContext): scanned raw
+  # they are false positives (KSV-0014/KSV-0118). With kubectl the overlays are scanned rendered (base + patches).
+  have kubectl && RAW_SKIP+=(--skip-dirs k8s/overlays)
   step "Trivy config — repository ($TRIVY_IMAGE, severities $SEVS)"
-  trivy_config "$ROOT" trivy-config.json \
-    --skip-dirs node_modules --skip-dirs frontend/node_modules --skip-dirs .tmp --skip-dirs quality/reports \
-    --skip-dirs '**/target'
+  trivy_config "$ROOT" trivy-config.json "${RAW_SKIP[@]}"
 
   if have kubectl; then
     RENDER="$OUT/rendered"; rm -rf "$RENDER"; mkdir -p "$RENDER"
@@ -54,7 +58,9 @@ elif have docker && docker info >/dev/null 2>&1; then
       if kubectl kustomize "$tmp/k8s/overlays/$name" >"$RENDER/$name.yaml" 2>"$RENDER/$name.err"; then
         rm -f "$RENDER/$name.err"
       else
-        warn "kustomize render of overlay '$name' failed: $(head -c 300 "$RENDER/$name.err")"; rm -f "$RENDER/$name.yaml"
+        # The raw scan skips k8s/overlays, so an overlay that does not render would go unscanned.
+        err "kustomize render of overlay '$name' failed: $(head -c 300 "$RENDER/$name.err")"; rm -f "$RENDER/$name.yaml"
+        ERROR=1
       fi
       rm -rf "$tmp"
     done

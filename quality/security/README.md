@@ -18,7 +18,7 @@ quality/security/build-time.sh --skip trivy-image         # pula um scanner espe
 | `scan-sast.sh` | Fast | Semgrep | Regras padrão + `config/semgrep-olympus.yml` (SQL nativo sem tenant, `permitAll`, token em `localStorage`) |
 | `scan-npm-audit.sh` | Fast | `npm audit` | Dependências de produção do `frontend/` |
 | `scan-dockerfiles.sh` | Fast | Hadolint | Boas práticas e segurança em todos os `Dockerfile` |
-| `scan-iac.sh` | Fast | Trivy config + `jq` | Manifestos `k8s/`, overlays renderizados, `templates/module/k8s` e políticas Compose (proíbe porta `8080` no host, `privileged`, `docker.sock`, DBs em `0.0.0.0`, tags `:latest`) |
+| `scan-iac.sh` | Fast | Trivy config + `jq` | Manifestos `k8s/`, overlays renderizados (com `kubectl`, os patches de `k8s/overlays` só são avaliados renderizados), `templates/module/k8s` e políticas Compose (proíbe porta `8080` no host, `privileged`, `docker.sock`, DBs em `0.0.0.0`, tags `:latest`) |
 | `scan-kube-linter.sh` | Fast | kube-linter | Validação de boas práticas Kubernetes nos overlays renderizados |
 | `scan-dependency-check.sh` | Heavy | OWASP Dependency-Check | CVEs em dependências Maven (CVSS ≥ 7; exporte `NVD_API_KEY` para cache rápido) |
 | `scan-spotbugs.sh` | Heavy | SpotBugs + FindSecBugs | Vulnerabilidades estáticas em bytecode Java (`SECURITY`, `MALICIOUS_CODE`) |

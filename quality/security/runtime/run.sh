@@ -8,7 +8,7 @@
 #   quality/security/runtime/run.sh --pentest --i-own-this-target   # full + ffuf + sqlmap (local targets only)
 #   --no-auth                     skip the JWT login (unauthenticated scans only)
 #   --frontend URL --gateway URL  host-side targets (default http://localhost:3000 / http://localhost:8088)
-#   --in-network                  containers use http://frontend and http://gateway:8080 on olympus-net
+#   --in-network                  containers use http://frontend:8080 and http://gateway:8080 on olympus-net
 #   --only headers,api-smoke,containers,zap,zap-full,nuclei,nikto,pentest   explicit subset;   --skip nikto
 #   --severity HIGH               exit-code threshold (CRITICAL|HIGH|MEDIUM|LOW)
 #   --ajax                        add ZAP's AJAX spider (SPA routes)
@@ -25,7 +25,7 @@ while [ $# -gt 0 ]; do
     --no-auth) AUTH_ARGS=(--no-auth) ;;
     --frontend) export FRONTEND_URL=$2; shift ;;
     --gateway) export GATEWAY_URL=$2; shift ;;
-    --in-network) export FRONTEND_URL_DOCKER=http://frontend GATEWAY_URL_DOCKER=http://gateway:8080 ;;
+    --in-network) export FRONTEND_URL_DOCKER=http://frontend:8080 GATEWAY_URL_DOCKER=http://gateway:8080 ;;
     --only) ONLY=$2; shift ;;
     --skip) SKIP=$2; shift ;;
     --severity) export SEVERITY=$2; shift ;;

@@ -1,6 +1,7 @@
 # Ingress-only policies (egress stays open: external Postgres, SMTP, modules outside the cluster).
 #   1. deny all ingress to every pod in the namespace by default
-#   2. the ingress controller may reach only gateway:8080 and frontend:80
+#   2. the ingress controller may reach only the gateway and frontend pods, both on container port 8080
+#      (the frontend Service still exposes port 80; NetworkPolicy ports are pod ports)
 #   3. Olympus pods (app.kubernetes.io/part-of=olympus, incl. modules) may reach the backend
 #      services and modules (gateway -> services/modules, registry -> modules, auth/registry -> core…)
 # Postgres has its own policy in components/postgres. Kubelet probes are not affected by these.
@@ -39,8 +40,6 @@ spec:
               kubernetes.io/metadata.name: ingress-nginx
       ports:
         - port: 8080
-          protocol: TCP
-        - port: 80
           protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1

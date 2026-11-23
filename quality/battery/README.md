@@ -44,7 +44,7 @@ Somente com evidência de que o código afetado não é alcançável e com data 
 - Gitleaks: `quality/security/config/gitleaks.toml` (apenas defaults de desenvolvimento publicados e rejeitados em produção)
 - kube-linter: `quality/security/config/kube-linter.yaml` (cada exclusão tem justificativa)
 - Semgrep: comentário `nosemgrep: <regra> -- <motivo>` ao lado da linha
-- Pendência de hardening conhecida: o `frontend` (nginx) ainda roda como root na porta 80 e com filesystem gravável. A troca para `nginxinc/nginx-unprivileged` (porta 8080, uid 101) muda imagem, Compose, Service/Ingress e healthcheck e precisa de build para validar; ficou registrada (kube-linter `run-as-non-root`/`privileged-ports` excluídos com justificativa) e não foi alterada às cegas.
+- O `frontend` usa `nginxinc/nginx-unprivileged` (uid 101, porta 8080 no container; o Service k8s segue na 80) e, no Kubernetes, roda com filesystem raiz somente leitura, assim como os Postgres (`emptyDir` em `/run/postgresql` e `/tmp`). Por isso o kube-linter não exclui mais `no-read-only-root-fs`, `run-as-non-root` nem `privileged-ports`, e o Trivy config (`scan-iac.sh`) passa no limiar HIGH sem `trivyignore`.
 
 ## Requisitos locais (sem Docker)
 

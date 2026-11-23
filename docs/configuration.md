@@ -26,7 +26,7 @@ Todos os serviços seguem configuração estrita via variáveis de ambiente (12-
 | `registry-service` | `olympus/registry-service` | `8082` / — | idem |
 | `core-service` | `olympus/core-service` | `8083` / — | idem |
 | `gateway` | `olympus/gateway` | `8080` / **`8088`** | idem |
-| `frontend` | `olympus/frontend` (nginx) | `80` / **`3000`** | `GET /healthz` |
+| `frontend` | `olympus/frontend` (nginx sem root, uid 101) | `8080` / **`3000`** | `GET /healthz` |
 | Módulo externo (`<key>-module`) | `olympus/<key>-module` | `8090+` / — *(somente via gateway)* | `/actuator/health/liveness`, `/actuator/health/readiness` |
 | SonarQube (opcional) | `sonarqube:26.11.0.134175-community` | `9000` / **`SONAR_HOST_PORT`** (padrão `9000`) | `/api/system/status` |
 

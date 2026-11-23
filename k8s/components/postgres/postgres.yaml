@@ -46,7 +46,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        # nosemgrep: writable-filesystem-container -- PostgreSQL writes its data dir (PVC) plus /var/run/postgresql and /tmp; a read-only root fs needs emptyDir mounts that are not verifiable without a cluster.
         - name: postgres
           image: postgres:17-alpine
           imagePullPolicy: IfNotPresent
@@ -82,10 +81,11 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: "1", memory: 512Mi }
-          # readOnlyRootFilesystem is left off: the entrypoint writes to /var/run/postgresql
-          # and the image's default paths; this is a dev-only database.
+          # Read-only root filesystem: as a non-root user the entrypoint only writes PGDATA (PVC), the unix socket
+          # directory /run/postgresql and bash here-doc temp files in /tmp (both emptyDir volumes below).
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           volumeMounts:
@@ -94,7 +94,15 @@ spec:
             - name: init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
+            - name: run
+              mountPath: /run/postgresql
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: init
           configMap:
             name: postgres-init

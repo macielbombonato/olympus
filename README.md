@@ -10,7 +10,7 @@ O projeto é a reescrita completa do monolito Java [Apolo](https://github.com/ma
 
 ```mermaid
 flowchart LR
-  browser([Navegador]) --> fe["frontend<br/>nginx + React 19 / Mantine<br/>host :3000 -> container :80"]
+  browser([Navegador]) --> fe["frontend<br/>nginx + React 19 / Mantine<br/>host :3000 -> container :8080"]
   fe -- "/api/*" --> gw["gateway<br/>Spring Cloud Gateway (WebFlux)<br/>host :8088 -> container :8080"]
   gw -- "/api/auth/**" --> auth["auth-service :8081<br/>usuários · grupos · tenants · branding<br/>JWT RS256 · JWKS"]
   gw -- "/api/registry/**" --> reg["registry-service :8082<br/>catálogo de módulos · manifests<br/>health checks · permissões"]
@@ -32,7 +32,7 @@ flowchart LR
 
 | Componente | Tecnologia | Porta container / host | Banco de dados | Rede Docker |
 | --- | --- | --- | --- | --- |
-| `frontend` | React 19, Vite 8, TypeScript 5.9, Mantine 9, react-i18next (nginx) | `80` / **`3000`** | — | `olympus-net` |
+| `frontend` | React 19, Vite 8, TypeScript 5.9, Mantine 9, react-i18next (nginx sem root) | `8080` / **`3000`** | — | `olympus-net` |
 | `gateway` | Spring Cloud Gateway (WebFlux) | `8080` / **`8088`** | — | `olympus-net` |
 | `auth-service` | Spring Boot 3.5, Spring Security, Nimbus JOSE, Flyway | `8081` / — | `olympus_auth` | `olympus-net` |
 | `registry-service` | Spring Boot 3.5, JPA, Flyway | `8082` / — | `olympus_registry` | `olympus-net` |
