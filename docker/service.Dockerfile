@@ -11,6 +11,9 @@ WORKDIR /src
 COPY pom.xml ./
 COPY platform platform
 COPY services services
+# The root pom lists `coverage` in <modules>; Maven loads every declared module before applying -pl/-am, so its
+# pom must exist in the build context (it is pom-only and never built here because -am excludes it).
+COPY coverage/pom.xml coverage/pom.xml
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -pl services/${SERVICE} -am package -DskipTests \
  && cp services/${SERVICE}/target/${SERVICE}-*-SNAPSHOT.jar /app.jar
