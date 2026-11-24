@@ -78,6 +78,13 @@ public class AppUser extends AuditedEntity {
             inverseJoinColumns = @JoinColumn(name = "group_id"))
     private Set<PermissionGroup> groups = new HashSet<>();
 
+    /** Tenants the user may enter directly (descendants are inherited). Always contains the home {@link #tenant}. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "user_tenant",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "tenant_id"))
+    private Set<Tenant> authorizedTenants = new HashSet<>();
+
     public Tenant getTenant() {
         return tenant;
     }
@@ -212,5 +219,13 @@ public class AppUser extends AuditedEntity {
 
     public void setGroups(Set<PermissionGroup> groups) {
         this.groups = groups == null ? new HashSet<>() : groups;
+    }
+
+    public Set<Tenant> getAuthorizedTenants() {
+        return authorizedTenants;
+    }
+
+    public void setAuthorizedTenants(Set<Tenant> authorizedTenants) {
+        this.authorizedTenants = authorizedTenants == null ? new HashSet<>() : authorizedTenants;
     }
 }

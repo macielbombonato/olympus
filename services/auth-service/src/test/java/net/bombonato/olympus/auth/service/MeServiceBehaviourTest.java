@@ -32,6 +32,7 @@ import net.bombonato.olympus.auth.repo.TenantRepository;
 import net.bombonato.olympus.auth.repo.UserRepository;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.security.OlympusPrincipal;
 import net.bombonato.olympus.common.web.ApiException;
@@ -55,7 +56,8 @@ class MeServiceBehaviourTest {
         ada.setPasswordHash("hash");
         when(users.findById(ada.getId())).thenReturn(Optional.of(ada));
         when(tenants.findById(home.getId())).thenReturn(Optional.of(home));
-        service = new MeService(users, tenants, userService, encoder, new PermissionResolver(), refreshTokens, audit);
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home));
+        service = new MeService(users, tenants, userService, encoder, new PermissionResolver(), refreshTokens, audit, new TenantAccessService(tenants, new PermissionResolver()));
         signIn(ada.getId(), home, false);
     }
 

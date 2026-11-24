@@ -1,0 +1,63 @@
+# Override de PRODUÇÃO para uma única VM (GCP Compute Engine) — guia: docs/deploy-gcp-docker.md
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gcp.yml up -d --build --remove-orphans
+#   (ou só `docker compose up -d --build`, pois o .env gerado por scripts/gcp/gen-env.sh define COMPOSE_FILE)
+#
+# O que muda em relação ao docker-compose.yml (o uso local NÃO é afetado: este arquivo só vale se for passado/ativado):
+#   1. Perfil Spring `prod` nos 4 serviços Java: recusam subir com segredos de desenvolvimento
+#      (OLYMPUS_ROOT_PASSWORD, OLYMPUS_ENCRYPTION_KEY, OLYMPUS_INTERNAL_KEY, DB_PASSWORD) e o gateway liga o HSTS.
+#   2. Nenhuma porta publicada no host (postgres, gateway e frontend ficam só na rede olympus-net).
+#   3. Caddy (80/443) termina o HTTPS e encaminha tudo para o frontend:8080 -> /api/ -> gateway.
+#   4. URL pública / CORS apontam para o endereço HTTPS real.
+#
+# `!reset` exige Docker Compose >= 2.24 (a instalação do scripts/gcp/vm-startup.sh traz a versão atual).
+# NUNCA use `docker compose down -v` (apaga os volumes pgdata/files/backups).
+
+services:
+  postgres:
+    ports: !reset []
+
+  auth-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      OLYMPUS_PUBLIC_URL: "${OLYMPUS_PUBLIC_URL:?defina OLYMPUS_PUBLIC_URL no .env (ex. https://olympus.exemplo.com)}"
+
+  registry-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+
+  core-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+
+  gateway:
+    ports: !reset []
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # O nginx do frontend repassa X-Forwarded-Proto=$scheme (= http, pois o Caddy fala HTTP com ele); assim o gateway
+      # enxerga o Origin https:// do navegador como "outra origem" e consulta esta lista. Sem a URL pública aqui, o
+      # CORS recusaria (403) as chamadas da própria UI.
+      OLYMPUS_CORS_ORIGINS: "${OLYMPUS_PUBLIC_URL:?defina OLYMPUS_PUBLIC_URL no .env}"
+
+  frontend:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:?defina SITE_ADDRESS no .env (dominio, ip.sslip.io ou :80)}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # certificados Let's Encrypt (se perder, são reemitidos sozinhos)
+      - caddy_config:/config
+    depends_on:
+      frontend: { condition: service_started }
+    networks: [olympus-net]
+
+volumes:
+  caddy_data:
+  caddy_config:

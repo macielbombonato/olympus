@@ -109,6 +109,9 @@ olympus/
 ├── docker/
 │   ├── service.Dockerfile            Dockerfile único parametrizado por --build-arg SERVICE=<serviço>
 │   └── postgres/init-databases.sh    Cria olympus_auth, olympus_registry e olympus_core no primeiro boot
+├── docker-compose.gcp.yml            Override de produção p/ 1 VM (perfil prod, sem portas no host, Caddy HTTPS) — docs/deploy-gcp-docker.md
+├── .env.gcp.example                  Modelo do .env de produção da VM (placeholders; `scripts/gcp/gen-env.sh` gera os segredos)
+├── scripts/gcp/                      Deploy/rebuild em VM GCP: create-vm, up, up-modules, backup-to-gcs, secrets, gen-env
 ├── k8s/                              Manifestos Kustomize (base, components/postgres, overlays/dev, overlays/prod)
 ├── quality/                          Ferramental de qualidade e segurança em Docker (SonarQube, SAST, DAST, IaC, SBOM)
 ├── scripts/                          Automação: new-module.sh, smoke-test.sh, verify.sh, security-check.sh, build-secure.sh, lint-shell.sh
@@ -131,7 +134,8 @@ Nenhum segredo real é versionado no Git. Antes de rodar cada parte do ambiente,
 | **`quality/sonarqube/.env`** | `cp quality/sonarqube/.env.example quality/sonarqube/.env` | Defina `SONAR_ADMIN_PASSWORD` (mín. 12 chars, maiúscula/minúscula/dígito/especial) e **`SONAR_HOST_PORT`** (padrão `9000`; **se a porta `9000` estiver ocupada na sua máquina, configure ex. `SONAR_HOST_PORT=9001`**) | Sim (`quality/**/.env`) | `quality/sonarqube/docker-compose.yml`, `bootstrap.sh` e `analyze.sh` leem automaticamente `SONAR_HOST_PORT`. Sem ele, `bootstrap.sh` falha por falta de `SONAR_ADMIN_PASSWORD` |
 | **`quality/security/runtime/.env`** | `cp quality/security/runtime/.env.example quality/security/runtime/.env` | `FRONTEND_URL`, `GATEWAY_URL`, `OLYMPUS_SCAN_USER`, `OLYMPUS_SCAN_PASSWORD` | Sim (`quality/**/.env`) | `quality/security/runtime/run.sh` (headers, `api-smoke.sh`, ZAP, Nuclei, Nikto, ffuf, sqlmap). Sem ele, `run.sh` falha em `auth` / targets |
 | **`k8s/overlays/dev/secrets.env`** | `cp k8s/overlays/dev/secrets.env.example k8s/overlays/dev/secrets.env` | `DB_USERNAME`, `DB_PASSWORD`, `POSTGRES_PASSWORD` (igual a `DB_PASSWORD`), `OLYMPUS_INTERNAL_KEY`, `OLYMPUS_ROOT_PASSWORD`, `OLYMPUS_ENCRYPTION_KEY` | Sim (`k8s/overlays/*/secrets.env`) | `kubectl apply -k k8s/overlays/dev`. Sem ele, o `kustomize` falha ao gerar `olympus-secrets` |
-| **`k8s/overlays/prod/secrets.env` + `jwt-private-key.pem`** | `cp k8s/overlays/prod/secrets.env.example k8s/overlays/prod/secrets.env && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out k8s/overlays/prod/jwt-private-key.pem` | Senhas reais de produção + chave privada RSA PKCS#8 PEM + ajustar `db-urls.yaml` e host em `kustomization.yaml` | Sim (`*.pem` e `secrets.env`) | `kubectl apply -k k8s/overlays/prod`. Obrigatório em produção para que todas as réplicas do `auth-service` assinem JWTs com a mesma chave |
+| **`k8s/overlays/prod/secrets.env` + `jwt-private-key.pem`** *(ou `k8s/overlays/cloudsql/`)* | `cp k8s/overlays/prod/secrets.env.example k8s/overlays/prod/secrets.env && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out k8s/overlays/prod/jwt-private-key.pem` | Senhas reais de produção + chave privada RSA PKCS#8 PEM + ajustar `db-urls.yaml` (ou `CLOUD_SQL_CONNECTION_NAME` no `cloudsql`) e host em `kustomization.yaml` | Sim (`*.pem` e `secrets.env`) | `kubectl apply -k k8s/overlays/prod` (ou `cloudsql`). Obrigatório em produção para que todas as réplicas do `auth-service` assinem JWTs com a mesma chave |
+| **`.env` de produção na VM (GCP)** | `./scripts/gcp/gen-env.sh` (copia `.env.gcp.example` → `.env` e gera os segredos com `openssl`) | `SITE_ADDRESS`, `OLYMPUS_PUBLIC_URL`, `POSTGRES_PASSWORD`, `OLYMPUS_INTERNAL_KEY`, `OLYMPUS_ROOT_PASSWORD`, `OLYMPUS_ENCRYPTION_KEY`, `OLYMPUS_JWT_PRIVATE_KEY`, `OLYMPUS_BACKUP_PASSWORD` | Sim (`.env.*`, exceto `.env.example` e `.env.gcp.example`) | `docker compose up -d --build` com `docker-compose.gcp.yml` ([docs/deploy-gcp-docker.md](docs/deploy-gcp-docker.md)). O perfil `prod` recusa subir com segredos de desenvolvimento |
 | **`.env` de cada módulo** *(repo do módulo)* | `cp .env.example .env` | `DB_PASSWORD`, `GITHUB_TOKEN` (ou `MAVEN_SETTINGS_FILE`), opcional `OLYMPUS_SDK_VERSION` (`latest` por padrão) | Sim (`.env`) | `docker compose up -d --build` do módulo; sem credencial GitHub o Docker build do módulo falha ao resolver o SDK |
 | **Quality/K8s de cada módulo** *(repo do módulo)* | `cp quality/security/runtime/.env.example quality/security/runtime/.env` e `cp quality/sonarqube/.env.example quality/sonarqube/.env` | Credenciais de scan pelo gateway (`:8088`) e `SONAR_ADMIN_PASSWORD` / `SONAR_HOST_PORT` (padrão `9010`) | Sim | Scans DAST e SonarQube opcional dentro do repositório do módulo |
 
@@ -248,7 +252,7 @@ Toda a suíte fica em [`quality/`](quality/README.md) e é detalhada em [docs/qu
 
 ## Kubernetes
 
-Manifestos Kustomize em [`k8s/`](k8s/README.md) com `base`, `components/postgres` (dev) e overlays `dev` / `prod` (HPA, PDB, NetworkPolicies, Ingress, non-root, `readOnlyRootFilesystem`).
+Manifestos Kustomize em [`k8s/`](k8s/README.md) com `base`, `components/postgres` (dev), `components/backup-cronjob` e overlays `dev` / `prod` / `cloudsql` (HPA, PDB, NetworkPolicies, Ingress, non-root, `readOnlyRootFilesystem`, Cloud SQL Auth Proxy opcional).
 
 ```bash
 cp k8s/overlays/dev/secrets.env.example k8s/overlays/dev/secrets.env
@@ -256,7 +260,16 @@ cp k8s/overlays/dev/secrets.env.example k8s/overlays/dev/secrets.env
 kubectl apply -k k8s/overlays/dev
 ```
 
-Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) com Deployment, Service, StatefulSet PostgreSQL e NetworkPolicy isolada.
+Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) com Deployment, Service, StatefulSet PostgreSQL e NetworkPolicy isolada. Para deploy completo no **Google Kubernetes Engine (GKE)**, veja [`docs/deploy-gke.md`](docs/deploy-gke.md), [`docs/database-gcp.md`](docs/database-gcp.md) e [`docs/deploy-modules-k8s.md`](docs/deploy-modules-k8s.md).
+
+---
+
+## Deploy no GCP: Docker/VM ou Kubernetes?
+
+| Cenário | Use | Guia |
+| --- | --- | --- |
+| Poucos usuários, ambiente recriado a cada ~90 dias, o mais simples possível | **Docker Compose em 1 VM do Compute Engine** (Caddy com HTTPS automático, backup/restore pela tela `/settings`) | [`docs/deploy-gcp-docker.md`](docs/deploy-gcp-docker.md) |
+| Escala/HA, várias réplicas, equipe com operação de Kubernetes | **GKE** (manifestos em `k8s/`) | [`docs/deploy-gke.md`](docs/deploy-gke.md) |
 
 ---
 
@@ -268,8 +281,15 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 - [**docs/module-authoring.md**](docs/module-authoring.md) — Guia completo de criação, manutenção, migração, troubleshooting e prompt para IA
 - [**docs/sdk.md**](docs/sdk.md) — Guia completo da API do `olympus-module-sdk` com exemplos de código
 - [**docs/api-contract.md**](docs/api-contract.md) — Contratos REST, claims JWT, `problem+json`, paginação e ponte iframe `postMessage`
-- [**docs/configuration.md**](docs/configuration.md) — Referência completa de variáveis de ambiente e portas
+- [**docs/configuration.md**](docs/configuration.md) — Referência de portas, perfis e modelos `.env`
+- [**docs/environment-variables.md**](docs/environment-variables.md) — Catálogo completo de variáveis de ambiente (código real, Docker e GKE)
+- [**docs/gke-readiness-report.md**](docs/gke-readiness-report.md) — Auditoria técnica de prontidão para GKE (BLOQUEANTE / ATENÇÃO / OK)
+- [**docs/deploy-gke.md**](docs/deploy-gke.md) — Guia passo a passo de deploy no Google Kubernetes Engine (Console GCP + CLI + ciclo de 90 dias)
+- [**docs/deploy-gcp-docker.md**](docs/deploy-gcp-docker.md) — Deploy em **1 VM do Compute Engine com Docker Compose** (Console/Cloud Shell + `gcloud`, HTTPS, módulos, backup em bucket e reconstrução a cada 90 dias)
+- [**docs/database-gcp.md**](docs/database-gcp.md) — Banco de dados no GCP (Postgres in-cluster vs Cloud SQL via IP privado ou Auth Proxy)
+- [**docs/deploy-modules-k8s.md**](docs/deploy-modules-k8s.md) — Deploy de módulos externos no Kubernetes/GKE (com exemplo Vibe Manager e prompt para IA)
 - [**docs/branding.md**](docs/branding.md) — Branding por tenant (nome, paletas claro/escuro, 24 ícones, favicon dinâmico)
+- [**docs/tenants.md**](docs/tenants.md) — Hierarquia mestre/filho, tenants autorizados por usuário, status efetivo e revogação
 - [**docs/quality-security.md**](docs/quality-security.md) — Qualidade, cobertura 90%/80%, SonarQube, scans build-time, runtime DAST e triagem
 - [**docs/feature-parity.md**](docs/feature-parity.md) — Inventário de paridade funcional Apolo → Olympus
 - [**docs/backup-restore.md**](docs/backup-restore.md) — Backup/restauração da plataforma, runbook de cluster efêmero e contrato de backup dos módulos
@@ -288,6 +308,7 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 - [0010 — Gates de qualidade, SonarQube e varreduras de segurança](docs/adr/0010-quality-gates-sonarqube-and-security-scanning.md)
 - [0011 — Distribuição do `olympus-module-sdk` via GitHub Packages (`latest` + SemVer)](docs/adr/0011-sdk-github-distribution-latest-and-semver.md)
 - [0012 — Backup e restauração lógicos da plataforma orquestrados pelo `core-service`](docs/adr/0012-platform-backup-restore.md)
+- [0013 — Hierarquia de tenants (mestre/filho) e usuários com acesso a vários tenants](docs/adr/0013-tenant-hierarchy-and-multi-tenant-users.md)
 
 ### Documentação por subpasta
 

@@ -18,7 +18,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import net.bombonato.olympus.auth.api.TenantRequest;
@@ -60,17 +59,17 @@ class TenantServiceLifecycleTest {
 
     private static TenantRequest full(String key) {
         return new TenantRequest(key, " Acme ", null, null, null, true, " ca-pub ", " slot ", " G-1 ", true, true,
-                " mail@acme.io ", " smtp.acme.io ", 2525, " mailer ", "s3cret", false);
+                " mail@acme.io ", " smtp.acme.io ", 2525, " mailer ", "s3cret", false, null);
     }
 
     private static TenantRequest minimal(String key) {
         return new TenantRequest(key, "Acme", null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null);
+                null, null, null, null);
     }
 
     @Test
     void listAndGet() {
-        when(tenants.search(eq("%ac%"), any())).thenReturn(new PageImpl<>(List.of(acme)));
+        when(tenants.findAll()).thenReturn(List.of(acme));
         assertThat(service.list(0, 10, "ac").content()).extracting(t -> t.key()).containsExactly("acme");
         assertThat(service.get(acme.getId()).key()).isEqualTo("acme");
         assertThatThrownBy(() -> service.get(UUID.randomUUID())).hasMessageContaining("not found");

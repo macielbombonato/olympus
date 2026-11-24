@@ -34,6 +34,7 @@ import net.bombonato.olympus.auth.repo.UserRepository;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.PrivilegeGuard;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.security.OlympusPrincipal;
 import net.bombonato.olympus.common.web.ApiException;
@@ -53,12 +54,14 @@ class MeServiceTenantMoveTest {
     @BeforeEach
     void setUp() {
         when(tenants.findById(home.getId())).thenReturn(Optional.of(home));
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home, acme));
         when(tenants.findById(acme.getId())).thenReturn(Optional.of(acme));
         when(users.findById(rootuser.getId())).thenReturn(Optional.of(rootuser));
         when(users.existsByEmailAndIdNot(anyString(), any())).thenReturn(false);
         UserService usersService = new UserService(users, tenants, groups, mock(PasswordEncoder.class), new PermissionResolver(),
-                new PrivilegeGuard(), refreshTokens, audit);
-        service = new MeService(users, tenants, usersService, mock(PasswordEncoder.class), new PermissionResolver(), refreshTokens, audit);
+                new PrivilegeGuard(), refreshTokens, audit, new TenantAccessService(tenants, new PermissionResolver()));
+        service = new MeService(users, tenants, usersService, mock(PasswordEncoder.class), new PermissionResolver(), refreshTokens,
+                audit, new TenantAccessService(tenants, new PermissionResolver()));
     }
 
     @AfterEach

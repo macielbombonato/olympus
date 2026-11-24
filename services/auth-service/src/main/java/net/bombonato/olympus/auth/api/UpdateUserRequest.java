@@ -17,5 +17,10 @@ public record UpdateUserRequest(
         @NotNull List<String> permissions,
         UUID avatarFileId,
         /** Destination tenant. Omitted or equal to the current one = no move; requires TENANT_LIST + TENANT_EDIT otherwise. rootuser may be moved. */
-        UUID tenantId) {
+        UUID tenantId,
+        /**
+         * Tenants the user may enter (the home tenant is always added). Omitted = unchanged; a change requires
+         * TENANT_LIST + TENANT_EDIT. Removing a tenant revokes every session of the user.
+         */
+        List<UUID> tenantIds) {
 }

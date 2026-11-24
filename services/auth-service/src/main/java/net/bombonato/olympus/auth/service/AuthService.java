@@ -28,9 +28,10 @@ import net.bombonato.olympus.auth.security.SigningKeyProvider;
 import net.bombonato.olympus.auth.security.TokenHasher;
 import net.bombonato.olympus.auth.support.AuditSupport;
 import net.bombonato.olympus.auth.support.Texts;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
+import net.bombonato.olympus.auth.tenancy.TenantHierarchy;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.config.OlympusProperties;
-import net.bombonato.olympus.common.security.CorePermission;
 import net.bombonato.olympus.common.security.CurrentUser;
 import net.bombonato.olympus.common.security.OlympusPrincipal;
 import net.bombonato.olympus.common.web.ApiException;
@@ -53,12 +54,13 @@ public class AuthService {
     private final OlympusProperties olympus;
     private final AuditPublisher audit;
     private final MailService mail;
+    private final TenantAccessService tenantAccess;
     private final String dummyHash;
 
     public AuthService(UserRepository users, TenantRepository tenants, PasswordResetTokenRepository resets,
             org.springframework.security.crypto.password.PasswordEncoder encoder, PermissionResolver permissions,
             JwtService jwt, SigningKeyProvider keys, RefreshTokenService refreshTokens, AuthProperties props,
-            OlympusProperties olympus, AuditPublisher audit, MailService mail) {
+            OlympusProperties olympus, AuditPublisher audit, MailService mail, TenantAccessService tenantAccess) {
         this.users = users;
         this.tenants = tenants;
         this.resets = resets;
@@ -71,6 +73,7 @@ public class AuthService {
         this.olympus = olympus;
         this.audit = audit;
         this.mail = mail;
+        this.tenantAccess = tenantAccess;
         this.dummyHash = encoder.encode("olympus-dummy-password");
     }
 
@@ -84,11 +87,9 @@ public class AuthService {
         if (user == null || !matches || user.getStatus() != RecordStatus.ACTIVE) {
             throw invalid();
         }
-        Tenant home = user.getTenant();
-        if (home == null || home.getStatus() != RecordStatus.ACTIVE) {
-            throw invalid();
-        }
-        if (!Texts.blank(tenantKey) && !home.getKey().equals(Texts.lower(tenantKey))) {
+        // No key = the home tenant; a key must name a tenant the user may enter (authorized, inherited or any for root).
+        Tenant target = Texts.blank(tenantKey) ? user.getTenant() : tenants.findByKey(Texts.lower(tenantKey)).orElse(null);
+        if (target == null || !tenantAccess.canAccess(user, target.getId())) {
             throw invalid();
         }
         Instant now = Instant.now();
@@ -98,11 +99,11 @@ public class AuthService {
         user.setCurrentSignInIp(ip);
         user.setSignInCount(user.getSignInCount() + 1);
         users.save(user);
-        IssuedRefresh refresh = refreshTokens.issue(user.getId(), home.getId(), null, props.getRefreshTokenTtl(), now, userAgent, ip);
-        AuditSupport.asUser(user.getId(), user.getUsername(), home.getKey(), () ->
+        IssuedRefresh refresh = refreshTokens.issue(user.getId(), target.getId(), null, props.getRefreshTokenTtl(), now, userAgent, ip);
+        AuditSupport.asUser(user.getId(), user.getUsername(), target.getKey(), () ->
                 audit.record(SERVICE, "User", user.getId(), "LOGIN", "ip=" + (ip == null ? "" : ip)));
-        mail.sendSignIn(home, user, ip);
-        return tokens(user, home, refresh);
+        mail.sendSignIn(target, user, ip);
+        return tokens(user, target, refresh);
     }
 
     @Transactional(noRollbackFor = RefreshTokenReuseException.class)
@@ -115,7 +116,9 @@ public class AuthService {
             throw invalidRefresh();
         }
         Tenant tenant = tenants.findById(current.getTenantId()).orElseThrow(AuthService::invalidRefresh);
-        if (tenant.getStatus() != RecordStatus.ACTIVE) {
+        // Locked (directly or through a master) or no longer authorized: the session ends; the next login lands on
+        // the home tenant.
+        if (!tenantAccess.canAccess(user, tenant.getId())) {
             refreshTokens.revokeFamily(current.getFamilyId(), now);
             throw invalidRefresh();
         }
@@ -179,20 +182,29 @@ public class AuthService {
                 audit.record(SERVICE, "User", user.getId(), "PASSWORD_RESET", "password reset"));
     }
 
+    /**
+     * New session in {@code tenantId}, which must be accessible to the caller ({@link TenantAccessService}). Root and
+     * {@code TENANT_MANAGER} get 404/400 for unknown/blocked tenants; everyone else gets 403 for any tenant outside
+     * their accessible set, so the answer does not reveal which tenants exist.
+     */
     @Transactional
     public TokenResponse switchTenant(java.util.UUID tenantId, String ip, String userAgent) {
         OlympusPrincipal caller = CurrentUser.get();
-        if (!caller.has(CorePermission.TENANT_MANAGER.name())) {
-            throw ApiException.forbidden("TENANT_MANAGER required");
-        }
-        Tenant target = tenants.findById(tenantId).orElseThrow(() -> ApiException.notFound("Tenant"));
-        if (target.getStatus() != RecordStatus.ACTIVE) {
-            throw ApiException.badRequest("Tenant is not active");
-        }
         AppUser user = users.findById(caller.userId()).orElseThrow(AuthService::invalidRefresh);
         if (user.getStatus() != RecordStatus.ACTIVE) {
             throw invalidRefresh();
         }
+        TenantHierarchy tree = tenantAccess.hierarchy();
+        if (!tenantAccess.canAccess(user, tenantId, tree)) {
+            if (!TenantAccessService.seesAllTenants(permissions.resolve(user))) {
+                throw ApiException.forbidden("Tenant is not authorized for this user");
+            }
+            if (tree.find(tenantId).isEmpty()) {
+                throw ApiException.notFound("Tenant");
+            }
+            throw ApiException.badRequest("Tenant is not active");
+        }
+        Tenant target = tree.find(tenantId).orElseThrow();
         Instant now = Instant.now();
         IssuedRefresh refresh = refreshTokens.issue(user.getId(), target.getId(), null, props.getRefreshTokenTtl(), now, userAgent, ip);
         audit.record(SERVICE, "User", user.getId(), "SWITCH_TENANT", "tenant=" + target.getKey());
@@ -208,7 +220,7 @@ public class AuthService {
         OlympusPrincipal caller = CurrentUser.get();
         AppUser user = users.findById(caller.userId()).orElseThrow(AuthService::invalidRefresh);
         Tenant home = user.getTenant();
-        if (user.getStatus() != RecordStatus.ACTIVE || home == null || home.getStatus() != RecordStatus.ACTIVE) {
+        if (user.getStatus() != RecordStatus.ACTIVE || home == null || !tenantAccess.canAccess(user, home.getId())) {
             throw invalidRefresh();
         }
         IssuedRefresh refresh = refreshTokens.issue(user.getId(), home.getId(), null, props.getRefreshTokenTtl(), Instant.now(), userAgent, ip);

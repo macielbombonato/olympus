@@ -1,5 +1,7 @@
 package net.bombonato.olympus.auth.domain;
 
+import java.util.UUID;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -63,6 +65,18 @@ public class Tenant extends AuditedEntity {
 
     @Column(nullable = false)
     private boolean smtpTls = true;
+
+    /** Master tenant (optional). Its own status is never changed by the master's; see {@code TenantHierarchy}. */
+    @Column(name = "parent_tenant_id")
+    private UUID parentTenantId;
+
+    public UUID getParentTenantId() {
+        return parentTenantId;
+    }
+
+    public void setParentTenantId(UUID parentTenantId) {
+        this.parentTenantId = parentTenantId;
+    }
 
     public String getKey() {
         return key;

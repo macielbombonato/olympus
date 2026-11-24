@@ -17,7 +17,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -59,7 +58,7 @@ class TenantServiceBehaviourTest {
     @Test
     void listsGetsAndRejectsAMissingTenant() {
         Tenant row = tenant("acme", RecordStatus.ACTIVE);
-        when(tenants.search(eq("%ac%"), any())).thenReturn(new PageImpl<>(java.util.List.of(row)));
+        when(tenants.findAll()).thenReturn(java.util.List.of(row, tenant("zeta", RecordStatus.ACTIVE)));
         assertThat(service.list(0, 10, " AC ").content()).extracting(item -> item.key()).containsExactly("acme");
         assertThat(service.list(0, 10, " AC ").content().get(0).userCount()).isEqualTo(2L);
         when(tenants.findById(row.getId())).thenReturn(Optional.of(row));
@@ -82,7 +81,7 @@ class TenantServiceBehaviourTest {
 
         when(tenants.findByKey("blank")).thenReturn(Optional.empty());
         var defaults = service.create(new TenantRequest("blank", "Blank", " ", null, null, null, " ", null, null, null, null,
-                " ", null, null, " ", null, null));
+                " ", null, null, " ", null, null, null));
         assertThat(defaults.appName()).isEqualTo("Olympus");
         assertThat(defaults.paletteId()).isEqualTo("olympus");
         assertThat(defaults.iconId()).isEqualTo("olympus");
@@ -112,7 +111,7 @@ class TenantServiceBehaviourTest {
         assertThat(row.getSmtpPasswordEnc()).isEqualTo("keep");
         assertThat(row.getEmailFrom()).isEqualTo("from@example.com");
         service.update(row.getId(), new TenantRequest("default", "Renamed", null, null, null, null, null, null, null, null,
-                null, null, null, null, null, "  ", null));
+                null, null, null, null, null, "  ", null, null));
         assertThat(row.isShowAds()).isTrue();
         assertThat(row.getEmailFrom()).isEqualTo("from@example.com");
         assertThat(row.getSmtpPasswordEnc()).isEqualTo("keep");
@@ -153,7 +152,7 @@ class TenantServiceBehaviourTest {
 
     private static TenantRequest request(String key, String name, String smtpPassword, Integer port, Boolean tls) {
         return new TenantRequest(key, name, null, null, null, true, "ca-pub", "slot", "G-1", true, true,
-                "from@example.com", "smtp.example.com", port, "mailer", smtpPassword, tls);
+                "from@example.com", "smtp.example.com", port, "mailer", smtpPassword, tls, null);
     }
 
     private static void assertStatus(Runnable action, HttpStatus status) {

@@ -39,7 +39,7 @@ spec:
                 name: olympus-config
           env:
             - name: JAVA_TOOL_OPTIONS
-              value: "-XX:MaxRAMPercentage=75"
+              value: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
             - name: DB_URL
               value: jdbc:postgresql://postgres:5432/olympus_registry
             - name: DB_USERNAME

@@ -1,0 +1,113 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: olympus
+
+# Overlay opcional de produção para GKE + Cloud SQL via Cloud SQL Auth Proxy (sidecar nativo + Workload Identity).
+# Se usar Cloud SQL com IP privado direto (sem sidecar proxy), o overlay `k8s/overlays/prod` já atende apenas
+# preenchendo o IP privado em `db-urls.yaml`.
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - ../../base
+
+# Arquivos locais obrigatórios e ignorados pelo Git:
+#   cp secrets.env.example secrets.env && edit
+#   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private-key.pem
+secretGenerator:
+  - name: olympus-secrets
+    envs:
+      - secrets.env
+    files:
+      - OLYMPUS_JWT_PRIVATE_KEY=jwt-private-key.pem
+
+configMapGenerator:
+  - name: olympus-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - OLYMPUS_PUBLIC_URL=https://olympus.example.com
+      - OLYMPUS_CORS_ORIGINS=https://olympus.example.com
+      # Formato: PROJECT_ID:REGION:INSTANCE_NAME (Cloud SQL -> Visão geral -> Nome da conexão)
+      - CLOUD_SQL_CONNECTION_NAME=PROJECT_ID:REGION:olympus-pg
+
+# Substitua pelo seu repositório no Artifact Registry (<REGION>-docker.pkg.dev/<PROJECT_ID>/olympus/<svc>) e tag imutável.
+images:
+  - name: olympus/auth-service
+    newName: REGION-docker.pkg.dev/PROJECT_ID/olympus/auth-service
+    newTag: 1.0.0
+  - name: olympus/registry-service
+    newName: REGION-docker.pkg.dev/PROJECT_ID/olympus/registry-service
+    newTag: 1.0.0
+  - name: olympus/core-service
+    newName: REGION-docker.pkg.dev/PROJECT_ID/olympus/core-service
+    newTag: 1.0.0
+  - name: olympus/gateway
+    newName: REGION-docker.pkg.dev/PROJECT_ID/olympus/gateway
+    newTag: 1.0.0
+  - name: olympus/frontend
+    newName: REGION-docker.pkg.dev/PROJECT_ID/olympus/frontend
+    newTag: 1.0.0
+
+replicas:
+  - name: gateway
+    count: 2
+  - name: auth-service
+    count: 2
+  - name: registry-service
+    count: 2
+  - name: frontend
+    count: 2
+
+patches:
+  - path: cloudsql-proxy.yaml
+  - path: resources.yaml
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+  - target:
+      kind: PodDisruptionBudget
+    patch: |-
+      - op: remove
+        path: /spec/maxUnavailable
+      - op: add
+        path: /spec/minAvailable
+        value: 1
+  - target:
+      kind: Ingress
+      name: olympus
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: olympus.example.com
+      - op: add
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-prod
+      - op: add
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1force-ssl-redirect
+        value: "true"
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - olympus.example.com
+            secretName: olympus-tls
+  - target:
+      kind: Ingress
+      name: olympus-backups
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: olympus.example.com
+      - op: add
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1force-ssl-redirect
+        value: "true"
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - olympus.example.com
+            secretName: olympus-tls

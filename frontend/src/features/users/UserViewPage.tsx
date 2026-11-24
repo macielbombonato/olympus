@@ -151,6 +151,17 @@ export function UserViewPage() {
               <Detail label={t('users:fields.mobile')}>{user.mobile || '—'}</Detail>
               <Detail label={t('users:fields.locale')}>{user.locale || '—'}</Detail>
               <Detail label={t('users:fields.tenant')}>{user.tenantName} ({user.tenantKey})</Detail>
+              {(user.tenants ?? []).length > 1 && (
+                <Detail label={t('users:form.tenantsList')}>
+                  <Group gap={4}>
+                    {user.tenants.map((ref) => (
+                      <Badge key={ref.id} variant={ref.id === user.tenantId ? 'filled' : 'light'} style={{ textTransform: 'none' }}>
+                        {ref.name}
+                      </Badge>
+                    ))}
+                  </Group>
+                </Detail>
+              )}
               <Detail label={t('users:view.createdAt')}>{formatDateTime(user.createdAt)}</Detail>
               <Detail label={t('users:view.updatedAt')}>{formatDateTime(user.updatedAt)}</Detail>
             </Stack>

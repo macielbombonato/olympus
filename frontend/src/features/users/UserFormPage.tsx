@@ -28,6 +28,7 @@ import type { CustomField, User } from '../../api/types';
 import { canMoveUsersBetweenTenants, P } from '../../auth/permissions';
 import { useAuth } from '../../auth/useAuth';
 import { activeTenants } from '../tenants/activeTenants';
+import { tenantOptionLabel, tenantOptions as buildTenantOptions } from '../tenants/tenantTree';
 import { CustomFieldInput, validateCustomFields } from '../../components/CustomFieldInput';
 import { PageHeader } from '../../components/PageHeader';
 import { PermissionPicker } from '../../components/PermissionPicker';
@@ -60,11 +61,12 @@ function UserForm({ user }: { user?: User }) {
   const navigate = useNavigate();
   const { me, hasPermission, applyTokenResponse, reloadMe, logout } = useAuth();
   const editing = !!user;
-  const canMoveTenant = editing && canMoveUsersBetweenTenants(me);
+  const canManageTenants = canMoveUsersBetweenTenants(me);
+  const canMoveTenant = editing && canManageTenants;
   const [saving, setSaving] = useState(false);
 
   const groupsQuery = useQuery({ queryKey: qk.groupsAll, queryFn: groupsApi.all });
-  const tenantsQuery = useQuery({ queryKey: qk.tenantsAll, queryFn: tenantsApi.all, enabled: canMoveTenant });
+  const tenantsQuery = useQuery({ queryKey: qk.tenantsAll, queryFn: tenantsApi.all, enabled: canManageTenants });
   const fieldsQuery = useQuery({ queryKey: qk.customFields, queryFn: coreApi.customFields });
   const valuesQuery = useQuery({
     queryKey: qk.customFieldValues(user?.id ?? ''),
@@ -101,6 +103,8 @@ function UserForm({ user }: { user?: User }) {
       groupIds: user?.groupIds ?? [],
       permissions: user?.permissions ?? [],
       tenantId: user?.tenantId ?? '',
+      // Besides the home tenant (always authorized, added by the backend).
+      extraTenantIds: (user?.tenantIds ?? []).filter((tid) => tid !== user?.tenantId),
     },
     validate: {
       username: (v) =>
@@ -122,10 +126,18 @@ function UserForm({ user }: { user?: User }) {
   }, [form.values.groupIds, groupsQuery.data]);
 
   const tenantOptions = useMemo(
-    () =>
-      activeTenants(tenantsQuery.data).map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.key})` })),
+    () => activeTenants(tenantsQuery.data).map((tn) => ({ value: tn.id, label: tenantOptionLabel(tn) })),
     [tenantsQuery.data],
   );
+  const homeTenantId = user ? form.values.tenantId || user.tenantId : (me?.tenant.id ?? '');
+  const extraTenantOptions = useMemo(() => {
+    const options = buildTenantOptions(activeTenants(tenantsQuery.data), new Set([homeTenantId]));
+    // Already-granted tenants that are blocked now stay selectable so saving does not silently drop them.
+    (user?.tenants ?? [])
+      .filter((ref) => ref.id !== homeTenantId && !options.some((o) => o.value === ref.id))
+      .forEach((ref) => options.push({ value: ref.id, label: `${ref.name} (${ref.key})` }));
+    return options;
+  }, [tenantsQuery.data, homeTenantId, user]);
   const movingTenant = canMoveTenant && !!user && form.values.tenantId !== '' && form.values.tenantId !== user.tenantId;
   const movingSelf = movingTenant && user?.id === me?.id;
 
@@ -145,6 +157,7 @@ function UserForm({ user }: { user?: User }) {
         locale: values.locale || null,
         groupIds: values.groupIds,
         permissions: values.permissions,
+        ...(canManageTenants ? { tenantIds: values.extraTenantIds.filter((tid) => tid !== homeTenantId) } : {}),
       };
       const saved = editing
         ? await usersApi.update(user.id, {
@@ -258,37 +271,65 @@ function UserForm({ user }: { user?: User }) {
 
         <Grid.Col span={{ base: 12, lg: 5 }}>
           <Stack gap="lg">
-            {editing && (
+            {(editing || canManageTenants) && (
               <Card padding="lg">
                 <Title order={4} mb="md">
                   {t('users:form.tenantTitle')}
                 </Title>
-                {canMoveTenant ? (
-                  <>
-                    <Select
-                      label={t('users:form.tenantMove')}
-                      description={t('users:form.tenantMoveHint')}
+                {canManageTenants ? (
+                  <Stack gap="sm">
+                    {canMoveTenant ? (
+                      <Select
+                        label={t('users:form.tenantMove')}
+                        description={t('users:form.tenantMoveHint')}
+                        searchable
+                        allowDeselect={false}
+                        nothingFoundMessage={t('common:table.noResults')}
+                        disabled={tenantsQuery.isLoading}
+                        data={tenantOptions}
+                        {...form.getInputProps('tenantId')}
+                      />
+                    ) : (
+                      <div>
+                        <Text size="xs" tt="uppercase" fw={700} c="dimmed">
+                          {t('users:form.tenantHome')}
+                        </Text>
+                        <Text size="sm" mt={2}>
+                          {t('users:form.tenantHomeNew', { name: me?.tenant.name ?? '' })}
+                        </Text>
+                      </div>
+                    )}
+                    {movingSelf && <Alert color="yellow">{t('users:form.tenantMoveSelfHint')}</Alert>}
+                    <MultiSelect
+                      label={t('users:form.tenantsAuthorized')}
+                      description={t('users:form.tenantsAuthorizedHint')}
+                      placeholder={t('users:form.tenantsPlaceholder')}
                       searchable
-                      allowDeselect={false}
+                      clearable
                       nothingFoundMessage={t('common:table.noResults')}
                       disabled={tenantsQuery.isLoading}
-                      data={tenantOptions}
-                      {...form.getInputProps('tenantId')}
+                      data={extraTenantOptions}
+                      {...form.getInputProps('extraTenantIds')}
                     />
-                    {movingSelf && (
-                      <Alert color="yellow" mt="sm">
-                        {t('users:form.tenantMoveSelfHint')}
-                      </Alert>
-                    )}
-                  </>
+                  </Stack>
                 ) : (
                   <>
                     <Text size="xs" tt="uppercase" fw={700} c="dimmed">
                       {t('users:form.tenantCurrent')}
                     </Text>
                     <Text size="sm" mt={2}>
-                      {user.tenantName} ({user.tenantKey})
+                      {user?.tenantName} ({user?.tenantKey})
                     </Text>
+                    {user && (user.tenants ?? []).length > 1 && (
+                      <>
+                        <Text size="xs" tt="uppercase" fw={700} c="dimmed" mt="sm">
+                          {t('users:form.tenantsList')}
+                        </Text>
+                        <Text size="sm" mt={2}>
+                          {user.tenants.map((ref) => ref.name).join(', ')}
+                        </Text>
+                      </>
+                    )}
                     <Text size="xs" c="dimmed" mt="xs">
                       {t('users:form.tenantReadOnlyHint')}
                     </Text>

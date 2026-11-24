@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -44,6 +45,7 @@ import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.RefreshTokenReuseException;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
 import net.bombonato.olympus.auth.security.SigningKeyProvider;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.config.OlympusProperties;
 import net.bombonato.olympus.common.security.OlympusPrincipal;
@@ -63,6 +65,7 @@ class AuthServiceCoverageTest {
     private final AuthProperties props = new AuthProperties();
     private final Tenant tenant = new Tenant();
     private final AppUser user = new AppUser();
+    private final List<Tenant> known = new ArrayList<>();
     private AuthService service;
 
     @BeforeEach
@@ -92,8 +95,11 @@ class AuthServiceCoverageTest {
 
         when(refreshTokens.issue(any(), any(), nullable(UUID.class), any(), any(), nullable(String.class), nullable(String.class)))
                 .thenReturn(issued());
-        service = new AuthService(users, tenants, resets, encoder, new PermissionResolver(), jwt, keys, refreshTokens,
-                props, new OlympusProperties(), audit, mail);
+        known.add(tenant);
+        when(tenants.findAll()).thenAnswer(invocation -> List.copyOf(known));
+        PermissionResolver resolver = new PermissionResolver();
+        service = new AuthService(users, tenants, resets, encoder, resolver, jwt, keys, refreshTokens,
+                props, new OlympusProperties(), audit, mail, new TenantAccessService(tenants, resolver));
     }
 
     @AfterEach
@@ -232,33 +238,34 @@ class AuthServiceCoverageTest {
     }
 
     @Test
-    void switchTenantRequiresThePermissionAndAnActiveCaller() {
-        signIn(false);
+    void switchTenantRequiresAnActiveCallerAndAnAccessibleTarget() {
+        signIn(true);
         UUID targetId = UUID.randomUUID();
+        when(users.findById(user.getId())).thenReturn(Optional.empty());
+        assertUnauthorized(() -> service.switchTenant(targetId, "10.0.0.3", "ua"));
+        user.setStatus(RecordStatus.LOCKED);
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        assertUnauthorized(() -> service.switchTenant(targetId, "10.0.0.3", "ua"));
+        user.setStatus(RecordStatus.ACTIVE);
+
+        // The token claims TENANT_MANAGER but the stored account does not have it: plain user rules apply.
         assertThatThrownBy(() -> service.switchTenant(targetId, "10.0.0.3", "ua"))
                 .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.status()).isEqualTo(HttpStatus.FORBIDDEN));
 
-        signIn(true);
-        when(tenants.findById(targetId)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.switchTenant(targetId, "10.0.0.3", "ua")).isInstanceOf(ApiException.class);
+        user.getPermissions().add("TENANT_MANAGER");
+        assertThatThrownBy(() -> service.switchTenant(targetId, "10.0.0.3", "ua"))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.status()).isEqualTo(HttpStatus.NOT_FOUND));
 
         Tenant target = new Tenant();
         target.setId(targetId);
         target.setKey("acme");
         target.setName("Acme");
         target.setStatus(RecordStatus.LOCKED);
-        when(tenants.findById(targetId)).thenReturn(Optional.of(target));
+        known.add(target);
         assertThatThrownBy(() -> service.switchTenant(targetId, "10.0.0.3", "ua"))
                 .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.status()).isEqualTo(HttpStatus.BAD_REQUEST));
 
         target.setStatus(RecordStatus.ACTIVE);
-        when(users.findById(user.getId())).thenReturn(Optional.empty());
-        assertUnauthorized(() -> service.switchTenant(targetId, "10.0.0.3", "ua"));
-        user.setStatus(RecordStatus.LOCKED);
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
-        assertUnauthorized(() -> service.switchTenant(targetId, "10.0.0.3", "ua"));
-
-        user.setStatus(RecordStatus.ACTIVE);
         assertThat(service.switchTenant(targetId, "10.0.0.3", "ua").refreshToken()).isEqualTo("refresh-raw");
         verify(audit).record(eq("auth-service"), eq("User"), eq(user.getId()), eq("SWITCH_TENANT"), contains("acme"));
     }

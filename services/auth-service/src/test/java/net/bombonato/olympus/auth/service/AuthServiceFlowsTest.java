@@ -26,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -45,8 +46,10 @@ import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
 import net.bombonato.olympus.auth.security.SigningKeyProvider;
 import net.bombonato.olympus.auth.security.TokenHasher;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.config.OlympusProperties;
+import net.bombonato.olympus.common.web.ApiException;
 
 class AuthServiceFlowsTest {
 
@@ -80,8 +83,10 @@ class AuthServiceFlowsTest {
         when(refreshTokens.rotate(any(RefreshToken.class), any(), any(), nullable(String.class), nullable(String.class)))
                 .thenReturn(issued);
         props.setPublicUrl("https://olympus.example//");
-        service = new AuthService(users, tenants, resets, encoder, new PermissionResolver(), jwt, keys, refreshTokens,
-                props, new OlympusProperties(), audit, mail);
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home, acme));
+        PermissionResolver resolver = new PermissionResolver();
+        service = new AuthService(users, tenants, resets, encoder, resolver, jwt, keys, refreshTokens,
+                props, new OlympusProperties(), audit, mail, new TenantAccessService(tenants, resolver));
     }
 
     @AfterEach
@@ -121,10 +126,45 @@ class AuthServiceFlowsTest {
     void refreshRevokesTheFamilyForALockedTenant() {
         RefreshToken token = presented(acme.getId());
         when(refreshTokens.requireUsable(eq("raw"), any())).thenReturn(token);
+        alice.getAuthorizedTenants().add(acme);
+        assertThat(service.refresh("raw", null, null).refreshToken()).isEqualTo("next-raw");
         acme.setStatus(RecordStatus.LOCKED);
 
         assertThatThrownBy(() -> service.refresh("raw", null, null)).hasMessageContaining("Invalid refresh token");
         verify(refreshTokens).revokeFamily(eq(token.getFamilyId()), any());
+    }
+
+    @Test
+    void refreshStopsOnceTheTenantAuthorizationIsRevoked() {
+        RefreshToken token = presented(acme.getId());
+        when(refreshTokens.requireUsable(eq("raw"), any())).thenReturn(token);
+        alice.getAuthorizedTenants().add(acme);
+        service.refresh("raw", null, null);
+        alice.getAuthorizedTenants().remove(acme);
+
+        assertThatThrownBy(() -> service.refresh("raw", null, null)).hasMessageContaining("Invalid refresh token");
+        verify(refreshTokens).revokeFamily(eq(token.getFamilyId()), any());
+    }
+
+    @Test
+    void switchTenantFollowsTheHierarchyAndEffectiveBlocking() {
+        Tenant child = tenant("acme-br", RecordStatus.ACTIVE);
+        child.setParentTenantId(acme.getId());
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home, acme, child));
+        alice.getAuthorizedTenants().add(acme);
+        signIn(alice.getId(), home, false);
+
+        assertThat(service.switchTenant(child.getId(), "ip", "ua").user().tenant().key()).isEqualTo("acme-br");
+        assertThat(service.switchTenant(acme.getId(), "ip", "ua").user().tenant().key()).isEqualTo("acme");
+
+        alice.getAuthorizedTenants().clear();
+        alice.getAuthorizedTenants().add(child);
+        assertThatThrownBy(() -> service.switchTenant(acme.getId(), null, null))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.status()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        acme.setStatus(RecordStatus.LOCKED);
+        assertThatThrownBy(() -> service.switchTenant(child.getId(), null, null))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.status()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 
     @Test
@@ -247,11 +287,14 @@ class AuthServiceFlowsTest {
     }
 
     @Test
-    void switchTenantNeedsTenantManagerAndAnActiveTarget() {
+    void switchTenantNeedsAnAccessibleTargetAndManagersGetPreciseErrors() {
         signIn(alice.getId(), home, false);
-        assertThatThrownBy(() -> service.switchTenant(acme.getId(), null, null)).hasMessageContaining("TENANT_MANAGER");
+        assertThatThrownBy(() -> service.switchTenant(acme.getId(), null, null))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.status()).isEqualTo(HttpStatus.FORBIDDEN))
+                .hasMessageContaining("not authorized");
 
-        signIn(alice.getId(), home, false, "TENANT_MANAGER");
+        // TENANT_MANAGER comes from the stored account, not from the (possibly stale) token.
+        alice.getPermissions().add("TENANT_MANAGER");
         var r = service.switchTenant(acme.getId(), "ip", "ua");
         assertThat(r.user().tenant().key()).isEqualTo("acme");
         verify(audit).record(any(), eq("User"), eq(alice.getId()), eq("SWITCH_TENANT"), eq("tenant=acme"));

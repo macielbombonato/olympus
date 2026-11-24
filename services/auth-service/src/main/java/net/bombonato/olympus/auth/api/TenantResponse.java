@@ -25,5 +25,14 @@ public record TenantResponse(
         boolean smtpTls,
         long userCount,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        /** {@code LOCKED} when the tenant or any of its masters is locked. */
+        String effectiveStatus,
+        UUID parentTenantId,
+        String parentTenantName,
+        /** Nearest locked master that blocks this tenant, or null. */
+        String blockedByTenantName,
+        int depth,
+        int childCount,
+        boolean defaultTenant) {
 }

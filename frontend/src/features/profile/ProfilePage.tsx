@@ -35,6 +35,7 @@ import { MIN_PASSWORD_LENGTH, PasswordStrength } from '../../components/Password
 import { RelativeTime } from '../../components/RelativeTime';
 import { UserAvatar } from '../../components/UserAvatar';
 import { activeTenants } from '../tenants/activeTenants';
+import { tenantOptionLabel } from '../tenants/tenantTree';
 import { changeLanguage, isSupportedLanguage, LANGUAGES } from '../../i18n';
 import { notifyError, notifySuccess } from '../../lib/notify';
 
@@ -127,7 +128,7 @@ function TenantHome() {
     setTenantId(me.tenant.id);
   }, [me.tenant.id]);
   const options = useMemo(
-    () => activeTenants(tenantsQuery.data).map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.key})` })),
+    () => activeTenants(tenantsQuery.data).map((tn) => ({ value: tn.id, label: tenantOptionLabel(tn) })),
     [tenantsQuery.data],
   );
   const changing = canMove && tenantId !== '' && tenantId !== me.tenant.id;

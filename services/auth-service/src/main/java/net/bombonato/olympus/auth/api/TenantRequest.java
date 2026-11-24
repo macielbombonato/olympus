@@ -23,5 +23,7 @@ public record TenantRequest(
         @Min(1) @Max(65535) Integer smtpPort,
         @Size(max = 255) String smtpUsername,
         @Size(max = 500) String smtpPassword,
-        Boolean smtpTls) {
+        Boolean smtpTls,
+        /** Master tenant. Null/omitted = top-level tenant (no master). */
+        java.util.UUID parentTenantId) {
 }

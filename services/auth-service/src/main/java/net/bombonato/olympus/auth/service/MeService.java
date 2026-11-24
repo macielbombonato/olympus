@@ -1,11 +1,14 @@
 package net.bombonato.olympus.auth.service;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import net.bombonato.olympus.auth.api.AccessibleTenant;
 import net.bombonato.olympus.auth.api.Me;
 import net.bombonato.olympus.auth.api.UpdateMeRequest;
 import net.bombonato.olympus.auth.domain.AppUser;
@@ -16,6 +19,7 @@ import net.bombonato.olympus.auth.security.PasswordPolicy;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
 import net.bombonato.olympus.auth.support.Texts;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.security.CurrentUser;
 import net.bombonato.olympus.common.security.OlympusPrincipal;
@@ -33,9 +37,11 @@ public class MeService {
     private final PermissionResolver permissions;
     private final RefreshTokenService refreshTokens;
     private final AuditPublisher audit;
+    private final TenantAccessService tenantAccess;
 
     public MeService(UserRepository users, TenantRepository tenants, UserService userService, PasswordEncoder encoder,
-            PermissionResolver permissions, RefreshTokenService refreshTokens, AuditPublisher audit) {
+            PermissionResolver permissions, RefreshTokenService refreshTokens, AuditPublisher audit,
+            TenantAccessService tenantAccess) {
         this.users = users;
         this.tenants = tenants;
         this.userService = userService;
@@ -43,11 +49,33 @@ public class MeService {
         this.permissions = permissions;
         this.refreshTokens = refreshTokens;
         this.audit = audit;
+        this.tenantAccess = tenantAccess;
     }
 
+    /**
+     * The caller's profile in the session tenant. A session tenant that is no longer accessible (authorization revoked
+     * or tenant blocked, directly or through its master) answers 401, so clients and modules ({@code PlatformClient})
+     * stop using the still-valid access token right away instead of waiting for it to expire.
+     */
     @Transactional(readOnly = true)
     public Me current() {
-        return toMe(requireSelf(), sessionTenant());
+        AppUser user = requireSelf();
+        Tenant tenant = sessionTenant();
+        if (!tenantAccess.canAccess(user, tenant.getId())) {
+            throw ApiException.unauthorized("Tenant access revoked");
+        }
+        return toMe(user, tenant);
+    }
+
+    /** Tenants the caller may switch to, in tree order (header switcher). */
+    @Transactional(readOnly = true)
+    public List<AccessibleTenant> tenants() {
+        AppUser user = requireSelf();
+        UUID home = user.getTenant() == null ? null : user.getTenant().getId();
+        UUID current = CurrentUser.get().tenantId();
+        return tenantAccess.accessible(user).stream()
+                .map(node -> Views.accessibleTenant(node, home, current))
+                .toList();
     }
 
     @Transactional

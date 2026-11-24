@@ -51,6 +51,12 @@ public class JdbcBackupDatabase implements BackupDatabase {
             "SET LOCAL IntervalStyle = 'postgres'",
             "SET LOCAL extra_float_digits = 3");
 
+    /**
+     * Deferred foreign keys (e.g. a self-reference restored in primary-key order) are checked before a write
+     * transaction ends, so a dry run that rolls back still reports a dangling reference.
+     */
+    static final String CHECK_DEFERRED = "SET CONSTRAINTS ALL IMMEDIATE";
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate snapshot;
     private final TransactionTemplate readWrite;
@@ -154,6 +160,7 @@ public class JdbcBackupDatabase implements BackupDatabase {
         return readWrite.execute(status -> {
             applySessionSettings();
             T result = work.get();
+            jdbc.execute(CHECK_DEFERRED);
             if (rollback) {
                 status.setRollbackOnly();
             }

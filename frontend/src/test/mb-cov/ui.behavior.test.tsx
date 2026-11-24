@@ -57,6 +57,7 @@ import i18n from '../../i18n';
 import { queryClient } from '../../api/queryClient';
 import {
   catalog,
+  makeAccessibleTenant,
   makeAudit,
   makeField,
   makeGroup,
@@ -155,6 +156,10 @@ function seed() {
   vi.mocked(groupsApi.remove).mockResolvedValue(undefined as never);
   vi.mocked(tenantsApi.list).mockResolvedValue(pageOf([tenant, otherTenant, lockedTenant]));
   vi.mocked(tenantsApi.all).mockResolvedValue([tenant, otherTenant, lockedTenant]);
+  vi.mocked(authApi.myTenants).mockResolvedValue([
+    makeAccessibleTenant({ home: true, current: true }),
+    makeAccessibleTenant({ id: 'ten-2', key: 'beta', name: 'Beta', parentTenantId: 'ten-1', depth: 1 }),
+  ]);
   vi.mocked(tenantsApi.create).mockResolvedValue(otherTenant);
   vi.mocked(tenantsApi.update).mockResolvedValue(tenant);
   vi.mocked(tenantsApi.lock).mockResolvedValue({ ...otherTenant, status: 'LOCKED' });

@@ -53,8 +53,9 @@ Todo tráfego de navegador passa por **uma única origem**: o nginx do `frontend
 | `POST` | `/auth/password/forgot` | público | `{ email }` — sempre `202` (envia e-mail ou registra link no log sem SMTP) | `202` |
 | `POST` | `/auth/password/reset` | público | `{ token, newPassword }` | `204` |
 | `POST` | `/auth/session/reissue` | autenticado | sem corpo — emite nova sessão no tenant atual após auto-movimentação de tenant | `TokenResponse` |
-| `POST` | `/auth/switch-tenant` | `TENANT_MANAGER` | `{ tenantId }` | `TokenResponse` |
-| `GET` | `/me` | qualquer autenticado | — | `Me` |
+| `POST` | `/auth/switch-tenant` | autenticado | `{ tenantId }` — o destino precisa estar entre os tenants acessíveis do usuário (`403` caso contrário; root/`TENANT_MANAGER`: `404` desconhecido, `400` bloqueado) | `TokenResponse` |
+| `GET` | `/me` | qualquer autenticado | — `401 Tenant access revoked` se o tenant da sessão deixou de ser acessível | `Me` |
+| `GET` | `/me/tenants` | qualquer autenticado | tenants para os quais o usuário pode trocar, em ordem de árvore | `AccessibleTenant[]` |
 | `PUT` | `/me` | qualquer autenticado | `{ name, email, mobile, locale, avatarFileId, tenantId? }` | `Me` |
 | `POST` | `/me/password` | qualquer autenticado | `{ currentPassword, newPassword }` | `204` |
 | `GET` | `/.well-known/jwks.json` | público | chaves públicas RSA para validação de JWT | JWKS |
@@ -64,6 +65,10 @@ Todo tráfego de navegador passa por **uma única origem**: o nginx do `frontend
 
 `Me` = `{ id, username, name, email, mobile, locale, avatarFileId, root, permissions, groups: [{id, name}], tenant: {id, key, name, appName, paletteId, iconId, showAds, adClient, adSlot, analyticsId}, signInCount, lastSignInAt, lastSignInIp }`
 
+`AccessibleTenant` = `{ id, key, name, appName, paletteId, iconId, parentTenantId, depth, home, current }`
+
+`login` com `tenant` aceita qualquer tenant acessível ao usuário (não só o principal); sem `tenant`, entra no tenant principal. `refresh` para um tenant que deixou de ser acessível revoga a família e responde `401`. Regras completas em [tenants.md](tenants.md).
+
 ### Usuários — `/users`
 
 Permissões: `USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`, `USER_LOCK`. Usuários são filtrados pelo tenant do chamador, exceto quando possui `USER_VIEW_ALL_DATA` (habilita `?allTenants=true`).
@@ -72,8 +77,8 @@ Permissões: `USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`
 | --- | --- | --- |
 | `GET` | `/users?page&size&q&allTenants` | `PageResponse<User>` |
 | `GET` | `/users/{id}` | `User` |
-| `POST` | `/users` | `{ username, name, email, mobile?, password, locale?, groupIds, permissions, tenantId? }` → `User` |
-| `PUT` | `/users/{id}` | `{ name, email, mobile?, locale?, groupIds, permissions, avatarFileId?, tenantId? }` → `User` |
+| `POST` | `/users` | `{ username, name, email, mobile?, password, locale?, groupIds, permissions, tenantId?, tenantIds? }` → `User` |
+| `PUT` | `/users/{id}` | `{ name, email, mobile?, locale?, groupIds, permissions, avatarFileId?, tenantId?, tenantIds? }` → `User` |
 | `PUT` | `/users/{id}/password` | `{ newPassword }` → `204` (`USER_EDIT`) |
 | `PATCH` | `/users/{id}/lock` / `/users/{id}/unlock` | `User` (`USER_LOCK`) |
 | `DELETE` | `/users/{id}` | `204` (`rootuser` não pode ser excluído nem bloqueado) |
@@ -81,9 +86,17 @@ Permissões: `USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`
 #### Movimentação de usuário entre tenants
 
 Informar `tenantId` diferente do atual em `PUT /users/{id}` (ou em `PUT /me` no próprio perfil) move o usuário para o tenant de destino:
-- Em `PUT /users/{id}` exige **`TENANT_LIST` e `TENANT_EDIT`** (root ignora); destino precisa existir (`404`) e estar `ACTIVE` (`400`).
+- Em `PUT /users/{id}` exige **`TENANT_LIST` e `TENANT_EDIT`** (root ignora); destino precisa existir (`404`) e estar efetivamente ativo — ele e todos os mestres `ACTIVE` (`400`).
 - Grupos e permissões diretas são preservados; todos os refresh tokens do usuário movido são revogados e o evento é auditado como `MOVE_TENANT`.
 - Após mover a si próprio via `PUT /me`, o cliente chama `POST /auth/session/reissue` para obter novo token no novo tenant (`SESSION_REISSUE`).
+- O tenant principal antigo sai dos tenants autorizados (a menos que venha em `tenantIds`); o novo entra.
+
+#### Tenants autorizados (`tenantIds`)
+
+`User` inclui `tenantIds` (autorizados diretamente, principal incluído) e `tenants: [{ id, key, name }]`. Em `POST`/`PUT`, `tenantIds` substitui o conjunto (o principal é sempre mantido; omitido = sem alteração):
+- Alterar o conjunto exige **`TENANT_LIST` e `TENANT_EDIT`** (root ignora; `403`). Tenant desconhecido → `400`; tenant **novo** que não esteja efetivamente ativo → `400` (um já concedido pode ser mantido).
+- Remover um tenant revoga todos os refresh tokens do usuário; o evento é auditado como `TENANT_ACCESS`.
+- Filhos de um tenant autorizado são herdados e não aparecem em `tenantIds`.
 
 ### Grupos — `/groups`
 
@@ -103,16 +116,18 @@ Permissões: `GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`.
 
 ### Tenants — `/tenants`
 
-Permissões: `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`; troca de sessão: `TENANT_MANAGER`.
+Permissões: `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`; `TENANT_MANAGER` permite entrar em **qualquer** tenant efetivamente ativo (sem ele, só nos tenants acessíveis — ver [tenants.md](tenants.md)).
 
 | Método | Caminho | Notas |
 | --- | --- | --- |
-| `GET` | `/tenants?page&size&q` | Paginado (ativos e bloqueados — administração) |
-| `GET` | `/tenants/all` | `Tenant[]` **somente ATIVOS** (para seletores de perfil, edição e troca no cabeçalho) |
+| `GET` | `/tenants?page&size&q` | Paginado em ordem de árvore (mestre seguido dos filhos, alfabético), ativos e bloqueados — administração |
+| `GET` | `/tenants/all` | `Tenant[]` **somente efetivamente ATIVOS**, em ordem de árvore (seletores) |
 | `GET` | `/tenants/{id}` | `Tenant` |
-| `POST` / `PUT` `/{id}` | `/tenants` | Campos de branding (`appName`, `paletteId`, `iconId`), SMTP (`smtpPassword` write-only), analytics/ads |
+| `POST` / `PUT` `/{id}` | `/tenants` | Campos de branding (`appName`, `paletteId`, `iconId`), SMTP (`smtpPassword` write-only), analytics/ads, `parentTenantId` (opcional; `null` = sem mestre; `400` para mestre inexistente, auto-referência, ciclo ou mestre no tenant padrão) |
 | `PATCH` | `/tenants/{id}/lock` / `/unlock` | `Tenant` |
-| `DELETE` | `/tenants/{id}` | `204` (tenant `default` não pode ser excluído) |
+| `DELETE` | `/tenants/{id}` | `204` (tenant `default` não pode ser excluído; mestre com filhos → `409`) |
+
+`Tenant` inclui, além dos campos editáveis: `effectiveStatus` (`LOCKED` se o tenant ou algum mestre estiver bloqueado), `parentTenantId`, `parentTenantName`, `blockedByTenantName`, `depth`, `childCount`, `defaultTenant`. Bloquear um mestre revoga as sessões de toda a subárvore. O branding público pré-login responde `404` para tenants efetivamente bloqueados e não expõe a hierarquia.
 
 ---
 

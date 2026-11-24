@@ -23,7 +23,11 @@
     "analyticsIdHelp": "Measurement ID; the tracking script is loaded only when set.",
     "showAds": "Show ads on the dashboard",
     "adClient": "AdSense client",
-    "adSlot": "AdSense slot"
+    "adSlot": "AdSense slot",
+    "parent": "Master tenant (optional)",
+    "parentHelp": "Users with access to the master also get this tenant. Locking the master blocks this tenant too.",
+    "parentNone": "No master",
+    "parentDefault": "The default tenant cannot have a master tenant."
   },
   "tabs": {
     "general": "General",
@@ -44,7 +48,12 @@
     "currentHint": "You are signed in to this tenant",
     "ownSmtp": "Own SMTP server",
     "analytics": "Google Analytics",
-    "ads": "Ads enabled"
+    "ads": "Ads enabled",
+    "master": "Master",
+    "blockedByMaster": "Blocked by master",
+    "blockedByMasterHint": "Blocked because {{name}} is locked. Unlocking it restores this tenant.",
+    "hasChildren": "Move or delete its child tenants first",
+    "defaultTenant": "The default tenant cannot be deleted"
   },
   "modal": {
     "newTitle": "New tenant",
@@ -57,7 +66,8 @@
     "confirmTitle": "Switch tenant?",
     "confirmMessage": "You will continue working inside {{name}}. Menus and permissions will reload.",
     "success": "You are now working in {{name}}",
-    "error": "Could not switch tenant"
+    "error": "Could not switch tenant",
+    "home": "home"
   },
   "confirm": {
     "lockTitle": "Lock tenant?",
@@ -65,7 +75,9 @@
     "unlockTitle": "Unlock tenant?",
     "unlockMessage": "Users of {{name}} will be able to sign in again.",
     "deleteTitle": "Delete tenant?",
-    "deleteMessage": "{{name}} and its {{count}} user(s) will be permanently deleted. This cannot be undone."
+    "deleteMessage": "{{name}} and its {{count}} user(s) will be permanently deleted. This cannot be undone.",
+    "lockChildren_one": "Its child tenant will be blocked too.",
+    "lockChildren_other": "Its {{count}} child tenants (and their descendants) will be blocked too."
   },
   "toast": {
     "created": "Tenant {{name}} created",

@@ -2,6 +2,8 @@
 
 Todos os serviços seguem configuração estrita via variáveis de ambiente (12-factor). Valores definidos nos `application.yml` e `.env.example` são exclusivamente **defaults de desenvolvimento** — em `SPRING_PROFILES_ACTIVE=prod`, o `auth-service` e o `gateway` recusam subir se segredos obrigatórios estiverem ausentes ou com valores padrão de dev.
 
+> Para a matriz completa de **Secret vs ConfigMap**, todas as propriedades derivadas do código (`*Properties.java`) e valores sugeridos para **Google Kubernetes Engine (GKE)**, veja [`docs/environment-variables.md`](environment-variables.md).
+
 ---
 
 ## Arquivos `.env` e modelos disponíveis no repositório
@@ -13,7 +15,9 @@ Todos os serviços seguem configuração estrita via variáveis de ambiente (12-
 | [`quality/security/runtime/.env.example`](../quality/security/runtime/.env.example) | `quality/security/runtime/.env` | Scans DAST / runtime contra `localhost:3000` e `localhost:8088` |
 | [`k8s/overlays/dev/secrets.env.example`](../k8s/overlays/dev/secrets.env.example) | `k8s/overlays/dev/secrets.env` | Overlay Kubernetes `dev` |
 | [`k8s/overlays/prod/secrets.env.example`](../k8s/overlays/prod/secrets.env.example) | `k8s/overlays/prod/secrets.env` | Overlay Kubernetes `prod` (junto com `jwt-private-key.pem`) |
+| [`k8s/overlays/cloudsql/secrets.env.example`](../k8s/overlays/cloudsql/secrets.env.example) | `k8s/overlays/cloudsql/secrets.env` | Overlay Kubernetes `cloudsql` (GKE + Cloud SQL Auth Proxy + `jwt-private-key.pem`) |
 | `templates/module/.env.example` | `.env` *(no repo de cada módulo)* | Banco exclusivo, `GITHUB_TOKEN`/`MAVEN_SETTINGS_FILE` e `OLYMPUS_SDK_VERSION` |
+| `templates/module/k8s/db-secrets.env.example` | `k8s/db-secrets.env` *(no repo do módulo)* | Credenciais do banco do módulo no Kubernetes |
 
 ---
 

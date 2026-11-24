@@ -3,6 +3,7 @@ package net.bombonato.olympus.auth.backup;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -14,9 +15,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -30,6 +34,7 @@ import net.bombonato.olympus.auth.security.ActiveKey;
 import net.bombonato.olympus.auth.security.JwtService;
 import net.bombonato.olympus.auth.security.PemKeys;
 import net.bombonato.olympus.auth.security.SigningKeyProvider;
+import net.bombonato.olympus.common.backup.BackupHooks;
 import net.bombonato.olympus.common.backup.BackupTables;
 import net.bombonato.olympus.common.config.OlympusProperties;
 import net.bombonato.olympus.common.config.OlympusSecurityAutoConfiguration;
@@ -148,6 +153,26 @@ class AuthBackupTest {
         assertThat(tables.service()).isEqualTo("auth");
         assertThat(tables.tables()).startsWith("tenant").doesNotContain("refresh_token", "password_reset_token",
                 "signing_key", "flyway_schema_history");
-        assertThat(config.authBackupHooks(props).exportMetadata()).containsKey(EncryptionKeyFingerprintHooks.META_KEY);
+        assertThat(tables.tables()).endsWith("user_tenant");
+        assertThat(tables.tables().indexOf("user_tenant")).isGreaterThan(tables.tables().indexOf("app_user"));
+        assertThat(config.authBackupHooks(props, mock(DataSource.class)).exportMetadata())
+                .containsKey(EncryptionKeyFingerprintHooks.META_KEY);
+    }
+
+    @Test
+    void restoreBackfillsTheHomeTenantOfEveryUserAndDelegatesMetadata() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        BackupHooks delegate = mock(BackupHooks.class);
+        when(delegate.exportMetadata()).thenReturn(Map.of("k", "v"));
+        when(delegate.validateMetadata(Map.of("k", "w"))).thenReturn(List.of("warn"));
+        UserTenantBackfillHooks hooks = new UserTenantBackfillHooks(delegate, jdbc);
+
+        assertThat(hooks.exportMetadata()).containsEntry("k", "v");
+        assertThat(hooks.validateMetadata(Map.of("k", "w"))).containsExactly("warn");
+        hooks.afterRestore();
+
+        verify(delegate).afterRestore();
+        verify(jdbc).update(UserTenantBackfillHooks.BACKFILL);
+        assertThat(UserTenantBackfillHooks.BACKFILL).contains("ON CONFLICT DO NOTHING").contains("FROM app_user");
     }
 }

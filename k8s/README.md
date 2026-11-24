@@ -9,9 +9,13 @@ k8s/
 ├── components/backup-cronjob/ CronJob de backup diário + envio externo (S3/GCS/Azure/rclone) — opcional
 ├── examples/                pg_dump de módulos SEM contrato de backup (exemplo)
 ├── overlays/dev/            namespace olympus-dev, Postgres em cluster, 1 réplica, host olympus.local
-└── overlays/prod/           namespace olympus, Postgres gerenciado externo, SPRING_PROFILES_ACTIVE=prod,
-                             2+ réplicas, HPA, PDB minAvailable 1, TLS
+├── overlays/prod/           namespace olympus, Postgres gerenciado externo (IP/host), SPRING_PROFILES_ACTIVE=prod,
+│                            2+ réplicas, HPA, PDB minAvailable 1, TLS
+└── overlays/cloudsql/       namespace olympus, Cloud SQL Auth Proxy v2 (sidecar + Workload Identity),
+                             mesmo perfil de produção de overlays/prod
 ```
+
+> **Deploy no Google Cloud (GKE)?** Consulte [`docs/gke-readiness-report.md`](../docs/gke-readiness-report.md), [`docs/deploy-gke.md`](../docs/deploy-gke.md), [`docs/database-gcp.md`](../docs/database-gcp.md) e [`docs/environment-variables.md`](../docs/environment-variables.md).
 
 Módulos externos não ficam nesta pasta: cada módulo gerado por `./scripts/new-module.sh` possui seu próprio diretório `k8s/` (veja [`templates/module/k8s/README.md`](../templates/module/k8s/README.md)).
 

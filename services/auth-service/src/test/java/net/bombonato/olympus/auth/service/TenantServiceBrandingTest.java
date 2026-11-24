@@ -69,7 +69,7 @@ class TenantServiceBrandingTest {
 
     private static TenantRequest request(String key, String appName, String paletteId, String iconId) {
         return new TenantRequest(key, "Acme Corp", appName, paletteId, iconId, null, null, null, null, null, null, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     private Tenant tenant(String key, String appName, String paletteId, RecordStatus status) {
@@ -181,12 +181,12 @@ class TenantServiceBrandingTest {
     @Test
     void allReturnsOnlyActiveTenants() {
         Tenant acme = tenant("acme", "Acme", "olympus", RecordStatus.ACTIVE);
-        when(tenants.findAllByStatusOrderByNameAsc(RecordStatus.ACTIVE)).thenReturn(List.of(acme));
+        Tenant locked = tenant("locked", "Locked", "olympus", RecordStatus.LOCKED);
+        when(tenants.findAll()).thenReturn(List.of(locked, acme));
         when(users.countByTenantId(acme.getId())).thenReturn(1L);
 
         var listed = service.all();
         assertThat(listed).extracting(TenantResponse::status).containsExactly("ACTIVE");
         assertThat(listed).extracting(TenantResponse::key).containsExactly("acme");
-        verify(tenants).findAllByStatusOrderByNameAsc(RecordStatus.ACTIVE);
     }
 }

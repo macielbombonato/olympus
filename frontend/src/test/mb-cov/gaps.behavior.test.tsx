@@ -19,6 +19,7 @@ import { AppLayout } from '../../layout/AppLayout';
 import { router } from '../../router';
 import i18n from '../../i18n';
 import {
+  makeAccessibleTenant,
   makeGroup,
   makeMe,
   makeModule,
@@ -84,6 +85,10 @@ function seed() {
   vi.mocked(groupsApi.remove).mockResolvedValue(undefined as never);
   vi.mocked(tenantsApi.list).mockResolvedValue(pageOf([tenant, otherTenant, lockedTenant]));
   vi.mocked(tenantsApi.all).mockResolvedValue([tenant, otherTenant, lockedTenant]);
+  vi.mocked(authApi.myTenants).mockResolvedValue([
+    makeAccessibleTenant({ home: true, current: true }),
+    makeAccessibleTenant({ id: 'ten-2', key: 'beta', name: 'Beta', parentTenantId: 'ten-1', depth: 1 }),
+  ]);
   vi.mocked(tenantsApi.update).mockResolvedValue(tenant);
   vi.mocked(tenantsApi.lock).mockResolvedValue({ ...otherTenant, status: 'LOCKED' });
   vi.mocked(tenantsApi.unlock).mockResolvedValue({ ...lockedTenant, status: 'ACTIVE' });

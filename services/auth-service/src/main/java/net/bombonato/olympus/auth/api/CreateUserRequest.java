@@ -16,5 +16,7 @@ public record CreateUserRequest(
         @Size(max = 16) String locale,
         List<UUID> groupIds,
         List<String> permissions,
-        UUID tenantId) {
+        UUID tenantId,
+        /** Extra tenants the user may enter (the home tenant is always added). Requires TENANT_LIST + TENANT_EDIT. */
+        List<UUID> tenantIds) {
 }

@@ -175,6 +175,7 @@ public class RootSeeder implements ApplicationRunner {
         user.setLocale("en");
         user.setCreatedBy("system");
         user.getGroups().add(root);
+        user.getAuthorizedTenants().add(tenant);
         users.save(user);
         log.info("Created rootuser in tenant {}", tenant.getKey());
     }

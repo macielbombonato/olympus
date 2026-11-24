@@ -34,6 +34,8 @@ describe('HTTP API wrappers', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/auth/switch-tenant', { tenantId: 'ten-2' });
     await authApi.reissueSession();
     expect(api.post).toHaveBeenCalledWith('/auth/auth/session/reissue');
+    await authApi.myTenants();
+    expect(api.get).toHaveBeenCalledWith('/auth/me/tenants');
     await authApi.publicBranding('acme');
     expect(api.get).toHaveBeenCalledWith('/auth/tenants/public/branding', { params: { tenant: 'acme' } });
     await authApi.publicBranding();
@@ -73,7 +75,7 @@ describe('HTTP API wrappers', () => {
     await tenantsApi.list({ page: 1 });
     await tenantsApi.all();
     await tenantsApi.get('t1');
-    const body = { key: 'acme', name: 'Acme', appName: 'A', paletteId: 'olympus', iconId: 'olympus', status: 'ACTIVE' as const, showAds: false, adClient: null, adSlot: null, analyticsId: null, sendAuthEmail: true, emailUseTenantConfig: false, emailFrom: null, smtpHost: null, smtpPort: null, smtpUsername: null, smtpTls: true };
+    const body = { key: 'acme', name: 'Acme', appName: 'A', paletteId: 'olympus', iconId: 'olympus', status: 'ACTIVE' as const, showAds: false, adClient: null, adSlot: null, analyticsId: null, sendAuthEmail: true, emailUseTenantConfig: false, emailFrom: null, smtpHost: null, smtpPort: null, smtpUsername: null, smtpTls: true, parentTenantId: null };
     await tenantsApi.create(body);
     await tenantsApi.update('t1', body);
     await tenantsApi.lock('t1');

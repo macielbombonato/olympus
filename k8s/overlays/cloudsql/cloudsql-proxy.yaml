@@ -1,0 +1,189 @@
+# Cloud SQL Auth Proxy v2 (sidecar nativo Kubernetes >= 1.29) para auth-service, registry-service e core-service.
+# Requisitos:
+#   - Workload Identity habilitado no cluster GKE (padrão no Autopilot; `--workload-pool=PROJECT_ID.svc.id.goog` no Standard)
+#   - Service Account GCP com role `roles/cloudsql.client` vinculada ao ServiceAccount `olympus-cloudsql`
+#   - `CLOUD_SQL_CONNECTION_NAME` preenchida em `kustomization.yaml` (`PROJECT_ID:REGION:INSTANCE`)
+#   - Se a instância Cloud SQL usar APENAS IP privado (sem IP público), adicione `"--private-ip"` em `args`
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+spec:
+  template:
+    spec:
+      serviceAccountName: olympus-cloudsql
+      initContainers:
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-proxy/cloud-sql-proxy:2.14.3
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          args:
+            - "--structured-logs"
+            - "--port=5432"
+            - "--health-check"
+            - "--http-address=0.0.0.0"
+            - "--http-port=9801"
+            # Descomente se a instância Cloud SQL tiver apenas IP privado (VPC peering):
+            # - "--private-ip"
+            - "$(CLOUD_SQL_CONNECTION_NAME)"
+          ports:
+            - name: proxy-health
+              containerPort: 9801
+          env:
+            - name: CLOUD_SQL_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: olympus-config
+                  key: CLOUD_SQL_CONNECTION_NAME
+          startupProbe:
+            httpGet: { path: /startup, port: proxy-health }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /liveness, port: proxy-health }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readiness, port: proxy-health }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: auth-service
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://127.0.0.1:5432/olympus_auth
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry-service
+spec:
+  template:
+    spec:
+      serviceAccountName: olympus-cloudsql
+      initContainers:
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-proxy/cloud-sql-proxy:2.14.3
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          args:
+            - "--structured-logs"
+            - "--port=5432"
+            - "--health-check"
+            - "--http-address=0.0.0.0"
+            - "--http-port=9801"
+            # - "--private-ip"
+            - "$(CLOUD_SQL_CONNECTION_NAME)"
+          ports:
+            - name: proxy-health
+              containerPort: 9801
+          env:
+            - name: CLOUD_SQL_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: olympus-config
+                  key: CLOUD_SQL_CONNECTION_NAME
+          startupProbe:
+            httpGet: { path: /startup, port: proxy-health }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /liveness, port: proxy-health }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readiness, port: proxy-health }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: registry-service
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://127.0.0.1:5432/olympus_registry
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-service
+spec:
+  template:
+    spec:
+      serviceAccountName: olympus-cloudsql
+      initContainers:
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-proxy/cloud-sql-proxy:2.14.3
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          args:
+            - "--structured-logs"
+            - "--port=5432"
+            - "--health-check"
+            - "--http-address=0.0.0.0"
+            - "--http-port=9801"
+            # - "--private-ip"
+            - "$(CLOUD_SQL_CONNECTION_NAME)"
+          ports:
+            - name: proxy-health
+              containerPort: 9801
+          env:
+            - name: CLOUD_SQL_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: olympus-config
+                  key: CLOUD_SQL_CONNECTION_NAME
+          startupProbe:
+            httpGet: { path: /startup, port: proxy-health }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /liveness, port: proxy-health }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readiness, port: proxy-health }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: core-service
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://127.0.0.1:5432/olympus_core

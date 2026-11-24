@@ -39,6 +39,7 @@ import net.bombonato.olympus.auth.repo.UserRepository;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.PrivilegeGuard;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.web.ApiException;
 
@@ -59,9 +60,10 @@ class UserServiceBehaviourTest {
         when(encoder.encode(any())).thenReturn("encoded");
         when(users.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(tenants.findById(home.getId())).thenReturn(Optional.of(home));
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home));
         when(users.findById(ada.getId())).thenReturn(Optional.of(ada));
         service = new UserService(users, tenants, groups, encoder, new PermissionResolver(), new PrivilegeGuard(),
-                refreshTokens, audit);
+                refreshTokens, audit, new TenantAccessService(tenants, new PermissionResolver()));
     }
 
     @AfterEach
@@ -98,7 +100,7 @@ class UserServiceBehaviourTest {
         when(groups.findByIdIn(any())).thenReturn(List.of(ops));
 
         var created = service.create(new CreateUserRequest(" Bob ", "Bob Smith", " Bob@X.io ", "  ", "password1", "pt-BR",
-                Arrays.asList(ops.getId(), ops.getId(), null), Arrays.asList(" USER_LIST ", "", null), null));
+                Arrays.asList(ops.getId(), ops.getId(), null), Arrays.asList(" USER_LIST ", "", null), null, null));
 
         assertThat(created.username()).isEqualTo("bob");
         assertThat(created.email()).isEqualTo("bob@x.io");
@@ -117,7 +119,7 @@ class UserServiceBehaviourTest {
         assertConflict(() -> service.create(request("ada", "ada@example.com", null)));
         when(users.existsByEmail(any())).thenReturn(false);
         assertBadRequest(() -> service.create(new CreateUserRequest("ada", "Ada", "ada@example.com", null, "password1",
-                "12345678901234567", null, null, null)));
+                "12345678901234567", null, null, null, null)));
 
         Tenant other = tenant("other", RecordStatus.ACTIVE);
         signIn(UUID.randomUUID(), home, false, "USER_LIST");
@@ -133,10 +135,10 @@ class UserServiceBehaviourTest {
         when(groups.findByIdIn(any())).thenReturn(List.of());
         when(tenants.findById(home.getId())).thenReturn(Optional.of(home));
         assertBadRequest(() -> service.create(new CreateUserRequest("ada", "Ada", "ada@example.com", null, "password1", "en",
-                List.of(UUID.randomUUID()), null, null)));
+                List.of(UUID.randomUUID()), null, null, null)));
         signIn(UUID.randomUUID(), home, false);
         assertForbidden(() -> service.create(new CreateUserRequest("ada", "Ada", "ada@example.com", null, "password1", "en",
-                null, List.of("TENANT_EDIT"), null)));
+                null, List.of("TENANT_EDIT"), null, null)));
     }
 
     @Test
@@ -146,7 +148,7 @@ class UserServiceBehaviourTest {
         when(users.existsByEmailAndIdNot("ada@example.com", ada.getId())).thenReturn(false);
 
         var updated = service.update(ada.getId(), new UpdateUserRequest(" Ada Lovelace ", " Ada@Example.com ", " 555 ", "en",
-                List.of(), List.of(), UUID.randomUUID(), null));
+                List.of(), List.of(), UUID.randomUUID(), null, null));
         assertThat(updated.name()).isEqualTo("Ada Lovelace");
         assertThat(updated.email()).isEqualTo("ada@example.com");
         assertThat(ada.getMobile()).isEqualTo("555");
@@ -156,7 +158,7 @@ class UserServiceBehaviourTest {
         when(users.existsByEmailAndIdNot("taken@example.com", ada.getId())).thenReturn(true);
         assertConflict(() -> service.update(ada.getId(), update("taken@example.com")));
         assertBadRequest(() -> service.update(ada.getId(), new UpdateUserRequest("Ada", "ada@example.com", null,
-                "12345678901234567", List.of(), List.of(), null, null)));
+                "12345678901234567", List.of(), List.of(), null, null, null)));
 
         ada.setSystemUser(true);
         assertForbidden(() -> service.changePassword(ada.getId(), "long-enough"));
@@ -191,11 +193,11 @@ class UserServiceBehaviourTest {
     }
 
     private CreateUserRequest request(String username, String email, UUID tenantId) {
-        return new CreateUserRequest(username, "Name", email, null, "password1", "en", null, null, tenantId);
+        return new CreateUserRequest(username, "Name", email, null, "password1", "en", null, null, tenantId, null);
     }
 
     private UpdateUserRequest update(String email) {
-        return new UpdateUserRequest("Ada", email, null, "en", List.of(), List.of(), null, null);
+        return new UpdateUserRequest("Ada", email, null, "en", List.of(), List.of(), null, null, null);
     }
 
     private static void assertNotFound(Runnable action) {

@@ -39,7 +39,7 @@ spec:
                 name: olympus-config
           env:
             - name: JAVA_TOOL_OPTIONS
-              value: "-XX:MaxRAMPercentage=75"
+              value: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
             - name: OLYMPUS_INTERNAL_KEY
               valueFrom:
                 secretKeyRef: { name: olympus-secrets, key: OLYMPUS_INTERNAL_KEY }

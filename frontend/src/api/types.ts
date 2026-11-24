@@ -127,6 +127,15 @@ export interface User {
   lastSignInIp: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Directly authorized tenants (home included). Children of each one are inherited, not listed. */
+  tenantIds: string[];
+  tenants: TenantRef[];
+}
+
+export interface TenantRef {
+  id: string;
+  key: string;
+  name: string;
 }
 
 export interface CreateUserRequest {
@@ -139,6 +148,8 @@ export interface CreateUserRequest {
   groupIds: string[];
   permissions: string[];
   tenantId?: string;
+  /** Extra authorized tenants (the home is always added). Requires TENANT_LIST + TENANT_EDIT. */
+  tenantIds?: string[];
 }
 
 export interface UpdateUserRequest {
@@ -151,6 +162,8 @@ export interface UpdateUserRequest {
   avatarFileId?: string | null;
   /** Destination tenant; only honoured for callers with TENANT_LIST + TENANT_EDIT (else 403). rootuser may be moved. */
   tenantId?: string;
+  /** Authorized tenants (home always kept). Omitted = unchanged; a change requires TENANT_LIST + TENANT_EDIT. */
+  tenantIds?: string[];
 }
 
 export interface Group {
@@ -195,12 +208,46 @@ export interface Tenant {
   userCount: number;
   createdAt: string;
   updatedAt: string;
+  /** Computed: LOCKED when the tenant or any master is locked (its own `status` is kept). */
+  effectiveStatus: Status;
+  parentTenantId: string | null;
+  parentTenantName: string | null;
+  /** Name of the nearest locked master, when that is what blocks this tenant. */
+  blockedByTenantName: string | null;
+  /** 0 = no master. */
+  depth: number;
+  childCount: number;
+  defaultTenant: boolean;
 }
 
 export type TenantRequest = Omit<
   Tenant,
-  'id' | 'smtpPasswordSet' | 'userCount' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'smtpPasswordSet'
+  | 'userCount'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'effectiveStatus'
+  | 'parentTenantName'
+  | 'blockedByTenantName'
+  | 'depth'
+  | 'childCount'
+  | 'defaultTenant'
 > & { smtpPassword?: string };
+
+/** A tenant the signed-in user may switch to (GET /auth/me/tenants), in tree order. */
+export interface AccessibleTenant {
+  id: string;
+  key: string;
+  name: string;
+  appName: string;
+  paletteId: string;
+  iconId: string;
+  parentTenantId: string | null;
+  depth: number;
+  home: boolean;
+  current: boolean;
+}
 
 export type HealthStatus = 'UP' | 'DOWN' | 'UNKNOWN';
 

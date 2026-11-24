@@ -38,7 +38,7 @@ class AuthBackupCoverageTest {
         assertThat(backedUp).doesNotContainAnyElementsOf(EXCLUDED);
         assertThat(live).containsExactlyInAnyOrderElementsOf(union(backedUp, EXCLUDED));
         assertThat(backedUp).contains("tenant", "permission_group", "app_user", "user_group", "group_permission",
-                "user_permission");
+                "user_permission", "user_tenant");
     }
 
     private static Set<String> migratedTables() throws IOException {

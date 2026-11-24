@@ -1,0 +1,7 @@
+# Módulos que o up-modules.sh sobe na VM (um por linha; versionado no Git: NÃO coloque segredos aqui).
+# Formato:  <url-git>  <pasta>  [<serviço-db>  <usuário-db>  <nome-db>]
+#   - <pasta>: clone em /opt/olympus/modules/<pasta>.
+#   - os 3 campos de banco são opcionais: se informados, o backup-to-gcs.sh também faz pg_dump (criptografado) do banco
+#     do módulo — útil para módulo que NÃO implementa o contrato de backup da plataforma (docs/backup-restore.md §9).
+# Exemplo (descomente e faça commit):
+# https://github.com/macielbombonato/olympus-vibemanager.git  olympus-vibemanager  vm-db  vm  vm

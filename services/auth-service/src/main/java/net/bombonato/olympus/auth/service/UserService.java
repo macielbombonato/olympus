@@ -1,8 +1,13 @@
 package net.bombonato.olympus.auth.service;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +34,8 @@ import net.bombonato.olympus.auth.security.PrivilegeGuard;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
 import net.bombonato.olympus.auth.support.Pages;
 import net.bombonato.olympus.auth.support.Texts;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
+import net.bombonato.olympus.auth.tenancy.TenantHierarchy;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.security.CorePermission;
 import net.bombonato.olympus.common.security.CurrentUser;
@@ -52,9 +59,11 @@ public class UserService {
     private final PrivilegeGuard privilege;
     private final RefreshTokenService refreshTokens;
     private final AuditPublisher audit;
+    private final TenantAccessService tenantAccess;
 
     public UserService(UserRepository users, TenantRepository tenants, GroupRepository groups, PasswordEncoder encoder,
-            PermissionResolver permissions, PrivilegeGuard privilege, RefreshTokenService refreshTokens, AuditPublisher audit) {
+            PermissionResolver permissions, PrivilegeGuard privilege, RefreshTokenService refreshTokens, AuditPublisher audit,
+            TenantAccessService tenantAccess) {
         this.users = users;
         this.tenants = tenants;
         this.groups = groups;
@@ -63,6 +72,7 @@ public class UserService {
         this.privilege = privilege;
         this.refreshTokens = refreshTokens;
         this.audit = audit;
+        this.tenantAccess = tenantAccess;
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +114,10 @@ public class UserService {
         privilege.assertMayGrant(caller, direct, Set.of(), false);
 
         AppUser user = new AppUser();
-        user.setTenant(resolveCreateTenant(caller, request.tenantId()));
+        Tenant home = resolveCreateTenant(caller, request.tenantId());
+        TenantPlan tenantPlan = planTenants(caller, user, home, request.tenantIds());
+        user.setTenant(home);
+        user.getAuthorizedTenants().addAll(tenantPlan.next());
         user.setUsername(username);
         user.setEmail(email);
         user.setName(request.name().trim());
@@ -117,7 +130,8 @@ public class UserService {
         user.getGroups().addAll(membership);
         user.getPermissions().addAll(direct);
         users.save(user);
-        audit.record(SERVICE, "User", user.getId(), "CREATE", "username=" + username);
+        audit.record(SERVICE, "User", user.getId(), "CREATE", "username=" + username
+                + (tenantPlan.next().size() > 1 ? ", tenants=" + keys(tenantPlan.next()) : ""));
         return toResponse(user);
     }
 
@@ -134,6 +148,8 @@ public class UserService {
             throw ApiException.conflict("Email already exists");
         }
         Tenant destination = resolveMoveTarget(caller, user, request.tenantId());
+        TenantPlan tenantPlan = planTenants(caller, user, destination != null ? destination : user.getTenant(),
+                request.tenantIds());
         List<PermissionGroup> membership = resolveGroups(request.groupIds());
         List<String> direct = Texts.permissions(request.permissions());
         if (user.isSystemUser() && (groupsChanged(user, membership) || !new HashSet<>(direct).equals(new HashSet<>(user.getPermissions())))) {
@@ -163,7 +179,94 @@ public class UserService {
         if (destination != null) {
             moveToTenant(caller, user, destination);
         }
+        applyTenantPlan(caller, user, tenantPlan, destination != null);
         return toResponse(user);
+    }
+
+    /** Authorized tenants after a create/update, plus what changed compared with the stored ones. */
+    private record TenantPlan(List<Tenant> next, List<Tenant> added, List<Tenant> removed) {
+    }
+
+    /**
+     * Validates the requested authorized tenants before anything is written. The home tenant is always part of the
+     * result. Without {@code requested} (or when it matches the current set) nothing changes besides following a home
+     * move; any other change needs {@code TENANT_LIST} + {@code TENANT_EDIT} (root bypasses), and every NEW tenant must
+     * exist and be effectively active. Tenants already granted may be kept even if they are blocked now.
+     */
+    private TenantPlan planTenants(OlympusPrincipal caller, AppUser user, Tenant newHome, List<UUID> requested) {
+        Map<UUID, Tenant> current = new LinkedHashMap<>();
+        Tenant oldHome = user.getTenant();
+        if (oldHome != null) {
+            current.put(oldHome.getId(), oldHome);
+        }
+        user.getAuthorizedTenants().forEach(t -> current.putIfAbsent(t.getId(), t));
+        Map<UUID, Tenant> next = new LinkedHashMap<>(current);
+        if (oldHome != null && !oldHome.getId().equals(newHome.getId())) {
+            next.remove(oldHome.getId());
+        }
+        next.put(newHome.getId(), newHome);
+        if (requested != null) {
+            Set<UUID> wanted = new LinkedHashSet<>();
+            requested.stream().filter(Objects::nonNull).forEach(wanted::add);
+            wanted.add(newHome.getId());
+            if (!wanted.equals(next.keySet())) {
+                if (!mayMoveTenants(caller)) {
+                    throw ApiException.forbidden("Changing the tenants of a user requires " + MOVE_PERMISSION_VIEW
+                            + " and " + MOVE_PERMISSION_EDIT);
+                }
+                next = resolveWanted(wanted, current, newHome);
+            }
+        }
+        List<Tenant> added = next.values().stream().filter(t -> !current.containsKey(t.getId())).toList();
+        Set<UUID> kept = next.keySet();
+        List<Tenant> removed = current.values().stream().filter(t -> !kept.contains(t.getId())).toList();
+        return new TenantPlan(List.copyOf(next.values()), added, removed);
+    }
+
+    private Map<UUID, Tenant> resolveWanted(Set<UUID> wanted, Map<UUID, Tenant> current, Tenant newHome) {
+        List<UUID> missing = wanted.stream()
+                .filter(id -> !current.containsKey(id) && !id.equals(newHome.getId()))
+                .toList();
+        Map<UUID, Tenant> found = new HashMap<>();
+        if (!missing.isEmpty()) {
+            tenants.findAllById(missing).forEach(t -> found.put(t.getId(), t));
+            if (found.size() != missing.size()) {
+                throw ApiException.badRequest("Unknown tenant");
+            }
+            TenantHierarchy tree = tenantAccess.hierarchy();
+            for (Tenant tenant : found.values()) {
+                if (!tree.isEffectivelyActive(tenant.getId())) {
+                    throw ApiException.badRequest("Tenant is not active: " + tenant.getKey());
+                }
+            }
+        }
+        Map<UUID, Tenant> next = new LinkedHashMap<>();
+        for (UUID id : wanted) {
+            next.put(id, current.containsKey(id) ? current.get(id) : id.equals(newHome.getId()) ? newHome : found.get(id));
+        }
+        return next;
+    }
+
+    /**
+     * Stores the planned tenants. Removing a tenant revokes every session of the user (a home move already did), so no
+     * refresh token keeps acting in a tenant the user lost; already-issued access tokens expire on their own TTL and
+     * {@code GET /me} refuses them at once.
+     */
+    private void applyTenantPlan(OlympusPrincipal caller, AppUser user, TenantPlan plan, boolean moved) {
+        user.getAuthorizedTenants().clear();
+        user.getAuthorizedTenants().addAll(plan.next());
+        if (plan.added().isEmpty() && plan.removed().isEmpty()) {
+            return;
+        }
+        if (!moved && !plan.removed().isEmpty()) {
+            refreshTokens.revokeAllForUser(user.getId(), Instant.now());
+        }
+        audit.record(SERVICE, "User", user.getId(), "TENANT_ACCESS", "username=" + user.getUsername()
+                + ", added=" + keys(plan.added()) + ", removed=" + keys(plan.removed()) + ", by=" + caller.username());
+    }
+
+    private static String keys(Collection<Tenant> list) {
+        return list.stream().map(Tenant::getKey).sorted().toList().toString();
     }
 
     /**
@@ -196,18 +299,26 @@ public class UserService {
             throw ApiException.forbidden("Moving a user to another tenant requires " + MOVE_PERMISSION_VIEW + " and " + MOVE_PERMISSION_EDIT);
         }
         Tenant target = tenants.findById(requestedTenantId).orElseThrow(() -> ApiException.notFound("Tenant"));
-        if (target.getStatus() != RecordStatus.ACTIVE) {
+        if (!tenantAccess.hierarchy().isEffectivelyActive(target.getId())) {
             throw ApiException.badRequest("Tenant is not active");
         }
         return target;
     }
 
     /**
-     * Groups and direct permissions are platform-wide (not tenant-scoped) so they are kept. Every session of the
-     * user is revoked, so no refresh token keeps acting in the old tenant (access tokens expire on their own TTL).
+     * Groups and direct permissions are platform-wide (not tenant-scoped) so they are kept. The old home leaves the
+     * authorized tenants and the new one joins them. Every session of the user is revoked, so no refresh token keeps
+     * acting in the old tenant (access tokens expire on their own TTL).
      */
     private void moveToTenant(OlympusPrincipal caller, AppUser user, Tenant target) {
-        String from = user.getTenant() == null ? "?" : user.getTenant().getKey();
+        Tenant previous = user.getTenant();
+        String from = previous == null ? "?" : previous.getKey();
+        if (previous != null) {
+            user.getAuthorizedTenants().removeIf(t -> t.getId().equals(previous.getId()));
+        }
+        if (user.getAuthorizedTenants().stream().noneMatch(t -> t.getId().equals(target.getId()))) {
+            user.getAuthorizedTenants().add(target);
+        }
         user.setTenant(target);
         refreshTokens.revokeAllForUser(user.getId(), Instant.now());
         audit.record(SERVICE, "User", user.getId(), "MOVE_TENANT",

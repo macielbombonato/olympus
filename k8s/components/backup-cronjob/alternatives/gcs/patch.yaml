@@ -38,4 +38,4 @@
     name: gcs-key
     secret:
       secretName: olympus-backup-gcs
-      defaultMode: 256   # 0400 em octal
+      defaultMode: 288   # 0440 em octal (leitura para root e fsGroup 1000)

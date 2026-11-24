@@ -23,7 +23,11 @@
     "analyticsIdHelp": "ID de medição; o script de rastreamento só é carregado quando preenchido.",
     "showAds": "Exibir anúncios no painel",
     "adClient": "Cliente AdSense",
-    "adSlot": "Slot AdSense"
+    "adSlot": "Slot AdSense",
+    "parent": "Tenant Mestre (opcional)",
+    "parentHelp": "Quem tem acesso ao mestre também acessa este tenant. Bloquear o mestre bloqueia este tenant também.",
+    "parentNone": "Sem mestre",
+    "parentDefault": "O tenant padrão não pode ter um tenant mestre."
   },
   "tabs": {
     "general": "Geral",
@@ -44,7 +48,12 @@
     "currentHint": "Você está conectado a este tenant",
     "ownSmtp": "Servidor SMTP próprio",
     "analytics": "Google Analytics",
-    "ads": "Anúncios habilitados"
+    "ads": "Anúncios habilitados",
+    "master": "Mestre",
+    "blockedByMaster": "Bloqueado pelo mestre",
+    "blockedByMasterHint": "Bloqueado porque {{name}} está bloqueado. Desbloqueá-lo restaura este tenant.",
+    "hasChildren": "Mova ou exclua os tenants filhos antes",
+    "defaultTenant": "O tenant padrão não pode ser excluído"
   },
   "modal": {
     "newTitle": "Novo tenant",
@@ -57,7 +66,8 @@
     "confirmTitle": "Trocar de tenant?",
     "confirmMessage": "Você continuará trabalhando dentro de {{name}}. Menus e permissões serão recarregados.",
     "success": "Agora você está trabalhando em {{name}}",
-    "error": "Não foi possível trocar de tenant"
+    "error": "Não foi possível trocar de tenant",
+    "home": "principal"
   },
   "confirm": {
     "lockTitle": "Bloquear tenant?",
@@ -65,7 +75,9 @@
     "unlockTitle": "Desbloquear tenant?",
     "unlockMessage": "Os usuários de {{name}} poderão entrar novamente.",
     "deleteTitle": "Excluir tenant?",
-    "deleteMessage": "{{name}} e seus {{count}} usuário(s) serão excluídos permanentemente. Esta ação não pode ser desfeita."
+    "deleteMessage": "{{name}} e seus {{count}} usuário(s) serão excluídos permanentemente. Esta ação não pode ser desfeita.",
+    "lockChildren_one": "O tenant filho também será bloqueado.",
+    "lockChildren_other": "Os {{count}} tenants filhos (e seus descendentes) também serão bloqueados."
   },
   "toast": {
     "created": "Tenant {{name}} criado",

@@ -38,7 +38,7 @@ spec:
               containerPort: 8090
           env:
             - name: JAVA_TOOL_OPTIONS
-              value: "-XX:MaxRAMPercentage=75"
+              value: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
             - name: OLYMPUS_JWKS_URI
               value: http://auth-service:8081/.well-known/jwks.json
             - name: OLYMPUS_ISSUER

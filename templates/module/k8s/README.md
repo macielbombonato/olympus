@@ -26,7 +26,9 @@ kubectl -n olympus-dev rollout status deploy/example-module
 kubectl -n olympus-dev logs deploy/example-module | grep "Register in Olympus"
 ```
 
-> **Credenciais em ambientes compartilhados / produção:** `kustomization.yaml` traz literais de desenvolvimento apenas para testes locais. Antes de publicar em cluster compartilhado, troque `literals:` por `envs: [db-secrets.env]` (já listado no `.gitignore`) ou por um gerenciador de segredos externo (External Secrets / Sealed Secrets).
+> **Credenciais em ambientes compartilhados / produção:** `kustomization.yaml` traz literais de desenvolvimento apenas para testes locais. Antes de publicar em cluster compartilhado, copie `db-secrets.env.example` para `db-secrets.env` (`cp db-secrets.env.example db-secrets.env`, já listado no `.gitignore`), preencha uma senha forte e troque `literals:` por `envs: [db-secrets.env]` (ou use um gerenciador de segredos externo).
+>
+> **Mac Apple Silicon / GKE (`amd64`):** ao construir imagens localmente para nós `linux/amd64` do GKE, use `docker buildx build --platform linux/amd64 ... --push`. Guia completo passo a passo (Artifact Registry, Cloud SQL, namespace separado e troubleshooting): [`docs/deploy-modules-k8s.md`](https://github.com/macielbombonato/olympus/blob/main/docs/deploy-modules-k8s.md).
 
 ## Registro na UI administrativa do Olympus
 

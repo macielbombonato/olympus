@@ -28,5 +28,8 @@ public record UserResponse(
         Instant lastSignInAt,
         String lastSignInIp,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        /** Directly authorized tenants (home included), by name. Descendants of each one are inherited. */
+        List<UUID> tenantIds,
+        List<TenantRef> tenants) {
 }

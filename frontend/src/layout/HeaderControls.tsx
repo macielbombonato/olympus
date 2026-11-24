@@ -24,13 +24,11 @@ import {
 } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { authApi, tenantsApi } from '../api/auth';
+import { authApi } from '../api/auth';
 import { qk } from '../api/queryClient';
-import { P } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import { getPalette } from '../branding/palettes';
 import { UserAvatar } from '../components/UserAvatar';
-import { activeTenants } from '../features/tenants/activeTenants';
 import { useSwitchTenant } from '../features/tenants/useSwitchTenant';
 import { LANGUAGES, changeLanguage, currentLanguage } from '../i18n';
 
@@ -100,32 +98,35 @@ export function LanguageSwitcher() {
   );
 }
 
+/**
+ * Header tenant badge. The list comes from GET /auth/me/tenants: the backend already applies the access rule
+ * (authorized + inherited from masters, effectively active; everything for root/TENANT_MANAGER) and the tree order.
+ */
 export function TenantSwitcher() {
   const { t } = useTranslation(['tenants', 'common']);
-  const { me, hasPermission } = useAuth();
-  const canSwitch = hasPermission(P.TENANT_MANAGER);
+  const { me } = useAuth();
   const switchTenant = useSwitchTenant();
   const { data: tenants } = useQuery({
-    queryKey: qk.tenantsAll,
-    queryFn: tenantsApi.all,
-    enabled: canSwitch && hasPermission(P.TENANT_LIST),
-    select: activeTenants,
+    queryKey: qk.myTenants,
+    queryFn: authApi.myTenants,
+    enabled: !!me,
   });
   if (!me) return null;
+  const canSwitch = !!tenants && tenants.some((tn) => tn.id !== me.tenant.id);
 
   const badge = (
     <Badge
       size="lg"
       variant="light"
       leftSection={<IconBuildingSkyscraper size={14} />}
-      rightSection={canSwitch && tenants ? <IconChevronDown size={12} /> : null}
-      style={{ textTransform: 'none', cursor: canSwitch && tenants ? 'pointer' : 'default' }}
+      rightSection={canSwitch ? <IconChevronDown size={12} /> : null}
+      style={{ textTransform: 'none', cursor: canSwitch ? 'pointer' : 'default' }}
     >
       {me.tenant.name}
     </Badge>
   );
 
-  if (!canSwitch || !tenants) {
+  if (!canSwitch) {
     return (
       <Tooltip label={t('tenants:switch.current', { key: me.tenant.key })}>
         <span>{badge}</span>
@@ -134,7 +135,7 @@ export function TenantSwitcher() {
   }
 
   return (
-    <Menu position="bottom-end" withinPortal shadow="md" width={260}>
+    <Menu position="bottom-end" withinPortal shadow="md" width={280}>
       <Menu.Target>
         <UnstyledButton aria-label={t('tenants:switch.label')}>{badge}</UnstyledButton>
       </Menu.Target>
@@ -143,12 +144,20 @@ export function TenantSwitcher() {
         {tenants.map((tn) => (
           <Menu.Item
             key={tn.id}
-            disabled={tn.status === 'LOCKED' || switchTenant.isPending}
+            disabled={switchTenant.isPending}
+            style={{ paddingInlineStart: `calc(var(--mantine-spacing-sm) + ${tn.depth * 16}px)` }}
             leftSection={<Avatar size={22} color={getPalette(tn.paletteId).light.primary} radius="sm">{tn.key.slice(0, 2).toUpperCase()}</Avatar>}
             rightSection={tn.id === me.tenant.id ? <IconCheck size={14} /> : null}
             onClick={() => tn.id !== me.tenant.id && switchTenant.mutate(tn.id)}
           >
-            <Text size="sm">{tn.name}</Text>
+            <Group gap={6} wrap="nowrap">
+              <Text size="sm">{tn.name}</Text>
+              {tn.home && (
+                <Badge size="xs" variant="light" color="gray">
+                  {t('tenants:switch.home')}
+                </Badge>
+              )}
+            </Group>
             <Text size="xs" c="dimmed">
               {tn.key}
             </Text>

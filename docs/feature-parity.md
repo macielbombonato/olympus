@@ -44,7 +44,8 @@ Legenda: ✅ migrado · ➕ migrado e evoluído · 🔁 substituído por equival
 | Apolo | Olympus | Status |
 | --- | --- | --- |
 | CRUD de tenants (`url`, `name`, `theme`, `status`) | `/api/auth/tenants` (`key`, `name`, `appName`, `paletteId`, `iconId`, `status`), lock/unlock | ✅ |
-| Troca de tenant (`changeTenant`) | `POST /auth/switch-tenant` (`TENANT_MANAGER`) e movimentação de tenant para usuários (`MOVE_TENANT`) | ➕ |
+| Troca de tenant (`changeTenant`) | `POST /auth/switch-tenant` para qualquer tenant acessível (autorizados em `user_tenant` ∪ descendentes, efetivamente ativos; todos para root/`TENANT_MANAGER`; `403` fora disso) e movimentação de tenant principal (`TENANT_LIST` + `TENANT_EDIT`) | ➕ |
+| — | Hierarquia mestre → filhos (`parent_tenant_id`): acesso ao mestre herda os filhos; mestre bloqueado bloqueia os filhos (status efetivo, sem alterar o status próprio) | ➕ |
 | Rotas com prefixo de tenant na URL | Tenant carregado no JWT (`tenant`/`tid`) | 🔁 |
 | Tema por tenant | Branding por tenant (`appName`, 8 paletas claro/escuro, 24 ícones, favicon dinâmico e endpoint público pré-login) | ➕ |
 | SMTP por tenant | Mesmos campos com senha criptografada via AES-256-GCM (`OLYMPUS_ENCRYPTION_KEY`) | ✅ |

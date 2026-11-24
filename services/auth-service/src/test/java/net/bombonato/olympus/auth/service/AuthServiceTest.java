@@ -11,6 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +35,7 @@ import net.bombonato.olympus.auth.security.JwtService;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
 import net.bombonato.olympus.auth.security.SigningKeyProvider;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.config.OlympusProperties;
 import net.bombonato.olympus.common.web.ApiException;
@@ -51,6 +54,7 @@ class AuthServiceTest {
     private final AuthProperties props = new AuthProperties();
     private final Tenant tenant = new Tenant();
     private final AppUser user = new AppUser();
+    private final List<Tenant> known = new ArrayList<>();
     private AuthService service;
 
     @BeforeEach
@@ -83,8 +87,13 @@ class AuthServiceTest {
                 .thenReturn(new IssuedRefresh(UUID.randomUUID(), "refresh-raw", UUID.randomUUID(), user.getId(), tenant.getId(),
                         Instant.now().plusSeconds(60)));
 
-        service = new AuthService(users, tenants, resets, encoder, new PermissionResolver(), jwt, keys, refreshTokens,
-                props, new OlympusProperties(), audit, mail);
+        known.add(tenant);
+        when(tenants.findAll()).thenAnswer(invocation -> List.copyOf(known));
+        when(tenants.findByKey(anyString())).thenAnswer(invocation -> known.stream()
+                .filter(t -> t.getKey().equals(invocation.getArgument(0))).findFirst());
+        PermissionResolver resolver = new PermissionResolver();
+        service = new AuthService(users, tenants, resets, encoder, resolver, jwt, keys, refreshTokens,
+                props, new OlympusProperties(), audit, mail, new TenantAccessService(tenants, resolver));
     }
 
     @Test
@@ -113,6 +122,31 @@ class AuthServiceTest {
         verify(audit, org.mockito.Mockito.atLeastOnce()).record(eq("auth-service"), eq("User"), eq(user.getId()), eq("LOGIN"),
                 org.mockito.ArgumentMatchers.contains("10.0.0.9"));
         verify(mail, org.mockito.Mockito.atLeastOnce()).sendSignIn(tenant, user, "10.0.0.9");
+    }
+
+    @Test
+    void loginWithATenantKeyEntersAnyAccessibleTenant() {
+        when(users.findByUsername("alice")).thenReturn(Optional.of(user));
+        Tenant acme = new Tenant();
+        acme.setId(UUID.randomUUID());
+        acme.setKey("acme");
+        acme.setName("Acme");
+        acme.setStatus(RecordStatus.ACTIVE);
+        Tenant branch = new Tenant();
+        branch.setId(UUID.randomUUID());
+        branch.setKey("acme-br");
+        branch.setName("Acme BR");
+        branch.setStatus(RecordStatus.ACTIVE);
+        branch.setParentTenantId(acme.getId());
+        known.addAll(List.of(acme, branch));
+
+        assertThat(message("alice", "secret", "acme-br")).isEqualTo("Invalid credentials");
+        user.getAuthorizedTenants().add(acme);
+        assertThat(service.login("alice", "secret", " ACME-BR ", "127.0.0.1", "junit").user().tenant().key())
+                .isEqualTo("acme-br");
+        acme.setStatus(RecordStatus.LOCKED);
+        assertThat(message("alice", "secret", "acme-br")).isEqualTo("Invalid credentials");
+        assertThat(service.login("alice", "secret", null, "127.0.0.1", "junit").user().tenant().key()).isEqualTo("default");
     }
 
     @Test
@@ -145,6 +179,7 @@ class AuthServiceTest {
         acme.setKey("acme");
         acme.setName("Acme");
         acme.setStatus(RecordStatus.ACTIVE);
+        known.add(acme);
         user.setTenant(acme);
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
         var principal = new net.bombonato.olympus.common.security.OlympusPrincipal(user.getId(), "alice", "Alice",
@@ -170,6 +205,7 @@ class AuthServiceTest {
         acme.setKey("acme");
         acme.setName("Acme");
         acme.setStatus(RecordStatus.ACTIVE);
+        known.add(acme);
         user.setUsername("rootuser");
         user.setSystemUser(true);
         user.setTenant(acme);

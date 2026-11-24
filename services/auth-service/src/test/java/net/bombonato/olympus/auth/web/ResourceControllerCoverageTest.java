@@ -149,12 +149,13 @@ class ResourceControllerCoverageTest {
 
     private static UserResponse user(UUID id) {
         return new UserResponse(id, "ada", "Ada", "ada@example.com", null, "en", "ACTIVE", false, false, id, "default",
-                "Default", List.of(), List.of(), List.of(), List.of(), null, 0, null, null, null, null, null, null);
+                "Default", List.of(), List.of(), List.of(), List.of(), null, 0, null, null, null, null, null, null, List.of(),
+                List.of());
     }
 
     private static TenantResponse tenant(UUID id) {
         return new TenantResponse(id, "acme", "Acme", "Acme", "forest", "leaf", "ACTIVE", false, null, null, null, false,
-                false, null, null, null, null, false, true, 1, null, null);
+                false, null, null, null, null, false, true, 1, null, null, "ACTIVE", null, null, null, 0, 0, false);
     }
 
     private static String userJson() {

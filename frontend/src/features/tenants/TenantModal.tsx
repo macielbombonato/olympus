@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Button,
   Group,
@@ -6,6 +6,7 @@ import {
   NumberInput,
   PasswordInput,
   SegmentedControl,
+  Select,
   SimpleGrid,
   Stack,
   Switch,
@@ -14,11 +15,12 @@ import {
   TextInput,
 } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
+import { useQuery } from '@tanstack/react-query';
 import { IconAd2, IconMail, IconPalette, IconSettings } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { tenantsApi } from '../../api/auth';
 import { getFieldErrors } from '../../api/errors';
-import { queryClient } from '../../api/queryClient';
+import { qk, queryClient } from '../../api/queryClient';
 import type { Status, Tenant, TenantRequest } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
 import { IconPicker } from '../../branding/IconPicker';
@@ -26,6 +28,7 @@ import { DEFAULT_ICON_ID, isAppIconId } from '../../branding/icons';
 import { PalettePicker } from '../../branding/PalettePicker';
 import { DEFAULT_APP_NAME, DEFAULT_PALETTE_ID, MAX_APP_NAME_LENGTH } from '../../branding/palettes';
 import { notifyError, notifySuccess } from '../../lib/notify';
+import { subtreeIds, tenantOptions } from './tenantTree';
 
 type FormValues = Omit<TenantRequest, 'smtpPort'> & { smtpPort: number | string };
 
@@ -43,6 +46,18 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
   const { me, reloadMe } = useAuth();
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<string | null>('general');
+  const isDefault = tenant?.defaultTenant ?? false;
+  const tenantsQuery = useQuery({ queryKey: qk.tenantsAll, queryFn: tenantsApi.all, enabled: !isDefault });
+  // UX only: the backend rejects unknown masters and cycles on its own.
+  const parentOptions = useMemo(() => {
+    const all = tenantsQuery.data ?? [];
+    const exclude = tenant ? subtreeIds(all, tenant.id) : new Set<string>();
+    const options = tenantOptions(all, exclude);
+    if (tenant?.parentTenantId && !options.some((o) => o.value === tenant.parentTenantId)) {
+      options.unshift({ value: tenant.parentTenantId, label: tenant.parentTenantName ?? tenant.parentTenantId });
+    }
+    return options;
+  }, [tenantsQuery.data, tenant]);
 
   const form = useForm<FormValues>({
     initialValues: {
@@ -64,6 +79,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
       smtpUsername: tenant?.smtpUsername ?? '',
       smtpPassword: '',
       smtpTls: tenant?.smtpTls ?? true,
+      parentTenantId: tenant?.parentTenantId ?? null,
     },
     validate: {
       key: (v) => (/^[a-z0-9][a-z0-9-]{1,62}$/.test(v) ? null : t('tenants:validation.key')),
@@ -96,6 +112,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
         smtpHost: blankToNull(values.smtpHost),
         smtpUsername: blankToNull(values.smtpUsername),
         smtpPort: values.smtpPort === '' ? null : Number(values.smtpPort),
+        parentTenantId: values.parentTenantId || null,
         // write-only: omit when blank so the stored password is kept
         smtpPassword: values.smtpPassword ? values.smtpPassword : undefined,
       };
@@ -114,7 +131,7 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
     },
     (errors) => {
       const first = Object.keys(errors)[0];
-      if (['key', 'name'].includes(first)) setTab('general');
+      if (['key', 'name', 'parentTenantId'].includes(first)) setTab('general');
       else if (['appName', 'paletteId', 'iconId'].includes(first)) setTab('branding');
       else if (first?.startsWith('smtp') || first === 'emailFrom') setTab('email');
       else if (first) setTab('ads');
@@ -155,6 +172,17 @@ function TenantForm({ tenant, onClose }: { tenant: Tenant | null; onClose: () =>
               />
               <TextInput label={t('tenants:fields.name')} required {...form.getInputProps('name')} />
             </SimpleGrid>
+            <Select
+              label={t('tenants:fields.parent')}
+              description={isDefault ? t('tenants:fields.parentDefault') : t('tenants:fields.parentHelp')}
+              placeholder={t('tenants:fields.parentNone')}
+              searchable
+              clearable
+              nothingFoundMessage={t('common:table.noResults')}
+              disabled={isDefault || tenantsQuery.isLoading}
+              data={parentOptions}
+              {...form.getInputProps('parentTenantId')}
+            />
             <div>
               <Text size="sm" fw={500} mb={6}>
                 {t('tenants:fields.status')}

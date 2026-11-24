@@ -40,7 +40,13 @@
     "tenantMoveSelfHint": "Esta é a sua própria conta: ao salvar, sua sessão é renovada no novo tenant.",
     "tenantReadOnlyHint": "Somente quem pode ver e editar tenants pode mover um usuário para outro tenant.",
     "tenantMoved": "{{name}} foi movido para {{tenant}}",
-    "tenantSessionError": "O usuário foi movido, mas não foi possível renovar sua sessão. Entre novamente."
+    "tenantSessionError": "O usuário foi movido, mas não foi possível renovar sua sessão. Entre novamente.",
+    "tenantHome": "Tenant principal",
+    "tenantHomeNew": "Novos usuários pertencem ao tenant em que você está trabalhando: {{name}}.",
+    "tenantsAuthorized": "Tenants autorizados adicionais",
+    "tenantsAuthorizedHint": "O tenant principal é sempre autorizado. O acesso a um tenant mestre inclui seus tenants filhos. Remover um tenant encerra todas as sessões do usuário.",
+    "tenantsPlaceholder": "Selecione tenants",
+    "tenantsList": "Tenants autorizados"
   },
   "view": {
     "root": "Root",

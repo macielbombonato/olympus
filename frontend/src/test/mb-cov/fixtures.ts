@@ -8,6 +8,7 @@ export function jwtPart(value: unknown): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 import type {
+  AccessibleTenant,
   AuditEvent,
   CustomField,
   Group,
@@ -85,6 +86,8 @@ export function makeUser(partial: Partial<User> = {}): User {
     lastSignInIp: '10.1.1.2',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-06-01T00:00:00.000Z',
+    tenantIds: ['ten-1'],
+    tenants: [{ id: 'ten-1', key: 'acme', name: 'Acme' }],
     ...partial,
   };
 }
@@ -129,6 +132,29 @@ export function makeTenant(partial: Partial<Tenant> = {}): Tenant {
     userCount: 3,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-06-01T00:00:00.000Z',
+    effectiveStatus: partial.status ?? 'ACTIVE',
+    parentTenantId: null,
+    parentTenantName: null,
+    blockedByTenantName: null,
+    depth: 0,
+    childCount: 0,
+    defaultTenant: false,
+    ...partial,
+  };
+}
+
+export function makeAccessibleTenant(partial: Partial<AccessibleTenant> = {}): AccessibleTenant {
+  return {
+    id: 'ten-1',
+    key: 'acme',
+    name: 'Acme',
+    appName: 'Acme App',
+    paletteId: 'forest',
+    iconId: 'leaf',
+    parentTenantId: null,
+    depth: 0,
+    home: false,
+    current: false,
     ...partial,
   };
 }

@@ -3,6 +3,7 @@ package net.bombonato.olympus.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -13,6 +14,7 @@ import net.bombonato.olympus.auth.domain.PermissionGroup;
 import net.bombonato.olympus.auth.domain.RecordStatus;
 import net.bombonato.olympus.auth.domain.Tenant;
 import net.bombonato.olympus.auth.security.EffectivePermissions;
+import net.bombonato.olympus.auth.tenancy.TenantHierarchy;
 
 class ViewsCoverageTest {
 
@@ -28,7 +30,7 @@ class ViewsCoverageTest {
         tenant.setStatus(null);
         tenant.setSmtpPasswordEnc("  ");
 
-        var response = Views.tenant(tenant, 3);
+        var response = Views.tenant(tenant, 3, TenantHierarchy.of(List.of(tenant)), false);
         assertThat(response.status()).isEqualTo("ACTIVE");
         assertThat(response.iconId()).isEqualTo("olympus");
         assertThat(response.smtpPasswordSet()).isFalse();
@@ -36,9 +38,9 @@ class ViewsCoverageTest {
         tenant.setSmtpPasswordEnc("cipher");
         tenant.setStatus(RecordStatus.LOCKED);
         tenant.setIconId("leaf");
-        assertThat(Views.tenant(tenant, 0).smtpPasswordSet()).isTrue();
-        assertThat(Views.tenant(tenant, 0).status()).isEqualTo("LOCKED");
-        assertThat(Views.tenant(tenant, 0).iconId()).isEqualTo("leaf");
+        assertThat(Views.tenant(tenant, 0, TenantHierarchy.of(List.of(tenant)), true).smtpPasswordSet()).isTrue();
+        assertThat(Views.tenant(tenant, 0, TenantHierarchy.of(List.of(tenant)), true).status()).isEqualTo("LOCKED");
+        assertThat(Views.tenant(tenant, 0, TenantHierarchy.of(List.of(tenant)), true).iconId()).isEqualTo("leaf");
         assertThat(Views.publicTenant(tenant).iconId()).isEqualTo("leaf");
         assertThat(Views.tenant(tenant).iconId()).isEqualTo("leaf");
         assertThat(Views.tenant(tenant).showAds()).isFalse();

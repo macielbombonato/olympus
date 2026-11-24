@@ -92,7 +92,7 @@ quality/sonarqube/analyze.sh
 | `src/main/resources/static/ui/` | Interface web servida no `<iframe>` do Olympus via `/api/modules/example/ui/index.html` |
 | `quality/` | Gates JaCoCo/Checkstyle, segurança build-time/runtime e SonarQube opcional |
 | `scripts/` | `verify.sh`, `security-check.sh`, `lint-shell.sh` |
-| `k8s/` | Manifestos Kubernetes (StatefulSet Postgres + NetworkPolicy + Deployment) |
+| `k8s/` | Manifestos Kubernetes (StatefulSet Postgres + NetworkPolicy + Deployment). Guia GKE: [`docs/deploy-modules-k8s.md`](https://github.com/macielbombonato/olympus/blob/main/docs/deploy-modules-k8s.md). Em VM com Docker Compose (sem Kubernetes): [`docs/deploy-gcp-docker.md`](https://github.com/macielbombonato/olympus/blob/main/docs/deploy-gcp-docker.md) |
 | `.github/workflows/module-ci.yml` | Pipeline CI completo (`fast`, `heavy`, `sonar`) |
 
 Para desenvolvimento direto na porta do host (apenas debug local):

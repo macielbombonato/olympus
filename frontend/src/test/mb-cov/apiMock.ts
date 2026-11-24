@@ -22,6 +22,7 @@ export const authApi = {
   reissueSession: vi.fn(),
   publicBranding: vi.fn(),
   me: vi.fn(),
+  myTenants: vi.fn(),
   updateMe: vi.fn(),
   changeMyPassword: vi.fn(),
 };

@@ -106,7 +106,7 @@ RENAME='
 '
 find "$DEST" -type f \( -name '*.java' -o -name '*.yml' -o -name '*.yaml' -o -name '*.xml' -o -name '*.js' \
     -o -name '*.html' -o -name '*.md' -o -name 'Dockerfile' -o -name '.dockerignore' -o -name '.gitignore' \
-    -o -name '*.properties' -o -name '.env.example' -o -name '*.sh' -o -name '*.toml' \) |
+    -o -name '*.properties' -o -name '*.env.example' -o -name '*.sh' -o -name '*.toml' \) |
   while IFS= read -r f; do
     perl -pi -e "$RENAME" "$f"
   done

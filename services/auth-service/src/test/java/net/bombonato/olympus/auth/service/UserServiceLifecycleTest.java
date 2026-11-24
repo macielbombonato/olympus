@@ -42,6 +42,7 @@ import net.bombonato.olympus.auth.repo.UserRepository;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.PrivilegeGuard;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.web.ApiException;
 
@@ -64,11 +65,12 @@ class UserServiceLifecycleTest {
         root.setSystemUser(true);
         when(encoder.encode(anyString())).thenAnswer(inv -> "enc:" + inv.getArgument(0));
         when(tenants.findById(home.getId())).thenReturn(Optional.of(home));
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home, acme));
         when(tenants.findById(acme.getId())).thenReturn(Optional.of(acme));
         when(users.findById(bob.getId())).thenReturn(Optional.of(bob));
         when(users.findById(root.getId())).thenReturn(Optional.of(root));
         service = new UserService(users, tenants, groups, encoder, new PermissionResolver(), new PrivilegeGuard(),
-                refreshTokens, audit);
+                refreshTokens, audit, new TenantAccessService(tenants, new PermissionResolver()));
     }
 
     @AfterEach
@@ -78,7 +80,7 @@ class UserServiceLifecycleTest {
 
     private static CreateUserRequest create(String username, String email, List<UUID> groupIds, List<String> perms,
             UUID tenantId) {
-        return new CreateUserRequest(username, " Carol ", email, " ", "password1", null, groupIds, perms, tenantId);
+        return new CreateUserRequest(username, " Carol ", email, " ", "password1", null, groupIds, perms, tenantId, null);
     }
 
     private static HttpStatus status(Throwable t) {
@@ -173,7 +175,7 @@ class UserServiceLifecycleTest {
         assertThatThrownBy(() -> service.create(create("carol", " ", null, null, null))).hasMessageContaining("required");
         assertThatThrownBy(() -> service.create(create("RootUser", "c@x.io", null, null, null))).hasMessageContaining("reserved");
         assertThatThrownBy(() -> service.create(new CreateUserRequest("carol", "C", "c@x.io", null, "short", null, null,
-                null, null))).hasMessageContaining("8 characters");
+                null, null, null))).hasMessageContaining("8 characters");
         assertThatThrownBy(() -> service.create(create("taken", "c@x.io", null, null, null))).hasMessageContaining("Username");
         assertThatThrownBy(() -> service.create(create("carol", "taken@x.io", null, null, null))).hasMessageContaining("Email");
         assertThatThrownBy(() -> service.create(create("carol", "c@x.io", List.of(ghost), null, null)))
@@ -183,12 +185,12 @@ class UserServiceLifecycleTest {
         assertThatThrownBy(() -> service.create(create("carol", "c@x.io", null, List.of("TENANT_EDIT"), null)))
                 .hasMessageContaining("TENANT_EDIT");
         assertThatThrownBy(() -> service.create(new CreateUserRequest("carol", "C", "c@x.io", null, "password1",
-                "x".repeat(17), null, null, null))).hasMessageContaining("Locale");
+                "x".repeat(17), null, null, null, null))).hasMessageContaining("Locale");
         verify(users, never()).save(any());
     }
 
     private UpdateUserRequest update(AppUser target, List<UUID> groupIds, List<String> perms) {
-        return new UpdateUserRequest(" New Name ", target.getEmail(), " 555 ", "pt-BR", groupIds, perms, null, null);
+        return new UpdateUserRequest(" New Name ", target.getEmail(), " 555 ", "pt-BR", groupIds, perms, null, null, null);
     }
 
     @Test
@@ -219,10 +221,10 @@ class UserServiceLifecycleTest {
     void updateValidatesEmail() {
         signIn(UUID.randomUUID(), home, true);
         assertThatThrownBy(() -> service.update(bob.getId(), new UpdateUserRequest("B", " ", null, null, List.of(),
-                List.of(), null, null))).hasMessageContaining("Email is required");
+                List.of(), null, null, null))).hasMessageContaining("Email is required");
         when(users.existsByEmailAndIdNot("dup@x.io", bob.getId())).thenReturn(true);
         assertThatThrownBy(() -> service.update(bob.getId(), new UpdateUserRequest("B", "dup@x.io", null, null,
-                List.of(), List.of(), null, null))).hasMessageContaining("Email already exists");
+                List.of(), List.of(), null, null, null))).hasMessageContaining("Email already exists");
     }
 
     @Test

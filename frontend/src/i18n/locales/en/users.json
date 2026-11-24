@@ -40,7 +40,13 @@
     "tenantMoveSelfHint": "This is your own account: after saving, your session is renewed in the new tenant.",
     "tenantReadOnlyHint": "Only people who can view and edit tenants can move a user to another tenant.",
     "tenantMoved": "{{name}} was moved to {{tenant}}",
-    "tenantSessionError": "The user was moved, but your session could not be renewed. Please sign in again."
+    "tenantSessionError": "The user was moved, but your session could not be renewed. Please sign in again.",
+    "tenantHome": "Home tenant",
+    "tenantHomeNew": "New users belong to the tenant you are working in: {{name}}.",
+    "tenantsAuthorized": "Additional authorized tenants",
+    "tenantsAuthorizedHint": "The home tenant is always authorized. Access to a master tenant includes its child tenants. Removing a tenant ends all of the user's sessions.",
+    "tenantsPlaceholder": "Pick tenants",
+    "tenantsList": "Authorized tenants"
   },
   "view": {
     "root": "Root",

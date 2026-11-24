@@ -6,6 +6,7 @@ import {
   IconArrowsExchange,
   IconBuildingSkyscraper,
   IconChartBar,
+  IconCornerDownRight,
   IconDots,
   IconLock,
   IconLockOpen,
@@ -77,7 +78,8 @@ export function TenantsPage() {
       render: (tn) => {
         const Mark = getAppIcon(tn.iconId).Icon;
         return (
-          <Group gap="sm" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap" style={{ paddingInlineStart: (tn.depth ?? 0) * 24 }}>
+            {tn.depth > 0 && <IconCornerDownRight size={16} color="var(--mantine-color-dimmed)" aria-hidden />}
             <Avatar color={getPalette(tn.paletteId).light.primary} radius="md" variant="filled" aria-hidden>
               <Mark size={18} />
             </Avatar>
@@ -99,6 +101,16 @@ export function TenantsPage() {
           </Group>
         );
       },
+    },
+    {
+      key: 'master',
+      header: t('tenants:list.master'),
+      visibleFrom: 'sm',
+      render: (tn) => (
+        <Text size="sm" c={tn.parentTenantName ? undefined : 'dimmed'}>
+          {tn.parentTenantName ?? '—'}
+        </Text>
+      ),
     },
     { key: 'users', header: t('tenants:fields.users'), sortValue: (tn) => tn.userCount, render: (tn) => <Badge variant="light" color="gray">{tn.userCount}</Badge> },
     {
@@ -130,7 +142,21 @@ export function TenantsPage() {
         </Group>
       ),
     },
-    { key: 'status', header: t('tenants:fields.status'), sortValue: (tn) => tn.status, render: (tn) => <StatusBadge status={tn.status} /> },
+    {
+      key: 'status',
+      header: t('tenants:fields.status'),
+      sortValue: (tn) => tn.effectiveStatus ?? tn.status,
+      render: (tn) =>
+        tn.status === 'ACTIVE' && tn.effectiveStatus === 'LOCKED' ? (
+          <Tooltip label={t('tenants:list.blockedByMasterHint', { name: tn.blockedByTenantName ?? '' })}>
+            <Badge color="orange" variant="light" leftSection={<IconLock size={12} />}>
+              {t('tenants:list.blockedByMaster')}
+            </Badge>
+          </Tooltip>
+        ) : (
+          <StatusBadge status={tn.status} />
+        ),
+    },
     {
       key: 'actions',
       header: <VisuallyHidden>{t('common:actions.label')}</VisuallyHidden>,
@@ -138,6 +164,11 @@ export function TenantsPage() {
       width: 60,
       render: (tn) => {
         const isCurrent = tn.id === me?.tenant.id;
+        const deleteBlocker = tn.defaultTenant
+          ? t('tenants:list.defaultTenant')
+          : tn.childCount > 0
+            ? t('tenants:list.hasChildren')
+            : null;
         return (
           <Menu position="bottom-end" withinPortal shadow="md">
             <Menu.Target>
@@ -154,7 +185,7 @@ export function TenantsPage() {
               {canSwitch && (
                 <Menu.Item
                   leftSection={<IconArrowsExchange size={16} />}
-                  disabled={isCurrent || tn.status === 'LOCKED'}
+                  disabled={isCurrent || (tn.effectiveStatus ?? tn.status) === 'LOCKED'}
                   onClick={() =>
                     confirmAction({
                       title: t('tenants:switch.confirmTitle'),
@@ -177,7 +208,12 @@ export function TenantsPage() {
                       message:
                         tn.status === 'LOCKED'
                           ? t('tenants:confirm.unlockMessage', { name: tn.name })
-                          : t('tenants:confirm.lockMessage', { name: tn.name }),
+                          : [
+                              t('tenants:confirm.lockMessage', { name: tn.name }),
+                              tn.childCount > 0 ? t('tenants:confirm.lockChildren', { count: tn.childCount }) : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' '),
                       confirmLabel: tn.status === 'LOCKED' ? t('common:actions.unlock') : t('common:actions.lock'),
                       danger: tn.status !== 'LOCKED',
                       onConfirm: () => lock.mutateAsync(tn),
@@ -193,7 +229,7 @@ export function TenantsPage() {
                   <Menu.Item
                     color="red"
                     leftSection={<IconTrash size={16} />}
-                    disabled={isCurrent}
+                    disabled={isCurrent || !!deleteBlocker}
                     onClick={() =>
                       confirmAction({
                         title: t('tenants:confirm.deleteTitle'),
@@ -208,6 +244,7 @@ export function TenantsPage() {
                   </Menu.Item>
                 </>
               )}
+              {canRemove && !isCurrent && deleteBlocker && <Menu.Label>{deleteBlocker}</Menu.Label>}
               {isCurrent && <Menu.Label>{t('tenants:list.currentHint')}</Menu.Label>}
             </Menu.Dropdown>
           </Menu>

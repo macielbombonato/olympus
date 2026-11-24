@@ -35,6 +35,7 @@ import net.bombonato.olympus.auth.repo.UserRepository;
 import net.bombonato.olympus.auth.security.PermissionResolver;
 import net.bombonato.olympus.auth.security.PrivilegeGuard;
 import net.bombonato.olympus.auth.security.RefreshTokenService;
+import net.bombonato.olympus.auth.tenancy.TenantAccessService;
 import net.bombonato.olympus.common.audit.AuditPublisher;
 import net.bombonato.olympus.common.security.OlympusPrincipal;
 import net.bombonato.olympus.common.web.ApiException;
@@ -54,11 +55,12 @@ class UserServiceTenantMoveTest {
     @BeforeEach
     void setUp() {
         when(tenants.findById(home.getId())).thenReturn(Optional.of(home));
+        when(tenants.findAll()).thenAnswer(inv -> List.of(home, acme));
         when(tenants.findById(acme.getId())).thenReturn(Optional.of(acme));
         when(users.findById(alice.getId())).thenReturn(Optional.of(alice));
         when(users.existsByEmailAndIdNot(anyString(), any())).thenReturn(false);
         service = new UserService(users, tenants, groups, mock(PasswordEncoder.class), new PermissionResolver(),
-                new PrivilegeGuard(), refreshTokens, audit);
+                new PrivilegeGuard(), refreshTokens, audit, new TenantAccessService(tenants, new PermissionResolver()));
     }
 
     @AfterEach
@@ -93,7 +95,7 @@ class UserServiceTenantMoveTest {
     }
 
     private UpdateUserRequest request(AppUser target, UUID tenantId) {
-        return new UpdateUserRequest(target.getName(), target.getEmail(), null, "en", List.of(), List.of(), null, tenantId);
+        return new UpdateUserRequest(target.getName(), target.getEmail(), null, "en", List.of(), List.of(), null, tenantId, null);
     }
 
     @Test
@@ -108,7 +110,7 @@ class UserServiceTenantMoveTest {
         caller(UUID.randomUUID(), false, "USER_VIEW_ALL_DATA", "USER_EDIT", "USER_LIST", "TENANT_LIST", "TENANT_EDIT");
 
         var response = service.update(alice.getId(), new UpdateUserRequest(alice.getName(), alice.getEmail(), null, "en",
-                List.of(group.getId()), List.of("USER_LIST"), null, acme.getId()));
+                List.of(group.getId()), List.of("USER_LIST"), null, acme.getId(), null));
 
         assertThat(alice.getTenant()).isSameAs(acme);
         assertThat(response.tenantKey()).isEqualTo("acme");
@@ -262,7 +264,7 @@ class UserServiceTenantMoveTest {
     private UpdateUserRequest moveRequest(AppUser target, UUID tenantId) {
         List<UUID> groupIds = target.getGroups().stream().map(PermissionGroup::getId).toList();
         return new UpdateUserRequest(target.getName(), target.getEmail(), null, "en", groupIds,
-                List.copyOf(target.getPermissions()), null, tenantId);
+                List.copyOf(target.getPermissions()), null, tenantId, null);
     }
 
     private void assertForbidden(UpdateUserRequest request) {

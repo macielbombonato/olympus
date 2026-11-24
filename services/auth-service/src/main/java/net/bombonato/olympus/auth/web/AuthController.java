@@ -76,8 +76,9 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Authenticated: the service only accepts tenants the caller may enter (403 otherwise). */
     @PostMapping("/switch-tenant")
-    @PreAuthorize("@perm.has('TENANT_MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public TokenResponse switchTenant(@Valid @RequestBody SwitchTenantRequest request, HttpServletRequest http) {
         return auth.switchTenant(request.tenantId(), ClientAddress.ip(http), ClientAddress.userAgent(http));
     }

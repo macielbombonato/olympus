@@ -23,10 +23,12 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.gcp.example
 *.pem
 *.key
 k8s/overlays/*/secrets.env
 !k8s/overlays/*/secrets.env.example
+templates/module/k8s/db-secrets.env
 
 # Temp / scratch (original repo clone, local caches)
 .tmp/

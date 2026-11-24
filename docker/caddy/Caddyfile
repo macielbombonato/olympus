@@ -1,0 +1,15 @@
+# Proxy HTTPS do deploy em VM (docker-compose.gcp.yml; guia: docs/deploy-gcp-docker.md).
+# SITE_ADDRESS vem do .env:
+#   olympus.exemplo.com         -> HTTPS automático (Let's Encrypt; DNS precisa apontar para o IP da VM)
+#   34-95-1-2.sslip.io          -> idem, sem domínio próprio (sslip.io resolve para o IP embutido no nome)
+#   :80                         -> só HTTP, sem TLS (não recomendado: senhas trafegam em texto claro)
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Todo o tráfego vai para o nginx do frontend (que serve a SPA e faz proxy de /api/ para o gateway).
+	# flush_interval -1 = sem buffering: downloads/uploads de backup (até 2 GB) fluem em streaming.
+	# O Caddy não impõe limite de corpo nem timeout de leitura; os limites reais estão no nginx do frontend.
+	reverse_proxy frontend:8080 {
+		flush_interval -1
+	}
+}

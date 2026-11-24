@@ -28,7 +28,7 @@ Pensado para ambientes efêmeros — por exemplo, um cluster Kubernetes recriado
 
 | Componente | Conteúdo | No backup? |
 | --- | --- | --- |
-| `olympus_auth` | tenants (inclui branding e SMTP cifrado), grupos, usuários (hash de senha), vínculos usuário↔grupo, permissões de grupos e usuários | ✅ |
+| `olympus_auth` | tenants (inclui branding, SMTP cifrado e tenant mestre `parent_tenant_id`), grupos, usuários (hash de senha), vínculos usuário↔grupo, tenants autorizados (`user_tenant`), permissões de grupos e usuários | ✅ |
 | `olympus_auth` | `refresh_token`, `password_reset_token` (sessões e links de reset) | ❌ de propósito — todos precisam logar de novo |
 | `olympus_auth` | `signing_key` (chave RSA de assinatura de JWT gerada em dev) | ❌ de propósito — ver [5.3](#53-chave-jwt-e-chave-de-criptografia-fora-do-backup) |
 | `olympus_registry` | módulos cadastrados e o catálogo de permissões de cada módulo | ✅ |
@@ -171,9 +171,17 @@ Allowlists (ordem pais → filhos):
 
 | Serviço | Tabelas |
 | --- | --- |
-| auth | `tenant`, `permission_group`, `app_user`, `user_group`, `group_permission`, `user_permission` |
+| auth | `tenant`, `permission_group`, `app_user`, `user_group`, `group_permission`, `user_permission`, `user_tenant` |
 | registry | `module`, `module_permission` |
 | core | `custom_field`, `custom_field_value`, `stored_file`, `audit_event` |
+
+**Hierarquia de tenants e compatibilidade (auth, migração `V4`):**
+- A FK `tenant.parent_tenant_id → tenant.id` é `DEFERRABLE INITIALLY DEFERRED`, então um filho pode ser inserido
+  antes do mestre (as linhas são lidas por chave primária). O motor executa `SET CONSTRAINTS ALL IMMEDIATE` antes de
+  concluir cada transação: um mestre inexistente faz o restore (e o dry-run) falhar, sem gravar nada.
+- **Backups antigos** (anteriores à `V4`) não têm `parent_tenant_id` nem `user_tenant`: a coluna fica `null` (sem
+  mestre) e, após o commit, o hook `UserTenantBackfillHooks` insere o tenant principal de cada usuário em
+  `user_tenant` (`ON CONFLICT DO NOTHING`, também roda em backups novos sem efeito). Nada é feito no dry-run.
 
 ---
 

@@ -28,6 +28,8 @@ export const qk = {
   groupMembers: (id: string) => ['groups', 'members', id] as const,
   tenants: (params: unknown) => ['tenants', params] as const,
   tenantsAll: ['tenants', 'all'] as const,
+  /** Under 'tenants' so every tenant mutation (which invalidates ['tenants']) refreshes the switcher too. */
+  myTenants: ['tenants', 'mine'] as const,
   audit: (params: unknown) => ['audit', params] as const,
   publicBranding: (tenantKey: string) => ['public-branding', tenantKey] as const,
   customFields: ['custom-fields'] as const,

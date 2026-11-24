@@ -157,5 +157,6 @@ class JdbcBackupDatabaseTest {
         verify(transactions).commit(dry);
         verify(transactions).commit(real);
         verify(jdbc, times(2)).execute("SET LOCAL TimeZone = 'UTC'");
+        verify(jdbc, times(2)).execute(JdbcBackupDatabase.CHECK_DEFERRED);
     }
 }

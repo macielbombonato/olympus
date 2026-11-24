@@ -1,5 +1,6 @@
 import { api, AUTH_SESSION_BASE } from './client';
 import type {
+  AccessibleTenant,
   Branding,
   CreateUserRequest,
   Group,
@@ -39,6 +40,8 @@ export const authApi = {
       .then((r) => r.data),
 
   me: () => api.get<Me>('/auth/me').then((r) => r.data),
+  /** Tenants the caller may switch to (authorized + inherited from masters, effectively active), in tree order. */
+  myTenants: () => api.get<AccessibleTenant[]>('/auth/me/tenants').then((r) => r.data),
   updateMe: (body: UpdateMeRequest) => api.put<Me>('/auth/me', body).then((r) => r.data),
   changeMyPassword: (currentPassword: string, newPassword: string) =>
     api.post<void>('/auth/me/password', { currentPassword, newPassword }),
