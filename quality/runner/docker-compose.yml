@@ -1,0 +1,120 @@
+# Olympus quality runner (quality/runner/README.md): container com todas as ferramentas da bateria de qualidade e
+# segurança. Use sempre pelo wrapper — `quality/runner/run.sh <subcomando>` — que calcula REPO_ROOT, UID/GID, o GID do
+# socket do Docker, as URLs da stack/SonarQube e exporta as versões de quality/versions.env (sem defaults aqui, para
+# não divergir: rodar este arquivo sem o wrapper falha com uma mensagem clara).
+#
+# Docker-outside-of-Docker: o runner usa o daemon do HOSPEDEIRO pelo socket. Os scripts de quality/ fazem
+# `docker run -v "$ROOT:..."`/`docker compose up` e o daemon resolve esses caminhos NO HOSPEDEIRO; por isso o
+# repositório é montado no MESMO caminho absoluto (${REPO_ROOT}:${REPO_ROOT}, working_dir ${REPO_ROOT}) e o TMPDIR fica
+# dentro do repositório (um `mktemp` passado a `docker run -v` existe também no hospedeiro).
+#
+# RISCO: montar o docker.sock equivale a dar root no hospedeiro a quem controla o runner. Use somente na sua máquina de
+# desenvolvimento, com o seu próprio repositório. Mitigações: nenhuma porta publicada, sem privileged, root fs somente
+# leitura, cap_drop ALL, no-new-privileges, UID/GID do hospedeiro (não-root sempre que o socket permite) e fora da rede
+# olympus-net (o runner não alcança os serviços internos e quality/security/runtime/containers.sh não o inspeciona).
+# Exceção restrita a ESTE arquivo: quality/security/scan-iac.sh não o avalia (lista COMPOSE_SETS) e a política de
+# Compose da stack do Olympus continua proibindo docker.sock, privileged e a porta 8080.
+#
+# Sobreposições usadas pelo wrapper: docker-compose.sonar-net.yml (rede olympus-sonar, quando o SonarQube está no ar),
+# docker-compose.root.yml (fallback root para Docker Desktop/rootless) e .tmp/quality-runner/compose.modules.yml
+# (repositórios ../olympus-* montados somente leitura, gerado). docker-compose.local.yml (gitignored) é incluído se existir.
+name: olympus-quality-runner
+
+services:
+  quality-runner:
+    image: olympus/quality-runner:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        QUALITY_RUNNER_BASE_IMAGE: ${QUALITY_RUNNER_BASE_IMAGE:?use quality/runner/run.sh}
+        MAVEN_IMAGE: ${MAVEN_IMAGE:?use quality/runner/run.sh}
+        DOCKER_CLI_IMAGE: ${DOCKER_CLI_IMAGE:?use quality/runner/run.sh}
+        HADOLINT_IMAGE: ${HADOLINT_IMAGE:?use quality/runner/run.sh}
+        SHELLCHECK_IMAGE: ${SHELLCHECK_IMAGE:?use quality/runner/run.sh}
+        KUBE_LINTER_IMAGE: ${KUBE_LINTER_IMAGE:?use quality/runner/run.sh}
+        SYFT_IMAGE: ${SYFT_IMAGE:?use quality/runner/run.sh}
+        GITLEAKS_VERSION: ${GITLEAKS_VERSION:?use quality/runner/run.sh}
+        NUCLEI_VERSION: ${NUCLEI_VERSION:?use quality/runner/run.sh}
+        OSV_SCANNER_VERSION: ${OSV_SCANNER_VERSION:?use quality/runner/run.sh}
+        KUBECTL_VERSION: ${KUBECTL_VERSION:?use quality/runner/run.sh}
+        SEMGREP_VERSION: ${SEMGREP_VERSION:?use quality/runner/run.sh}
+        SEMGREP_RULES_REF: ${SEMGREP_RULES_REF:?use quality/runner/run.sh}
+        SEMGREP_RULES_SHA256: ${SEMGREP_RULES_SHA256:?use quality/runner/run.sh}
+        NIKTO_VERSION: ${NIKTO_VERSION:?use quality/runner/run.sh}
+        NIKTO_ARCHIVE_SHA256: ${NIKTO_ARCHIVE_SHA256:?use quality/runner/run.sh}
+    user: "${RUNNER_UID:?use quality/runner/run.sh}:${RUNNER_GID:?use quality/runner/run.sh}"
+    group_add: ["${DOCKER_SOCK_GID:?use quality/runner/run.sh}"]
+    working_dir: ${REPO_ROOT:?use quality/runner/run.sh}
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Dentro do runner `localhost` é o próprio container: a stack (:3000/:8088) e o SonarQube publicados no hospedeiro
+    # são alcançados por host.docker.internal (Docker Desktop nativo; host-gateway no Linux).
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,mode=1777,size=2g
+      - /var/tmp:rw,nosuid,nodev,mode=1777,size=256m
+    environment:
+      FRONTEND_URL: ${RUNNER_FRONTEND_URL:?use quality/runner/run.sh}
+      GATEWAY_URL: ${RUNNER_GATEWAY_URL:?use quality/runner/run.sh}
+      OLYMPUS_HTTP_PORT: ${OLYMPUS_HTTP_PORT:-3000}
+      OLYMPUS_GATEWAY_PORT: ${OLYMPUS_GATEWAY_PORT:-8088}
+      POSTGRES_HOST_PORT: ${POSTGRES_HOST_PORT:-5434}
+      SONAR_HOST_URL: ${RUNNER_SONAR_HOST_URL:?use quality/runner/run.sh}
+      SONAR_HOST_URL_DOCKER: ${RUNNER_SONAR_HOST_URL_DOCKER:?use quality/runner/run.sh}
+      SONAR_DOCKER_NETWORK: ${RUNNER_SONAR_DOCKER_NETWORK:-}
+      TMPDIR: ${REPO_ROOT}/.tmp/quality-runner/tmp
+      NO_COLOR: ${NO_COLOR:-}
+      # Repassadas do ambiente de quem chama run.sh somente se definidas (nunca gravadas em arquivo).
+      NVD_API_KEY:
+      SONAR_TOKEN:
+      OLYMPUS_SCAN_USER:
+      OLYMPUS_SCAN_PASSWORD:
+      OLYMPUS_SCAN_TENANT:
+      SEVERITY:
+      GITLEAKS_MODE:
+      GITLEAKS_LOG_OPTS:
+      IAC_SKIP_TRIVY:
+      OLYMPUS_SECURITY_HEAVY:
+      OLYMPUS_SECURITY_SCAN:
+      BATTERY_MODULES:
+      BATTERY_JAVA_ROOT:
+      MAVEN_ARGS:
+      SKIP_SECURITY:
+      SKIP_FRONTEND:
+      NPM_AUDIT_INCLUDE_DEV:
+    volumes:
+      - type: bind
+        source: ${REPO_ROOT}
+        target: ${REPO_ROOT}
+      # nosemgrep: exposing-docker-socket-volume, dockerfile-dockerd-socket-mount -- o runner orquestra containers irmãos por desenho (risco e mitigações no cabeçalho)
+      - type: bind
+        source: ${DOCKER_SOCK:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+      # node_modules do Linux num volume: binários nativos (esbuild, rollup) não contaminam o frontend/node_modules do
+      # hospedeiro (macOS) e vice-versa.
+      - frontend-node-modules:${REPO_ROOT}/frontend/node_modules
+      - home:/home/runner
+      - m2:/home/runner/.m2
+      - npm-cache:/home/runner/.npm
+      - tools-home:/opt/olympus-tools/home
+      - osv-db:/opt/olympus-tools/osv-db
+      - nuclei-templates:/opt/olympus-tools/nuclei-templates
+
+volumes:
+  frontend-node-modules:
+    name: olympus-quality-runner-frontend-node-modules
+  home:
+    name: olympus-quality-runner-home
+  m2:
+    name: olympus-quality-runner-m2
+  npm-cache:
+    name: olympus-quality-runner-npm
+  tools-home:
+    name: olympus-quality-runner-tools-home
+  osv-db:
+    name: olympus-quality-runner-osv-db
+  nuclei-templates:
+    name: olympus-quality-runner-nuclei-templates

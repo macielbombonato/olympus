@@ -27,6 +27,20 @@ Como executar todo o ferramental de qualidade de código e segurança localizado
 
 **Critério de falha:** todos os scanners falham por padrão em achados **HIGH ou CRITICAL** (`--severity` / `SEVERITY=CRITICAL|HIGH|MEDIUM|LOW`). Códigos de saída: `0` limpo, `1` achados no limiar ou acima, `2` ferramenta indisponível (Docker parado, sem rede etc.).
 
+### Sem instalar nada além do Docker (quality runner)
+
+Em máquinas sem Java/Node/Homebrew (ex.: Mac Intel antigo), [`quality/runner/`](../quality/runner/README.md) empacota todas as
+ferramentas numa imagem multi-arch com versões de `quality/versions.env` e roda tudo com o repositório montado no mesmo caminho:
+
+```bash
+quality/runner/run.sh env-init && quality/runner/run.sh build
+quality/runner/run.sh all                 # stack + SonarQube + bateria completa -> quality/reports/battery/*.html
+quality/runner/run.sh security --heavy    # ou: verify, runtime --full, sonar, lint-shell, shell
+```
+
+O runner usa o `docker.sock` do hospedeiro (equivale a root na máquina — só no seu ambiente local); riscos, mitigações e
+limitações (EDR → `BLOCKED`, desempenho no macOS, Windows só via WSL2) estão no README da pasta. Ele não é usado no CI.
+
 ---
 
 ## SonarQube local (porta configurável)

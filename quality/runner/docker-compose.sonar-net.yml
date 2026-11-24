@@ -1,0 +1,11 @@
+# Sobreposição aplicada por quality/runner/run.sh quando a rede do SonarQube local (olympus-sonar, criada por
+# quality/sonarqube/docker-compose.yml) existe: o runner fala com http://sonarqube:9000 direto, sem depender da porta
+# publicada no hospedeiro (127.0.0.1:${SONAR_HOST_PORT}). Continua fora da olympus-net (ver docker-compose.yml).
+services:
+  quality-runner:
+    networks: [default, sonar]
+
+networks:
+  sonar:
+    name: olympus-sonar
+    external: true

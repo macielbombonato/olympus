@@ -46,6 +46,21 @@ Somente com evidência de que o código afetado não é alcançável e com data 
 - Semgrep: comentário `nosemgrep: <regra> -- <motivo>` ao lado da linha
 - O `frontend` usa `nginxinc/nginx-unprivileged` (uid 101, porta 8080 no container; o Service k8s segue na 80) e, no Kubernetes, roda com filesystem raiz somente leitura, assim como os Postgres (`emptyDir` em `/run/postgresql` e `/tmp`). Por isso o kube-linter não exclui mais `no-read-only-root-fs`, `run-as-non-root` nem `privileged-ports`, e o Trivy config (`scan-iac.sh`) passa no limiar HIGH sem `trivyignore`.
 
+## Sem instalar nada: runner Docker
+
+Com apenas o Docker no hospedeiro (Mac Intel sem Homebrew, Apple Silicon, Linux ou WSL2), o
+[quality runner](../runner/README.md) traz todas as ferramentas numa imagem e roda a bateria com o repositório montado:
+
+```bash
+quality/runner/run.sh env-init                     # cria os .env que faltam (nunca sobrescreve)
+quality/runner/run.sh all                          # stack + SonarQube + bateria completa
+quality/runner/run.sh battery --label v2 --compare v1   # só a bateria; argumentos iguais aos de run.mjs
+```
+
+Dentro do runner `BATTERY_TOOLS_DIR=/opt/olympus-tools` substitui o `.tmp/tools`, o Docker do hospedeiro é usado pelo socket (ZAP,
+Trivy, Dependency-Check e SonarQube em containers irmãos) e a stack é alcançada em `host.docker.internal`. O check `trivy` continua
+`BLOCKED` por padrão.
+
 ## Requisitos locais (sem Docker)
 
 A bateria usa binários em `.tmp/tools` (gitignored) quando o Docker não está disponível: gitleaks, hadolint, kube-linter, nuclei, syft,

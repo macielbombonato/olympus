@@ -44,6 +44,10 @@ data/
 quality/reports/
 quality/sonarqube/.token
 quality/**/.env
+# Quality runner (quality/runner/README.md): CAs corporativas locais e override pessoal do compose
+quality/runner/certs/*
+!quality/runner/certs/.gitkeep
+quality/runner/docker-compose.local.yml
 .dependency-check/
 dependency-check-data/
 **/dependency-check-report.*

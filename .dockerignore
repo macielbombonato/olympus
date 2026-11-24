@@ -12,6 +12,7 @@ data
 quality/reports
 quality/sonarqube/.token
 quality/**/.env
+quality/runner/certs
 .dependency-check
 dependency-check-data
 **/.scannerwork

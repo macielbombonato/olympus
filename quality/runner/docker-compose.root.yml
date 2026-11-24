@@ -1,0 +1,10 @@
+# Fallback aplicado por quality/runner/run.sh somente quando o UID/GID do hospedeiro não consegue usar o socket do
+# Docker ou gravar no repositório montado (Docker Desktop com socket root:root 0660, Docker rootless, Podman). Força
+# QUALITY_RUNNER_USER=host para desativar; QUALITY_RUNNER_USER=root para forçar.
+#
+# Root DENTRO do container: no Docker Desktop/rootless os arquivos gravados no bind mount continuam pertencendo ao seu
+# usuário do hospedeiro (mapeamento do VirtioFS/user namespace). Os mínimos de capabilities para o root operar sobre
+# arquivos de outros donos (caches/volumes criados pelo UID do hospedeiro) — o resto continua em cap_drop ALL.
+services:
+  quality-runner:
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]

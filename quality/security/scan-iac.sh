@@ -82,6 +82,10 @@ else
 fi
 
 step "Docker Compose policy check"
+# quality/runner/docker-compose.yml fica FORA desta lista de propósito: o quality runner monta o docker.sock do
+# hospedeiro por desenho (Docker-outside-of-Docker para orquestrar os scanners) e é ferramenta local de desenvolvimento,
+# não parte da stack do Olympus. Risco e mitigações: no próprio arquivo e em quality/runner/README.md. Não o inclua aqui
+# nem relaxe a regra de docker.sock abaixo para nenhum outro Compose.
 COMPOSE_SETS=("docker-compose.yml" "docker-compose.yml quality/security/docker-compose.security-scan.yml"
               "templates/module/docker-compose.yml"
               "quality/sonarqube/docker-compose.yml" "quality/security/runtime/docker-compose.yml")

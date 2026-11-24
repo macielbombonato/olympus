@@ -22,6 +22,7 @@ quality/
 │   ├── docker-compose.security-scan.yml  override para SECURITY_SCAN=true no build
 │   ├── hooks/                       hook pre-commit opcional (Gitleaks no stage)
 │   └── runtime/                     testes DAST contra o stack local rodando (README próprio)
+├── runner/                          imagem Docker com todas as ferramentas + run.sh (bateria completa só com Docker)
 └── reports/                         relatórios gerados (gitignored)
 ```
 
@@ -69,3 +70,4 @@ flowchart LR
 - [`quality/sonarqube/README.md`](sonarqube/README.md) — Subir SonarQube local, configurar `SONAR_HOST_PORT` (ex.: `9001` se `9000` estiver em uso), bootstrap e análise.
 - [`quality/security/README.md`](security/README.md) — Todos os scanners build-time, perfis Maven `-Psecurity` / `-Pquality`, pre-commit hook e workaround `IAC_SKIP_TRIVY=1`.
 - [`quality/security/runtime/README.md`](security/runtime/README.md) — Testes runtime/DAST contra `http://localhost:3000` e `http://localhost:8088`.
+- [`quality/runner/README.md`](runner/README.md) — Rodar a bateria completa em qualquer máquina tendo só o Docker (`quality/runner/run.sh all`), riscos do `docker.sock` e limitações.

@@ -1,0 +1,6 @@
+# Contexto de build mínimo: a imagem só copia certificados de CA extras (certs/*.crt, opcionais e gitignored).
+*
+!certs
+certs/*
+!certs/.gitkeep
+!certs/*.crt

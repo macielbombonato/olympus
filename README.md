@@ -114,6 +114,7 @@ olympus/
 ├── scripts/gcp/                      Deploy/rebuild em VM GCP: create-vm, up, up-modules, backup-to-gcs, secrets, gen-env
 ├── k8s/                              Manifestos Kustomize (base, components/postgres, overlays/dev, overlays/prod)
 ├── quality/                          Ferramental de qualidade e segurança em Docker (SonarQube, SAST, DAST, IaC, SBOM)
+│   └── runner/                       Imagem com todas as ferramentas + run.sh: bateria completa tendo só o Docker
 ├── scripts/                          Automação: new-module.sh, smoke-test.sh, verify.sh, security-check.sh, build-secure.sh, lint-shell.sh
 ├── docs/                             Documentação técnica, guias práticos e ADRs (0001..0011)
 └── .github/
@@ -247,6 +248,7 @@ Toda a suíte fica em [`quality/`](quality/README.md) e é detalhada em [docs/qu
   quality/security/runtime/run.sh                           # --baseline | --full | --pentest --i-own-this-target
   ```
 - **Gate no Docker build (desligado por padrão):** `scripts/build-secure.sh` ou `OLYMPUS_SECURITY_SCAN=true docker compose build`.
+- **Tudo isso só com o Docker instalado (quality runner):** `quality/runner/run.sh env-init && quality/runner/run.sh all` sobe a stack e o SonarQube e roda a bateria completa num container com todas as ferramentas, gerando o relatório HTML em `quality/reports/battery/` ([`quality/runner/README.md`](quality/runner/README.md)).
 
 ---
 
@@ -323,6 +325,7 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 - [`quality/sonarqube/README.md`](quality/sonarqube/README.md) — Servidor local do SonarQube e scripts de análise
 - [`quality/security/README.md`](quality/security/README.md) — Scanners build-time, perfis e hooks
 - [`quality/security/runtime/README.md`](quality/security/runtime/README.md) — Testes runtime/DAST contra a pilha local
+- [`quality/runner/README.md`](quality/runner/README.md) — Quality runner: bateria completa em qualquer máquina com só o Docker
 
 ---
 
