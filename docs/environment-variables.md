@@ -39,6 +39,22 @@ kubectl -n olympus create secret generic olympus-secrets \
 
 ---
 
+## Heroku (resumo)
+
+No Heroku as mesmas variáveis viram **Config Vars** de cada app (tabelas por app em
+[`deploy-heroku.md` §8.6](deploy-heroku.md#86-config-vars-por-app)). Diferenças em relação ao GKE:
+
+| Variável | Comportamento no Heroku |
+| --- | --- |
+| `PORT` | Injetada pelo Heroku; os serviços usam `server.port: ${PORT:<padrão>}` e o nginx `listen ${PORT}`. Não defina `SERVER_PORT` (ele tem precedência) |
+| `DATABASE_URL` | Criada pelo add-on Heroku Postgres; o `olympus-common` (`DatabaseUrlEnvironmentPostProcessor`) a converte no boot em `DB_URL` (`jdbc:...?sslmode=require`), `DB_USERNAME` e `DB_PASSWORD` quando `DB_URL` não está definido |
+| `GATEWAY_HOST_HEADER` (frontend) | Host enviado ao gateway; padrão `$host`. No Heroku = host do app gateway (o roteador escolhe o app pelo `Host`) |
+| `OLYMPUS_*_URL`, `OLYMPUS_JWKS_URI` | URLs HTTPS públicas reais de cada app (`https://<app>-xxxxxxxxxxxx.herokuapp.com`) |
+| `OLYMPUS_FILES_DIR` / `OLYMPUS_BACKUPS_DIR` | `/tmp/olympus/files` e `/tmp/olympus/backups` (disco efêmero) |
+| `JAVA_TOOL_OPTIONS` / `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` / `SERVER_TOMCAT_THREADS_MAX` | `-Xmx` explícito por tamanho de dyno, pool `5` (Essential: 20 conexões), `50` threads |
+
+---
+
 ## 1. Variáveis compartilhadas pelos serviços Java (`auth`, `registry`, `core`, `gateway`)
 
 | Variável | Serviços | Obrigatória? | Onde é usada | Tipo no K8s | Padrão dev | Valor sugerido para GKE (placeholders) |
@@ -60,7 +76,7 @@ kubectl -n olympus create secret generic olympus-secrets \
 
 | Variável | Obrigatória? | Onde é usada | Tipo no K8s | Padrão dev | Valor sugerido para GKE |
 | --- | --- | --- | --- | --- | --- |
-| `SERVER_PORT` | Opcional | `auth-service/application.yml` (`server.port`) | Env (opcional) | `8081` | `8081` |
+| `SERVER_PORT` | Opcional | `server.port` (relaxed binding; tem precedência sobre `PORT`) | Env (opcional) | `8081` | `8081` |
 | `OLYMPUS_ROOT_PASSWORD` | **Sim (prod)** | `AuthProperties`, `RootSeeder`, `StartupGuard` | Secret (`olympus-secrets`) | `Olympus#Dev2026` *(fallback apenas fora de `prod`)* | `change-me-strong-password` *(altere após o 1º login em Meu Perfil)* |
 | `OLYMPUS_ROOT_EMAIL` | Opcional | `AuthProperties`, `RootSeeder` | ConfigMap (opcional) | `root@olympus.local` | `admin@sua-empresa.com` |
 | `OLYMPUS_DEFAULT_TENANT` | Opcional | `AuthProperties`, `RootSeeder` | ConfigMap (`olympus-config`) | `default` | `default` |
@@ -135,6 +151,8 @@ kubectl -n olympus create secret generic olympus-secrets \
 | Variável | Obrigatória? | Onde é usada | Tipo no K8s | Padrão | Valor sugerido para GKE |
 | --- | --- | --- | --- | --- | --- |
 | `GATEWAY_URL` | **Sim** | `frontend/Dockerfile`, `default.conf.template` (`proxy_pass`) | Env direto em `k8s/base/frontend.yaml` | `http://gateway:8080` | `http://gateway:8080` |
+| `GATEWAY_HOST_HEADER` | Opcional (Heroku: sim) | `frontend/Dockerfile`, `default.conf.template` (`proxy_set_header Host`) | Não usada em K8s | `$host` | *(manter o padrão)* |
+| `PORT` | Opcional | `frontend/Dockerfile` (`listen`), `15-olympus-listen.envsh` | Não usada em K8s | `8080` | *(manter o padrão)* |
 | `OLYMPUS_HTTP_PORT` | Apenas Docker Compose | `docker-compose.yml` | Não usada em K8s | `3000` | *(Exposto via Ingress/Gateway TLS)* |
 | `VITE_API_PROXY` | Apenas Vite dev (`npm run dev`) | `frontend/vite.config.ts` | Não usada em K8s | `http://localhost:8080` | *(Apenas dev local com `http://localhost:8088`)* |
 

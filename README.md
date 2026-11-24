@@ -112,6 +112,8 @@ olympus/
 ├── docker-compose.gcp.yml            Override de produção p/ 1 VM (perfil prod, sem portas no host, Caddy HTTPS) — docs/deploy-gcp-docker.md
 ├── .env.gcp.example                  Modelo do .env de produção da VM (placeholders; `scripts/gcp/gen-env.sh` gera os segredos)
 ├── scripts/gcp/                      Deploy/rebuild em VM GCP: create-vm, up, up-modules, backup-to-gcs, secrets, gen-env
+├── scripts/heroku/                   Deploy no Heroku: olympus-heroku.sh (create, config, deploy, status) — docs/deploy-heroku.md
+├── deploy/heroku/                    Modelos de configuração do Heroku (heroku.env.example, config-vars.env.example)
 ├── k8s/                              Manifestos Kustomize (base, components/postgres, overlays/dev, overlays/prod)
 ├── quality/                          Ferramental de qualidade e segurança em Docker (SonarQube, SAST, DAST, IaC, SBOM)
 │   └── runner/                       Imagem com todas as ferramentas + run.sh: bateria completa tendo só o Docker
@@ -136,6 +138,7 @@ Nenhum segredo real é versionado no Git. Antes de rodar cada parte do ambiente,
 | **`quality/security/runtime/.env`** | `cp quality/security/runtime/.env.example quality/security/runtime/.env` | `FRONTEND_URL`, `GATEWAY_URL`, `OLYMPUS_SCAN_USER`, `OLYMPUS_SCAN_PASSWORD` | Sim (`quality/**/.env`) | `quality/security/runtime/run.sh` (headers, `api-smoke.sh`, ZAP, Nuclei, Nikto, ffuf, sqlmap). Sem ele, `run.sh` falha em `auth` / targets |
 | **`k8s/overlays/dev/secrets.env`** | `cp k8s/overlays/dev/secrets.env.example k8s/overlays/dev/secrets.env` | `DB_USERNAME`, `DB_PASSWORD`, `POSTGRES_PASSWORD` (igual a `DB_PASSWORD`), `OLYMPUS_INTERNAL_KEY`, `OLYMPUS_ROOT_PASSWORD`, `OLYMPUS_ENCRYPTION_KEY` | Sim (`k8s/overlays/*/secrets.env`) | `kubectl apply -k k8s/overlays/dev`. Sem ele, o `kustomize` falha ao gerar `olympus-secrets` |
 | **`k8s/overlays/prod/secrets.env` + `jwt-private-key.pem`** *(ou `k8s/overlays/cloudsql/`)* | `cp k8s/overlays/prod/secrets.env.example k8s/overlays/prod/secrets.env && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out k8s/overlays/prod/jwt-private-key.pem` | Senhas reais de produção + chave privada RSA PKCS#8 PEM + ajustar `db-urls.yaml` (ou `CLOUD_SQL_CONNECTION_NAME` no `cloudsql`) e host em `kustomization.yaml` | Sim (`*.pem` e `secrets.env`) | `kubectl apply -k k8s/overlays/prod` (ou `cloudsql`). Obrigatório em produção para que todas as réplicas do `auth-service` assinem JWTs com a mesma chave |
+| **`deploy/heroku/heroku.env`** *(+ `deploy/heroku/secrets.local.env`, gerado)* | `cp deploy/heroku/heroku.env.example deploy/heroku/heroku.env` | `APP_PREFIX` (único no Heroku), `REGION`, planos, `HEROKU_TEAM`, `PUBLIC_URL`; o `secrets.local.env` (0600) é criado pelo script com os segredos | Sim (`deploy/heroku/*.env`, exceto `*.env.example`) | `scripts/heroku/olympus-heroku.sh` ([docs/deploy-heroku.md](docs/deploy-heroku.md)). Sem `APP_PREFIX` o script para com erro; sem `secrets.local.env` ele reaproveita os segredos já configurados no Heroku ou gera novos |
 | **`.env` de produção na VM (GCP)** | `./scripts/gcp/gen-env.sh` (copia `.env.gcp.example` → `.env` e gera os segredos com `openssl`) | `SITE_ADDRESS`, `OLYMPUS_PUBLIC_URL`, `POSTGRES_PASSWORD`, `OLYMPUS_INTERNAL_KEY`, `OLYMPUS_ROOT_PASSWORD`, `OLYMPUS_ENCRYPTION_KEY`, `OLYMPUS_JWT_PRIVATE_KEY`, `OLYMPUS_BACKUP_PASSWORD` | Sim (`.env.*`, exceto `.env.example` e `.env.gcp.example`) | `docker compose up -d --build` com `docker-compose.gcp.yml` ([docs/deploy-gcp-docker.md](docs/deploy-gcp-docker.md)). O perfil `prod` recusa subir com segredos de desenvolvimento |
 | **`.env` de cada módulo** *(repo do módulo)* | `cp .env.example .env` | `DB_PASSWORD`, `GITHUB_TOKEN` (ou `MAVEN_SETTINGS_FILE`), opcional `OLYMPUS_SDK_VERSION` (`latest` por padrão) | Sim (`.env`) | `docker compose up -d --build` do módulo; sem credencial GitHub o Docker build do módulo falha ao resolver o SDK |
 | **Quality/K8s de cada módulo** *(repo do módulo)* | `cp quality/security/runtime/.env.example quality/security/runtime/.env` e `cp quality/sonarqube/.env.example quality/sonarqube/.env` | Credenciais de scan pelo gateway (`:8088`) e `SONAR_ADMIN_PASSWORD` / `SONAR_HOST_PORT` (padrão `9010`) | Sim | Scans DAST e SonarQube opcional dentro do repositório do módulo |
@@ -266,11 +269,12 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 
 ---
 
-## Deploy no GCP: Docker/VM ou Kubernetes?
+## Deploy: Heroku, VM Docker ou Kubernetes?
 
 | Cenário | Use | Guia |
 | --- | --- | --- |
 | Poucos usuários, ambiente recriado a cada ~90 dias, o mais simples possível | **Docker Compose em 1 VM do Compute Engine** (Caddy com HTTPS automático, backup/restore pela tela `/settings`) | [`docs/deploy-gcp-docker.md`](docs/deploy-gcp-docker.md) |
+| Não quer administrar servidor nenhum (demo/POC, organização que já usa Heroku) e aceita serviços internos com URL pública, disco efêmero e custo maior | **Heroku** (1 app por serviço via Container Registry + Heroku Postgres) | [`docs/deploy-heroku.md`](docs/deploy-heroku.md) |
 | Escala/HA, várias réplicas, equipe com operação de Kubernetes | **GKE** (manifestos em `k8s/`) | [`docs/deploy-gke.md`](docs/deploy-gke.md) |
 
 ---
@@ -288,6 +292,7 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 - [**docs/gke-readiness-report.md**](docs/gke-readiness-report.md) — Auditoria técnica de prontidão para GKE (BLOQUEANTE / ATENÇÃO / OK)
 - [**docs/deploy-gke.md**](docs/deploy-gke.md) — Guia passo a passo de deploy no Google Kubernetes Engine (Console GCP + CLI + ciclo de 90 dias)
 - [**docs/deploy-gcp-docker.md**](docs/deploy-gcp-docker.md) — Deploy em **1 VM do Compute Engine com Docker Compose** (Console/Cloud Shell + `gcloud`, HTTPS, módulos, backup em bucket e reconstrução a cada 90 dias)
+- [**docs/deploy-heroku.md**](docs/deploy-heroku.md) — Deploy no **Heroku** (Dashboard clique a clique + CLI, Heroku Postgres, segurança, limitações, custos) e [**docs/deploy-heroku-modules.md**](docs/deploy-heroku-modules.md) para módulos
 - [**docs/database-gcp.md**](docs/database-gcp.md) — Banco de dados no GCP (Postgres in-cluster vs Cloud SQL via IP privado ou Auth Proxy)
 - [**docs/deploy-modules-k8s.md**](docs/deploy-modules-k8s.md) — Deploy de módulos externos no Kubernetes/GKE (com exemplo Vibe Manager e prompt para IA)
 - [**docs/branding.md**](docs/branding.md) — Branding por tenant (nome, paletas claro/escuro, 24 ícones, favicon dinâmico)

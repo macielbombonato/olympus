@@ -11,6 +11,7 @@ Automação de scaffolding, verificação completa, segurança, build protegido 
 | `build-secure.sh` | `NVD_API_KEY=... scripts/build-secure.sh [--full] [serviço...]` | Constrói imagens Docker com `SECURITY_SCAN=true`, passando `NVD_API_KEY` via BuildKit secret (nunca gravado em histórico da imagem) |
 | `lint-shell.sh` | `scripts/lint-shell.sh` | Valida sintaxe (`bash -n`) e boas práticas (`shellcheck`, local ou via imagem Docker pinada) em todos os `.sh` rastreados |
 | `gcp/*.sh` | `PROJECT_ID=... ./scripts/gcp/create-vm.sh` | Deploy e reconstrução em **1 VM do GCP** com Docker Compose: `create-vm.sh` (infra idempotente), `vm-startup.sh`, `up.sh`, `up-modules.sh`, `backup-to-gcs.sh`, `secrets.sh`, `gen-env.sh` — veja [`docs/deploy-gcp-docker.md`](../docs/deploy-gcp-docker.md) |
+| `heroku/olympus-heroku.sh` | `scripts/heroku/olympus-heroku.sh create\|config\|deploy\|status` | Deploy no **Heroku** (5 apps com stack `container`, Heroku Postgres, Config Vars com segredos gerados e nunca impressos, build `linux/amd64` + push + release). Configuração em `deploy/heroku/heroku.env` — veja [`docs/deploy-heroku.md`](../docs/deploy-heroku.md) |
 
 ## Variáveis úteis nos scripts
 

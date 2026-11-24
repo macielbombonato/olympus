@@ -1,0 +1,9 @@
+#!/bin/sh
+# Sourced by the image entrypoint (/docker-entrypoint.d, before 20-envsubst-on-templates.sh). Renders the IPv6
+# listen directive of default.conf.template only when the kernel offers IPv6: nginx refuses to start when a listen
+# socket cannot be created, and PaaS containers (e.g. Heroku dynos) may have no IPv6.
+if [ -f /proc/net/if_inet6 ]; then
+  export NGINX_LISTEN_IPV6="listen [::]:${PORT:-8080};"
+else
+  export NGINX_LISTEN_IPV6="# IPv6 not available in this container"
+fi

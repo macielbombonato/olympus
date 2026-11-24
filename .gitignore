@@ -29,6 +29,9 @@ npm-debug.log*
 k8s/overlays/*/secrets.env
 !k8s/overlays/*/secrets.env.example
 templates/module/k8s/db-secrets.env
+# Heroku (docs/deploy-heroku.md): configurações e segredos locais do scripts/heroku; só os *.example são versionados
+deploy/heroku/*.env
+!deploy/heroku/*.env.example
 
 # Temp / scratch (original repo clone, local caches)
 .tmp/

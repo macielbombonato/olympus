@@ -1,5 +1,6 @@
 server:
-  port: 8083
+  # PORT is injected by PaaS runtimes (Heroku); SERVER_PORT still overrides through relaxed binding.
+  port: ${PORT:8083}
   error:
     include-message: never
     include-stacktrace: never

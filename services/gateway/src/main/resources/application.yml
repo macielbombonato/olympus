@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # PORT is injected by PaaS runtimes (Heroku); SERVER_PORT still overrides through relaxed binding.
+  port: ${PORT:8080}
   # The UI reaches the gateway through a reverse proxy (nginx / Vite / Ingress). Honouring
   # X-Forwarded-Host/Proto makes those same-origin calls compare equal to the browser's Origin,
   # so CORS only applies to genuinely cross-origin callers.

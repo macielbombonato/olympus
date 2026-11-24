@@ -1,8 +1,17 @@
+# Variables rendered by the image's envsubst (frontend/Dockerfile defaults; Heroku overrides PORT at runtime):
+#   PORT (8080), NGINX_LISTEN_IPV6 (15-olympus-listen.envsh), GATEWAY_URL, GATEWAY_HOST_HEADER ($host).
 server {
-    listen 8080;
-    listen [::]:8080;
+    listen ${PORT};
+    ${NGINX_LISTEN_IPV6}
     server_name _;
     server_tokens off;
+
+    # Only used when GATEWAY_URL is https:// (e.g. a gateway on another Heroku app): send SNI and verify the
+    # certificate against the system CA bundle. Ignored for the plain-http upstream of Compose/Kubernetes.
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 3;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
 
     root /usr/share/nginx/html;
     index index.html;
@@ -25,11 +34,11 @@ server {
     # (GET /api/core/backups/{id}/download) of files up to 2 GB that can take a long time. Streaming both ways
     # (no buffering on disk) and a long timeout, scoped to this path only: the rest of /api/ keeps 12m / 120s.
     # Keep client_max_body_size aligned with OLYMPUS_BACKUP_MAX_UPLOAD (2GB) and the k8s Ingress olympus-backups.
-    # Only the GATEWAY_URL variable is substituted by the image's envsubst; $host, $scheme... stay nginx variables.
+    # Only the variables listed at the top are substituted by envsubst; $host, $scheme... stay nginx variables.
     location /api/core/backups {
         proxy_pass ${GATEWAY_URL};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host ${GATEWAY_HOST_HEADER};
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -49,7 +58,7 @@ server {
     location /api/ {
         proxy_pass ${GATEWAY_URL};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host ${GATEWAY_HOST_HEADER};
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;

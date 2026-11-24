@@ -14,6 +14,8 @@
 | [**gke-readiness-report.md**](gke-readiness-report.md) | DevOps / Plataforma | Auditoria técnica de prontidão para GKE (BLOQUEANTE / ATENÇÃO / OK) e correções aplicadas |
 | [**deploy-gke.md**](deploy-gke.md) | DevOps / Plataforma | Guia passo a passo (Console GCP clique a clique + `gcloud`/`kubectl`) para deploy e ciclo de 90 dias no GKE |
 | [**deploy-gcp-docker.md**](deploy-gcp-docker.md) | DevOps / Plataforma | Deploy em **1 VM do Compute Engine com Docker Compose** (Cloud Shell + `gcloud`), HTTPS automático, módulos, backup em bucket e reconstrução a cada 90 dias |
+| [**deploy-heroku.md**](deploy-heroku.md) | DevOps / Plataforma | Deploy no **Heroku** (Dashboard clique a clique + CLI): 1 app por serviço via Container Registry, Heroku Postgres, segurança dos serviços públicos, disco efêmero, dynos/JVM, custos e troubleshooting |
+| [**deploy-heroku-modules.md**](deploy-heroku-modules.md) | Desenvolvedores / DevOps | Módulos externos no Heroku: app + Postgres próprio, porta `$PORT`, registro pela URL HTTPS e segurança do módulo público |
 | [**database-gcp.md**](database-gcp.md) | DevOps / Plataforma | Postgres no cluster vs Cloud SQL (IP Privado / Auth Proxy + Workload Identity), custos e recomendação para 90 dias |
 | [**deploy-modules-k8s.md**](deploy-modules-k8s.md) | Desenvolvedores / DevOps | Deploy, registro, atualização, isolamento e prompt de IA para módulos externos no GKE (com exemplo Vibe Manager) |
 | [**branding.md**](branding.md) | Plataforma / Frontend | Marca visual por tenant: nome da aplicação, 8 paletas claro/escuro, 24 ícones, favicon dinâmico e migrations |

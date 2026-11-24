@@ -1,5 +1,6 @@
 server:
-  port: ${SERVER_PORT:8081}
+  # PORT is injected by PaaS runtimes (Heroku); SERVER_PORT still overrides through relaxed binding.
+  port: ${PORT:8081}
 
 spring:
   application:

@@ -1,5 +1,6 @@
 server:
-  port: 8090
+  # PORT is injected by PaaS runtimes (Heroku: docs/deploy-heroku-modules.md); SERVER_PORT still overrides.
+  port: ${PORT:8090}
   error:
     include-message: never
     include-stacktrace: never
