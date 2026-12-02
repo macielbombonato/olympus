@@ -153,7 +153,7 @@ class AuthBackupTest {
         assertThat(tables.service()).isEqualTo("auth");
         assertThat(tables.tables()).startsWith("tenant").doesNotContain("refresh_token", "password_reset_token",
                 "signing_key", "flyway_schema_history");
-        assertThat(tables.tables()).endsWith("user_tenant");
+        assertThat(tables.tables()).endsWith("user_tenant", "sso_provider", "sso_identity");
         assertThat(tables.tables().indexOf("user_tenant")).isGreaterThan(tables.tables().indexOf("app_user"));
         assertThat(config.authBackupHooks(props, mock(DataSource.class)).exportMetadata())
                 .containsKey(EncryptionKeyFingerprintHooks.META_KEY);

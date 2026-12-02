@@ -19,6 +19,7 @@ Legenda: ✅ migrado · ➕ migrado e evoluído · 🔁 substituído por equival
 | Permissão `ADMIN` / `UserStatus.ADMIN` | Flag `root` no usuário e em `Root Group` → claim `root` no JWT (ignora permissões, nunca tenant) | 🔁 |
 | Página `/me` | `/profile`: dados pessoais, avatar, idioma, senha, campos customizados e auto-movimentação de tenant | ➕ |
 | — | Rotação de refresh token com detecção de reuso, JWKS público e `switch-tenant` | ➕ |
+| — | Login único OIDC (Google, Okta, Salesforce) com provedores globais ou por tenant, só para usuários existentes ([sso.md](sso.md)) | ➕ |
 
 ---
 
@@ -72,7 +73,7 @@ Legenda: ✅ migrado · ➕ migrado e evoluído · 🔁 substituído por equival
 | --- | --- |
 | **Provedor Mandrill** | Serviço descontinuado/pago; SMTP padrão cobre o caso (ou pode ser criado como módulo específico) |
 | **Espanhol (`es_ES`)** | O Apolo continha apenas o valor no enum sem traduções completas; o Olympus entrega `en` e `pt-BR` completos (adicionar `es` é documentado em `frontend/README.md`) |
-| **Configuração Facebook OAuth** | Existia apenas leitura de variáveis sem fluxo funcional; login social fica fora do escopo inicial |
+| **Configuração Facebook OAuth** | Existia apenas leitura de variáveis sem fluxo funcional; o Olympus oferece SSO corporativo OIDC ([sso.md](sso.md)), sem login social do Facebook |
 | **Slots extras de AdSense (2 e 3)** | Um slot configurável atende ao layout atual |
 | **Scripts legados de Tomcat/Travis** | Substituídos por containers Docker, Compose v2, Kustomize e GitHub Actions |
 | **Colunas `sessionId` / `remember me`** | Substituídos por JWT de curta duração + refresh tokens com rotação |

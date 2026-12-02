@@ -3,6 +3,7 @@ package net.bombonato.olympus.auth.service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,12 +85,34 @@ public class AuthService {
         boolean matches = password != null && user != null
                 ? safeMatches(password, user.getPasswordHash())
                 : safeMatches(password == null ? "" : password, dummyHash);
-        if (user == null || !matches || user.getStatus() != RecordStatus.ACTIVE) {
+        if (user == null || !matches) {
             throw invalid();
         }
-        // No key = the home tenant; a key must name a tenant the user may enter (authorized, inherited or any for root).
-        Tenant target = Texts.blank(tenantKey) ? user.getTenant() : tenants.findByKey(Texts.lower(tenantKey)).orElse(null);
-        if (target == null || !tenantAccess.canAccess(user, target.getId())) {
+        return startSession(user, loginTarget(user, tenantKey), ip, userAgent, "ip=" + (ip == null ? "" : ip));
+    }
+
+    /**
+     * Session for a user already authenticated by an SSO provider ({@code SsoLoginService}). Same rules and the same
+     * issuance/audit path as {@link #login}: the user must be active and may only land on a tenant they can enter.
+     * {@code fixedTenantId} (tenant-scoped provider) wins over {@code tenantKey}; with neither, the home tenant.
+     */
+    @Transactional
+    public TokenResponse ssoLogin(AppUser user, UUID fixedTenantId, String tenantKey, String providerKey,
+            String ip, String userAgent) {
+        if (user == null) {
+            throw invalid();
+        }
+        Tenant target = fixedTenantId == null ? loginTarget(user, tenantKey) : tenants.findById(fixedTenantId).orElse(null);
+        return startSession(user, target, ip, userAgent, "ip=" + (ip == null ? "" : ip) + ", sso=" + providerKey);
+    }
+
+    /** No key = the home tenant; a key must name a tenant the user may enter (authorized, inherited or any for root). */
+    private Tenant loginTarget(AppUser user, String tenantKey) {
+        return Texts.blank(tenantKey) ? user.getTenant() : tenants.findByKey(Texts.lower(tenantKey)).orElse(null);
+    }
+
+    private TokenResponse startSession(AppUser user, Tenant target, String ip, String userAgent, String auditDetail) {
+        if (user.getStatus() != RecordStatus.ACTIVE || target == null || !tenantAccess.canAccess(user, target.getId())) {
             throw invalid();
         }
         Instant now = Instant.now();
@@ -101,7 +124,7 @@ public class AuthService {
         users.save(user);
         IssuedRefresh refresh = refreshTokens.issue(user.getId(), target.getId(), null, props.getRefreshTokenTtl(), now, userAgent, ip);
         AuditSupport.asUser(user.getId(), user.getUsername(), target.getKey(), () ->
-                audit.record(SERVICE, "User", user.getId(), "LOGIN", "ip=" + (ip == null ? "" : ip)));
+                audit.record(SERVICE, "User", user.getId(), "LOGIN", auditDetail));
         mail.sendSignIn(target, user, ip);
         return tokens(user, target, refresh);
     }

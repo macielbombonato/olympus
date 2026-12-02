@@ -1,0 +1,73 @@
+{
+  "list": {
+    "title": "Single sign-on",
+    "description": "OpenID Connect providers (Google, Okta, Salesforce…) used on the sign-in page. Only existing users can sign in.",
+    "new": "New provider",
+    "empty": "No SSO provider configured yet",
+    "scope": "Scope",
+    "global": "Global",
+    "globalHint": "Available in every tenant",
+    "readOnly": "Global provider: editing requires SSO_GLOBAL_MANAGE",
+    "status": "Status",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "fields": {
+    "key": "Key",
+    "keyHelp": "Used in the redirect URI. Letters, digits and hyphens (e.g. google, okta-acme).",
+    "type": "Protocol",
+    "displayName": "Button label",
+    "displayNameHelp": "Shown on the sign-in button (e.g. Google).",
+    "issuerUri": "Issuer URL",
+    "issuerHelp": "OIDC issuer (HTTPS). Discovery reads <issuer>/.well-known/openid-configuration.",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "clientSecretNew": "Leave blank for a public client (PKCE only).",
+    "clientSecretKeep": "A secret is stored. Leave blank to keep it; type a new value to replace it.",
+    "clientSecretMissing": "No secret stored (public client).",
+    "scopes": "Scopes",
+    "scopesHelp": "Space-separated. openid is always included.",
+    "enabled": "Enabled",
+    "enabledHelp": "Disabled providers do not appear on the sign-in page.",
+    "global": "Global provider",
+    "globalHelp": "Valid for every tenant.",
+    "globalDenied": "Requires the SSO_GLOBAL_MANAGE permission.",
+    "tenant": "Tenant",
+    "tenantHelp": "The provider is offered only on this tenant's sign-in page.",
+    "allowedHostedDomain": "Allowed Google Workspace domain",
+    "allowedHostedDomainHelp": "Optional (Google only): accept only accounts whose hd claim matches (e.g. acme.com).",
+    "redirectUri": "Redirect URI",
+    "redirectUriHelp": "Register this exact URL in the identity provider."
+  },
+  "validation": {
+    "required": "Required",
+    "key": "Use letters, digits and hyphens (up to 63 characters), starting with a letter or digit",
+    "url": "Enter a valid URL (https:// outside local development)",
+    "tenant": "Choose a tenant"
+  },
+  "modal": {
+    "createTitle": "New SSO provider",
+    "editTitle": "Edit {{name}}"
+  },
+  "help": {
+    "title": "How to configure",
+    "intro": "Create an OpenID Connect application in the identity provider, then copy its client ID and secret here.",
+    "google": "Google: Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application). Issuer: https://accounts.google.com",
+    "okta": "Okta: Admin Console → Applications → Create App Integration → OIDC, Web Application. Issuer: https://<your-org>.okta.com (or your authorization server).",
+    "salesforce": "Salesforce: Setup → External Client App Manager (or App Manager) → enable OAuth with the openid scope. Issuer: https://login.salesforce.com or your My Domain URL.",
+    "redirect": "After saving, register the redirect URI shown here. Users are matched by verified e-mail on first login; later logins use the provider's subject."
+  },
+  "copy": {
+    "action": "Copy redirect URI",
+    "done": "Copied"
+  },
+  "toast": {
+    "created": "Provider {{name}} created",
+    "updated": "Provider {{name}} updated",
+    "deleted": "Provider {{name}} deleted"
+  },
+  "confirm": {
+    "deleteTitle": "Delete SSO provider",
+    "deleteMessage": "Delete {{name}}? Linked identities are removed and users will have to link again."
+  }
+}

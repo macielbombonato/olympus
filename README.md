@@ -297,6 +297,7 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 - [**docs/deploy-modules-k8s.md**](docs/deploy-modules-k8s.md) — Deploy de módulos externos no Kubernetes/GKE (com exemplo Vibe Manager e prompt para IA)
 - [**docs/branding.md**](docs/branding.md) — Branding por tenant (nome, paletas claro/escuro, 24 ícones, favicon dinâmico)
 - [**docs/tenants.md**](docs/tenants.md) — Hierarquia mestre/filho, tenants autorizados por usuário, status efetivo e revogação
+- [**docs/sso.md**](docs/sso.md) — Login único OIDC (Google, Okta, Salesforce), provedores globais ou por tenant
 - [**docs/quality-security.md**](docs/quality-security.md) — Qualidade, cobertura 90%/80%, SonarQube, scans build-time, runtime DAST e triagem
 - [**docs/feature-parity.md**](docs/feature-parity.md) — Inventário de paridade funcional Apolo → Olympus
 - [**docs/backup-restore.md**](docs/backup-restore.md) — Backup/restauração da plataforma, runbook de cluster efêmero e contrato de backup dos módulos
@@ -316,6 +317,7 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 - [0011 — Distribuição do `olympus-module-sdk` via GitHub Packages (`latest` + SemVer)](docs/adr/0011-sdk-github-distribution-latest-and-semver.md)
 - [0012 — Backup e restauração lógicos da plataforma orquestrados pelo `core-service`](docs/adr/0012-platform-backup-restore.md)
 - [0013 — Hierarquia de tenants (mestre/filho) e usuários com acesso a vários tenants](docs/adr/0013-tenant-hierarchy-and-multi-tenant-users.md)
+- [0014 — Login único (SSO) com provedores OpenID Connect configuráveis](docs/adr/0014-sso-oidc-providers.md)
 
 ### Documentação por subpasta
 

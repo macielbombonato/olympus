@@ -22,6 +22,8 @@ export const P = {
   FILE_UPLOAD: 'FILE_UPLOAD',
   BACKUP_EXPORT: 'BACKUP_EXPORT',
   BACKUP_IMPORT: 'BACKUP_IMPORT',
+  SSO_MANAGE: 'SSO_MANAGE',
+  SSO_GLOBAL_MANAGE: 'SSO_GLOBAL_MANAGE',
 } as const;
 
 export type CorePermission = (typeof P)[keyof typeof P];

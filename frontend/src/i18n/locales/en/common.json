@@ -22,6 +22,7 @@
     "platform": "Platform",
     "modules": "Modules",
     "settings": "Settings",
+    "sso": "Single sign-on",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "openMenu": "Open navigation",

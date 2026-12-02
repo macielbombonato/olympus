@@ -33,6 +33,8 @@ export const qk = {
   audit: (params: unknown) => ['audit', params] as const,
   publicBranding: (tenantKey: string) => ['public-branding', tenantKey] as const,
   customFields: ['custom-fields'] as const,
+  ssoProviders: ['sso', 'providers'] as const,
+  publicSso: (tenantKey: string) => ['public-sso', tenantKey] as const,
   backupOverview: ['backup', 'overview'] as const,
   backups: ['backup', 'files'] as const,
   backupJobs: ['backup', 'jobs'] as const,

@@ -20,6 +20,7 @@
 | [**deploy-modules-k8s.md**](deploy-modules-k8s.md) | Desenvolvedores / DevOps | Deploy, registro, atualização, isolamento e prompt de IA para módulos externos no GKE (com exemplo Vibe Manager) |
 | [**branding.md**](branding.md) | Plataforma / Frontend | Marca visual por tenant: nome da aplicação, 8 paletas claro/escuro, 24 ícones, favicon dinâmico e migrations |
 | [**tenants.md**](tenants.md) | Plataforma / Frontend | Hierarquia mestre/filho, tenants autorizados por usuário, status efetivo, revogação e administração |
+| [**sso.md**](sso.md) | Administradores / Plataforma | Login único OIDC (Google, Okta, Salesforce): provedores globais/por tenant, passo a passo em cada provedor, erros e teste local |
 | [**quality-security.md**](quality-security.md) | Engenharia / AppSec | Gate de cobertura (90% linhas / 80% branches), SonarQube, scans build-time, Docker `SECURITY_SCAN`, runtime DAST e triagem |
 | [**feature-parity.md**](feature-parity.md) | Arquitetura / Produto | Inventário completo de funcionalidades migradas do Apolo para o Olympus |
 | [**backup-restore.md**](backup-restore.md) | Administradores / DevOps / Módulos | Backup e restauração de toda a plataforma pela UI (**Administração → Configurações**, `/settings`), formato do arquivo, segurança, runbook de cluster efêmero (90 dias), automação e contrato de backup dos módulos |
@@ -41,3 +42,4 @@
 | [0011](adr/0011-sdk-github-distribution-latest-and-semver.md) | Distribuição do SDK via GitHub Packages (`latest` + SemVer derivado de commits) | Aceita |
 | [0012](adr/0012-platform-backup-restore.md) | Backup e restauração lógicos da plataforma orquestrados pelo `core-service` | Aceita |
 | [0013](adr/0013-tenant-hierarchy-and-multi-tenant-users.md) | Hierarquia de tenants (mestre/filho) e usuários com acesso a vários tenants | Aceita |
+| [0014](adr/0014-sso-oidc-providers.md) | Login único (SSO) com provedores OpenID Connect configuráveis | Aceita |

@@ -31,6 +31,9 @@ public enum CorePermission {
     CUSTOM_FIELD_MANAGE("users", "Manage custom user fields"),
     FILE_UPLOAD("files", "Upload and delete files"),
 
+    SSO_MANAGE("sso", "Configure SSO providers of the tenants the operator may access"),
+    SSO_GLOBAL_MANAGE("sso", "Configure global SSO providers (valid for every tenant)", true),
+
     BACKUP_EXPORT("backup", "Generate, list, download and delete full platform backups (every tenant)", true),
     BACKUP_IMPORT("backup", "Validate and restore full platform backups (replaces all data of every tenant)", true);
 

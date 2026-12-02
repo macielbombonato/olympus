@@ -1,0 +1,73 @@
+{
+  "list": {
+    "title": "Login único (SSO)",
+    "description": "Provedores OpenID Connect (Google, Okta, Salesforce…) usados na tela de login. Só usuários já cadastrados podem entrar.",
+    "new": "Novo provedor",
+    "empty": "Nenhum provedor de SSO configurado",
+    "scope": "Escopo",
+    "global": "Global",
+    "globalHint": "Disponível em todos os tenants",
+    "readOnly": "Provedor global: editar exige SSO_GLOBAL_MANAGE",
+    "status": "Situação",
+    "enabled": "Ativo",
+    "disabled": "Inativo"
+  },
+  "fields": {
+    "key": "Chave",
+    "keyHelp": "Usada na URI de redirecionamento. Letras, números e hífens (ex.: google, okta-acme).",
+    "type": "Protocolo",
+    "displayName": "Texto do botão",
+    "displayNameHelp": "Exibido no botão de login (ex.: Google).",
+    "issuerUri": "URL do emissor (issuer)",
+    "issuerHelp": "Issuer OIDC (HTTPS). A descoberta lê <issuer>/.well-known/openid-configuration.",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "clientSecretNew": "Deixe em branco para um cliente público (apenas PKCE).",
+    "clientSecretKeep": "Há um segredo salvo. Deixe em branco para mantê-lo; digite um novo valor para substituí-lo.",
+    "clientSecretMissing": "Nenhum segredo salvo (cliente público).",
+    "scopes": "Escopos",
+    "scopesHelp": "Separados por espaço. openid é sempre incluído.",
+    "enabled": "Ativo",
+    "enabledHelp": "Provedores inativos não aparecem na tela de login.",
+    "global": "Provedor global",
+    "globalHelp": "Vale para todos os tenants.",
+    "globalDenied": "Exige a permissão SSO_GLOBAL_MANAGE.",
+    "tenant": "Tenant",
+    "tenantHelp": "O provedor aparece apenas na tela de login deste tenant.",
+    "allowedHostedDomain": "Domínio Google Workspace permitido",
+    "allowedHostedDomainHelp": "Opcional (só Google): aceita apenas contas cujo claim hd coincide (ex.: acme.com).",
+    "redirectUri": "URI de redirecionamento",
+    "redirectUriHelp": "Cadastre exatamente esta URL no provedor de identidade."
+  },
+  "validation": {
+    "required": "Obrigatório",
+    "key": "Use letras, números e hífens (até 63 caracteres), começando por letra ou número",
+    "url": "Informe uma URL válida (https:// fora do desenvolvimento local)",
+    "tenant": "Escolha um tenant"
+  },
+  "modal": {
+    "createTitle": "Novo provedor de SSO",
+    "editTitle": "Editar {{name}}"
+  },
+  "help": {
+    "title": "Como configurar",
+    "intro": "Crie uma aplicação OpenID Connect no provedor de identidade e copie aqui o client ID e o secret.",
+    "google": "Google: Google Cloud Console → APIs e serviços → Credenciais → ID do cliente OAuth (Aplicativo da Web). Issuer: https://accounts.google.com",
+    "okta": "Okta: Admin Console → Applications → Create App Integration → OIDC, Web Application. Issuer: https://<sua-org>.okta.com (ou seu authorization server).",
+    "salesforce": "Salesforce: Setup → External Client App Manager (ou App Manager) → habilite OAuth com o escopo openid. Issuer: https://login.salesforce.com ou a URL do seu My Domain.",
+    "redirect": "Depois de salvar, cadastre a URI de redirecionamento exibida aqui. No primeiro login o usuário é localizado pelo e-mail verificado; nos seguintes, pelo identificador (subject) do provedor."
+  },
+  "copy": {
+    "action": "Copiar URI de redirecionamento",
+    "done": "Copiado"
+  },
+  "toast": {
+    "created": "Provedor {{name}} criado",
+    "updated": "Provedor {{name}} atualizado",
+    "deleted": "Provedor {{name}} excluído"
+  },
+  "confirm": {
+    "deleteTitle": "Excluir provedor de SSO",
+    "deleteMessage": "Excluir {{name}}? As identidades vinculadas serão removidas e os usuários terão de vincular novamente."
+  }
+}

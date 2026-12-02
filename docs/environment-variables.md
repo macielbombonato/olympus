@@ -81,8 +81,9 @@ No Heroku as mesmas variáveis viram **Config Vars** de cada app (tabelas por ap
 | `OLYMPUS_ROOT_EMAIL` | Opcional | `AuthProperties`, `RootSeeder` | ConfigMap (opcional) | `root@olympus.local` | `admin@sua-empresa.com` |
 | `OLYMPUS_DEFAULT_TENANT` | Opcional | `AuthProperties`, `RootSeeder` | ConfigMap (`olympus-config`) | `default` | `default` |
 | `OLYMPUS_JWT_PRIVATE_KEY` | **Sim (prod >= 2 réplicas)** | `AuthProperties`, `SigningKeyProvider`, `PemKeys` | Secret (`olympus-secrets` via `jwt-private-key.pem`) | *(vazio — gera e persiste no banco)* | Conteúdo PEM PKCS#8 gerado via `openssl genpkey` |
-| `OLYMPUS_ENCRYPTION_KEY` | **Sim (prod)** | `AuthProperties`, `CryptoService`, `SecretPolicy` | Secret (`olympus-secrets`) | Chave dev fixa *(recusada em `prod`)* | Base64 de 32 bytes (`openssl rand -base64 32`) — **guardar fora do cluster!** |
-| `OLYMPUS_PUBLIC_URL` | **Sim (prod)** | `AuthProperties`, links de reset de senha | ConfigMap (`olympus-config`) | `http://localhost:3000` | `https://olympus.sua-empresa.com` *(sem barra final)* |
+| `OLYMPUS_ENCRYPTION_KEY` | **Sim (prod)** | `AuthProperties`, `CryptoService`, `SecretPolicy` (senhas SMTP, client secrets e cookies do SSO) | Secret (`olympus-secrets`) | Chave dev fixa *(recusada em `prod`)* | Base64 de 32 bytes (`openssl rand -base64 32`) — **guardar fora do cluster!** |
+| `OLYMPUS_PUBLIC_URL` | **Sim (prod)** | `AuthProperties`, links de reset de senha, URIs de redirecionamento do SSO (`SsoUrls`) | ConfigMap (`olympus-config`) | `http://localhost:3000` | `https://olympus.sua-empresa.com` *(sem barra final; HTTPS fixo para SSO)* |
+| `OLYMPUS_SSO_ALLOW_INSECURE_ISSUER` | Opcional | `SsoProperties` (aceita issuer OIDC `http://`) | — *(não definir em produção)* | `false` | `false` |
 | `OLYMPUS_ACCESS_TOKEN_TTL` | Opcional | `AuthProperties`, `JwtService` (ISO-8601) | ConfigMap (opcional) | `PT15M` | `PT15M` |
 | `OLYMPUS_REFRESH_TOKEN_TTL` | Opcional | `AuthProperties`, `RefreshTokenService` | ConfigMap (opcional) | `P7D` | `P7D` |
 | `OLYMPUS_LOGIN_MAX_ATTEMPTS` | Opcional | `LoginSecurityProperties` | ConfigMap (opcional) | `10` | `10` |

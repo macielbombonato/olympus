@@ -35,7 +35,8 @@ public class EncryptionKeyFingerprintHooks implements BackupHooks {
         String other = metadata == null ? null : metadata.get(META_KEY);
         if (other != null && !other.equals(fingerprint)) {
             return List.of("OLYMPUS_ENCRYPTION_KEY differs from the instance that created the backup: tenant SMTP "
-                    + "passwords will not decrypt until the original key is configured or the passwords are re-entered");
+                    + "passwords and SSO client secrets will not decrypt until the original key is configured or they "
+                    + "are re-entered");
         }
         return List.of();
     }

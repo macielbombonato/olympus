@@ -48,12 +48,18 @@ class AuthControllerCoverageTest {
 
     @Test
     void loginForwardsClientAddressAndResetsTheLimiterOnSuccess() throws Exception {
+        // O IP da chave é o de conexão (o Tomcat resolve o X-Forwarded-For só de proxies internos);
+        // um X-Forwarded-For forjado pelo cliente não é usado.
         when(auth.login(eq("alice"), eq("secret"), eq("acme"), eq("203.0.113.8"), eq("junit-agent")))
                 .thenReturn(tokens());
 
         mvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Forwarded-For", " 203.0.113.8 , 10.0.0.2")
+                        .with(request -> {
+                            request.setRemoteAddr("203.0.113.8");
+                            return request;
+                        })
+                        .header("X-Forwarded-For", "198.51.100.77, 10.0.0.2")
                         .header("User-Agent", "junit-agent")
                         .content("{\"username\":\"alice\",\"password\":\"secret\",\"tenant\":\"acme\"}"))
                 .andExpect(status().isOk())

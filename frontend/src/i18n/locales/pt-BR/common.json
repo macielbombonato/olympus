@@ -22,6 +22,7 @@
     "platform": "Plataforma",
     "modules": "Módulos",
     "settings": "Configurações",
+    "sso": "Login único (SSO)",
     "collapse": "Recolher menu lateral",
     "expand": "Expandir menu lateral",
     "openMenu": "Abrir navegação",

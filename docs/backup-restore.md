@@ -171,7 +171,7 @@ Allowlists (ordem pais → filhos):
 
 | Serviço | Tabelas |
 | --- | --- |
-| auth | `tenant`, `permission_group`, `app_user`, `user_group`, `group_permission`, `user_permission`, `user_tenant` |
+| auth | `tenant`, `permission_group`, `app_user`, `user_group`, `group_permission`, `user_permission`, `user_tenant`, `sso_provider`, `sso_identity` |
 | registry | `module`, `module_permission` |
 | core | `custom_field`, `custom_field_value`, `stored_file`, `audit_event` |
 
@@ -182,6 +182,13 @@ Allowlists (ordem pais → filhos):
 - **Backups antigos** (anteriores à `V4`) não têm `parent_tenant_id` nem `user_tenant`: a coluna fica `null` (sem
   mestre) e, após o commit, o hook `UserTenantBackfillHooks` insere o tenant principal de cada usuário em
   `user_tenant` (`ON CONFLICT DO NOTHING`, também roda em backups novos sem efeito). Nada é feito no dry-run.
+
+**Provedores de SSO (auth, migração `V5`):**
+- `sso_provider` (com o client secret **cifrado** por `OLYMPUS_ENCRYPTION_KEY`) e `sso_identity` (vínculo
+  provedor + `sub` → usuário) entram no backup. Backups anteriores à `V5` não têm essas tabelas: elas ficam vazias.
+- Restaurar com outra `OLYMPUS_ENCRYPTION_KEY` deixa os segredos ilegíveis: o login SSO responde
+  `provider_unavailable` até que os segredos sejam regravados em **Administração → Login único (SSO)**
+  ([sso.md](sso.md)).
 
 ---
 

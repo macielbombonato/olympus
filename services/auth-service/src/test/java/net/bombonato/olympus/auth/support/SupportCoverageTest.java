@@ -60,11 +60,13 @@ class SupportCoverageTest {
     }
 
     @Test
-    void clientAddressPrefersTheFirstForwardedHop() {
+    void clientAddressIgnoresForwardedForAndUsesTheConnectionAddress() {
         HttpServletRequest request = mock(HttpServletRequest.class);
+        // Um X-Forwarded-For forjado pelo cliente NÃO pode mudar a chave do limite de login.
         when(request.getHeader("X-Forwarded-For")).thenReturn(" 203.0.113.9 , 10.0.0.1");
+        when(request.getRemoteAddr()).thenReturn("172.18.0.5");
         when(request.getHeader("User-Agent")).thenReturn("  agent  ");
-        assertThat(ClientAddress.ip(request)).isEqualTo("203.0.113.9");
+        assertThat(ClientAddress.ip(request)).isEqualTo("172.18.0.5");
         assertThat(ClientAddress.userAgent(request)).isEqualTo("agent");
 
         when(request.getHeader("X-Forwarded-For")).thenReturn("   ");

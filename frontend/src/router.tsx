@@ -20,6 +20,9 @@ const CustomFieldsPage = lazy(() =>
 );
 const AuditPage = lazy(() => import('./features/audit/AuditPage').then((m) => ({ default: m.AuditPage })));
 const ModulesPage = lazy(() => import('./features/modules/ModulesPage').then((m) => ({ default: m.ModulesPage })));
+const SsoProvidersPage = lazy(() =>
+  import('./features/sso/SsoProvidersPage').then((m) => ({ default: m.SsoProvidersPage })),
+);
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const ModuleHostPage = lazy(() =>
@@ -56,6 +59,7 @@ export const router = createBrowserRouter([
           { path: 'tenants', element: guard(P.TENANT_LIST, <TenantsPage />) },
           { path: 'custom-fields', element: guard(P.CUSTOM_FIELD_MANAGE, <CustomFieldsPage />) },
           { path: 'audit', element: guard(P.AUDIT_LIST, <AuditPage />) },
+          { path: 'sso', element: guard(P.SSO_MANAGE, <SsoProvidersPage />) },
           { path: 'modules', element: guard(P.MODULE_LIST, <ModulesPage />) },
           { path: 'settings', element: guardAny(SETTINGS_PERMISSIONS, <SettingsPage />) },
           // Backup and restore now live in Settings; keep old links and bookmarks working.

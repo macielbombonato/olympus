@@ -1,6 +1,9 @@
 server:
   # PORT is injected by PaaS runtimes (Heroku); SERVER_PORT still overrides through relaxed binding.
   port: ${PORT:8081}
+  # Confia em X-Forwarded-For apenas de proxies internos (RemoteIpValve do Tomcat). Sem isso, qualquer cliente
+  # poderia forjar o header e burlar o limite de tentativas de login (ver support/ClientAddress.java).
+  forward-headers-strategy: native
 
 spring:
   application:
@@ -50,6 +53,11 @@ olympus:
     - /auth/password/**
     - /.well-known/**
     - /tenants/public/**
+    # SSO pre-login endpoints only; /sso/providers (administration) stays authenticated.
+    - /sso/public/**
+    - /sso/*/start
+    - /sso/*/callback
+    - /sso/session
   auth:
     root-password: ${OLYMPUS_ROOT_PASSWORD:}
     root-email: ${OLYMPUS_ROOT_EMAIL:root@olympus.local}
@@ -60,6 +68,9 @@ olympus:
     # Dev-only AES-256 key (raw ASCII "olympus-dev-encryption-key-32b!!"). Refused under the prod profile.
     encryption-key: ${OLYMPUS_ENCRYPTION_KEY:b2x5bXB1cy1kZXYtZW5jcnlwdGlvbi1rZXktMzJiISE=}
     public-url: ${OLYMPUS_PUBLIC_URL:http://localhost:3000}
+    sso:
+      # Local mock IdP only: real issuers must be HTTPS.
+      allow-insecure-issuer: ${OLYMPUS_SSO_ALLOW_INSECURE_ISSUER:false}
     smtp:
       host: ${SMTP_HOST:}
       port: ${SMTP_PORT:587}

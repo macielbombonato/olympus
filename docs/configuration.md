@@ -65,9 +65,10 @@ Bancos na instância Postgres da plataforma: `olympus_auth`, `olympus_registry`,
 | `OLYMPUS_JWT_PRIVATE_KEY` | — | Chave privada RSA PKCS#8 PEM. Se vazia em dev, é gerada uma vez e salva no banco `olympus_auth` |
 | `OLYMPUS_ACCESS_TOKEN_TTL` | `PT15M` | Duração ISO-8601 |
 | `OLYMPUS_REFRESH_TOKEN_TTL` | `P7D` | Duração ISO-8601 |
-| `OLYMPUS_ENCRYPTION_KEY` | chave dev fixa | Base64 de 32 bytes para AES-256-GCM das senhas SMTP por tenant (`openssl rand -base64 32`); **obrigatória** em `prod` |
-| `OLYMPUS_PUBLIC_URL` | `http://localhost:3000` | Base usada nos links de redefinição de senha |
-| `OLYMPUS_LOGIN_MAX_ATTEMPTS` / `WINDOW` | `10` / `PT5M` | Rate limit de tentativas falhas de login |
+| `OLYMPUS_ENCRYPTION_KEY` | chave dev fixa | Base64 de 32 bytes para AES-256-GCM das senhas SMTP por tenant, dos client secrets de SSO e dos cookies do fluxo SSO (`openssl rand -base64 32`); **obrigatória** em `prod` |
+| `OLYMPUS_PUBLIC_URL` | `http://localhost:3000` | Base usada nos links de redefinição de senha e nas URIs de redirecionamento do SSO (`<url>/api/auth/sso/<chave>/callback`); precisa ser a origem real do navegador ([sso.md](sso.md)) |
+| `OLYMPUS_SSO_ALLOW_INSECURE_ISSUER` | `false` | `true` aceita issuer OIDC `http://` (só desenvolvimento, com IdP de teste local); em produção mantenha `false` |
+| `OLYMPUS_LOGIN_MAX_ATTEMPTS` / `WINDOW` | `10` / `PT5M` | Rate limit de tentativas falhas de login, por usuário + IP do cliente. O IP real vem do `X-Forwarded-For` somente de proxies internos (`server.forward-headers-strategy: native`), então o cliente não consegue trocá-lo para burlar o limite |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` | vazio | SMTP global; se vazio, e-mails de reset são gravados no log do `auth-service` |
 
 ---

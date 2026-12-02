@@ -408,3 +408,51 @@ export interface Branding {
   paletteId: string;
   iconId: string;
 }
+
+export const SSO_PROVIDER_TYPES = ['OIDC'] as const;
+export type SsoProviderType = (typeof SSO_PROVIDER_TYPES)[number];
+
+/** Pre-login view of an enabled SSO provider; `startUrl` is an absolute path (`/api/auth/sso/...`). */
+export interface PublicSsoProvider {
+  key: string;
+  displayName: string;
+  startUrl: string;
+}
+
+/** Administration view of an SSO provider. The client secret is never returned, only `clientSecretSet`. */
+export interface SsoProvider {
+  id: string;
+  key: string;
+  type: SsoProviderType;
+  displayName: string;
+  issuerUri: string;
+  clientId: string;
+  clientSecretSet: boolean;
+  scopes: string;
+  enabled: boolean;
+  global: boolean;
+  tenantId: string | null;
+  tenantKey: string | null;
+  tenantName: string | null;
+  allowedHostedDomain: string | null;
+  redirectUri: string;
+  /** False for a global provider when the caller lacks SSO_GLOBAL_MANAGE. */
+  editable: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/** `clientSecret` blank on update keeps the stored secret. `tenantId` is required unless `global`. */
+export interface SsoProviderRequest {
+  key: string;
+  type: SsoProviderType;
+  displayName: string;
+  issuerUri: string;
+  clientId: string;
+  clientSecret: string;
+  scopes: string;
+  enabled: boolean;
+  global: boolean;
+  tenantId: string | null;
+  allowedHostedDomain: string | null;
+}

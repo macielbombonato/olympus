@@ -23,6 +23,7 @@ import { useAuth } from '../../auth/useAuth';
 import { usePublicBranding } from '../../branding/appBranding';
 import { useBrandingContext } from '../../branding/BrandingContext';
 import { AuthLayout } from './AuthLayout';
+import { SsoButtons, useSsoCompletion } from './SsoLogin';
 
 export function LoginPage() {
   const { t } = useTranslation(['auth', 'common']);
@@ -33,6 +34,7 @@ export function LoginPage() {
   const initialTenant = params.get('tenant') ?? '';
   const [advanced, setAdvanced] = useState(!!initialTenant);
   const [error, setError] = useState<string | null>(null);
+  const sso = useSsoCompletion();
 
   const form = useForm({
     mode: 'controlled',
@@ -80,10 +82,16 @@ export function LoginPage() {
     <AuthLayout title={t('auth:login.title')} subtitle={t('auth:login.subtitle', { appName })}>
       <form onSubmit={submit} noValidate>
         <Stack gap="md">
-          {error && (
+          {(error ?? sso.error) && (
             <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />} role="alert">
-              {error}
+              {error ?? sso.error}
             </Alert>
+          )}
+          {sso.completing && (
+            <Group gap="xs" role="status">
+              <Loader size="xs" />
+              <Text size="sm">{t('auth:login.ssoCompleting')}</Text>
+            </Group>
           )}
           <TextInput
             label={t('auth:login.username')}
@@ -139,9 +147,10 @@ export function LoginPage() {
               </Text>
             )}
           </Collapse>
-          <Button type="submit" fullWidth size="md" loading={submitting}>
+          <Button type="submit" fullWidth size="md" loading={submitting} disabled={sso.completing}>
             {t('auth:login.submit')}
           </Button>
+          <SsoButtons tenantKey={tenantKey} disabled={submitting || sso.completing} />
         </Stack>
       </form>
     </AuthLayout>

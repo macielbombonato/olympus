@@ -69,6 +69,31 @@ Todo tráfego de navegador passa por **uma única origem**: o nginx do `frontend
 
 `login` com `tenant` aceita qualquer tenant acessível ao usuário (não só o principal); sem `tenant`, entra no tenant principal. `refresh` para um tenant que deixou de ser acessível revoga a família e responde `401`. Regras completas em [tenants.md](tenants.md).
 
+### Login único (SSO OIDC) — `/sso`
+
+Guia completo em [sso.md](sso.md); decisão em [ADR 0014](adr/0014-sso-oidc-providers.md). Respostas com
+`Cache-Control: no-store`.
+
+| Método | Caminho | Autorização | Corpo / Notas | Resposta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/sso/public/providers[?tenant={key}]` | público | provedores **ativos**: globais + os do tenant informado (se ativo); ordenados pelo nome | `PublicSsoProvider[]` |
+| `GET` | `/sso/{key}/start[?tenant={key}]` | público | `302` para o provedor + cookie cifrado do fluxo (state, nonce, PKCE). `tenant` só vale para provedor global. Erro → `302 /login?sso_error=<código>` | `302` |
+| `GET` | `/sso/{key}/callback` | público | chamado pelo provedor (`code`, `state` ou `error`). Sucesso → `302 /login?sso=complete` + cookie de ticket (`HttpOnly`, 2 min); falha → `302 /login?sso_error=<código>`. Passa pelo limitador de login (`sso:<key>` + IP) | `302` |
+| `POST` | `/sso/session` | público (cookie de ticket) | troca o ticket de uso único por uma sessão e apaga o cookie; ticket ausente/inválido → `401` | `TokenResponse` |
+| `GET` | `/sso/providers` | `SSO_MANAGE` | provedores globais + os dos tenants acessíveis ao operador | `SsoProvider[]` |
+| `GET` | `/sso/providers/{id}` | `SSO_MANAGE` | `404` se o provedor não é visível ao operador | `SsoProvider` |
+| `POST` | `/sso/providers` | `SSO_MANAGE` (+ `SSO_GLOBAL_MANAGE` se `global`) | `SsoProviderRequest`; `409` chave duplicada; `403` tenant inacessível ou global sem permissão | `SsoProvider` |
+| `PUT` | `/sso/providers/{id}` | `SSO_MANAGE` (+ `SSO_GLOBAL_MANAGE` para provedor global ou para mudar `global`) | `clientSecret` em branco mantém o segredo atual | `SsoProvider` |
+| `DELETE` | `/sso/providers/{id}` | `SSO_MANAGE` (+ `SSO_GLOBAL_MANAGE` se global) | remove também os vínculos (`sso_identity`) | `204` |
+
+`PublicSsoProvider` = `{ key, displayName, startUrl }` (`startUrl` absoluto a partir da origem: `/api/auth/sso/{key}/start[?tenant=]`)
+
+`SsoProviderRequest` = `{ key, type: "OIDC", displayName, issuerUri, clientId, clientSecret?, scopes?, enabled, global, tenantId?, allowedHostedDomain? }` — `tenantId` obrigatório quando `global=false` (`400`) e ignorado quando `global=true`; `issuerUri` `https` (sem query/fragmento); chaves reservadas: `providers`, `public`, `session`.
+
+`SsoProvider` = `{ id, key, type, displayName, issuerUri, clientId, clientSecretSet, scopes, enabled, global, tenantId, tenantKey, tenantName, allowedHostedDomain, redirectUri, editable, createdAt, updatedAt }` — o segredo **nunca** é devolvido.
+
+Códigos de `sso_error`: `cancelled`, `invalid_request`, `provider_unavailable`, `email_not_verified`, `not_allowed`, `rate_limited`.
+
 ### Usuários — `/users`
 
 Permissões: `USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`, `USER_LOCK`. Usuários são filtrados pelo tenant do chamador, exceto quando possui `USER_VIEW_ALL_DATA` (habilita `?allTenants=true`).
@@ -232,10 +257,10 @@ auth/registry; `POST /internal/service-tokens` no auth (`{ audience: "module:<ke
 `USER_LIST`, `USER_VIEW`, `USER_CREATE`, `USER_EDIT`, `USER_REMOVE`, `USER_LOCK`, `USER_VIEW_ALL_DATA`,
 `GROUP_LIST`, `GROUP_CREATE`, `GROUP_EDIT`, `GROUP_REMOVE`,
 `TENANT_LIST`, `TENANT_CREATE`, `TENANT_EDIT`, `TENANT_REMOVE`, `TENANT_MANAGER`,
-`MODULE_LIST`, `MODULE_MANAGE`, `AUDIT_LIST`, `CUSTOM_FIELD_MANAGE`, `FILE_UPLOAD`.
+`MODULE_LIST`, `MODULE_MANAGE`, `AUDIT_LIST`, `CUSTOM_FIELD_MANAGE`, `FILE_UPLOAD`, `SSO_MANAGE`.
 
 Nível de plataforma (não concedidas automaticamente a nenhum grupo; root sempre tem acesso):
-`BACKUP_EXPORT`, `BACKUP_IMPORT`.
+`BACKUP_EXPORT`, `BACKUP_IMPORT`, `SSO_GLOBAL_MANAGE`.
 
 ---
 

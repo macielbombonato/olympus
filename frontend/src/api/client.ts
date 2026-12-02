@@ -21,6 +21,8 @@ const AUTH_PUBLIC = [
   `${AUTH_SESSION_BASE}/logout`,
   `${AUTH_SESSION_BASE}/password/`,
   '/auth/tenants/public/',
+  '/auth/sso/public/',
+  '/auth/sso/session',
 ];
 
 function isPublicAuthCall(url?: string): boolean {
