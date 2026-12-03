@@ -8,7 +8,9 @@
 #      (templates/module/k8s), i.e. base + patches exactly as `kubectl apply -k` would apply them. kubectl is
 #      required whenever Trivy runs (missing kubectl or a render failure is an error, never a silent skip).
 #      kube-linter (scan-kube-linter.sh) lints the same rendered manifests with Kubernetes best-practice checks.
-#   3. Docker Compose policy check (`docker compose config` + jq; Trivy has no Compose scanner): privileged,
+#   3. scripts/check-prod-guards.sh (no Docker needed): the mock OIDC and an http:// SSO issuer must stay out of docker-compose.gcp.yml,
+#      k8s/, deploy/ and the production .env examples.
+#   4. Docker Compose policy check (`docker compose config` + jq; Trivy has no Compose scanner): privileged,
 #      host namespaces, docker.sock mounts, unconfined seccomp/apparmor, dangerous capabilities, host port 8080
 #      (reserved on dev machines), databases published on every interface, third-party images without a pinned tag.
 # Reports: quality/reports/iac/{trivy-config.json,trivy-config-rendered.json,compose-findings.json}
@@ -81,6 +83,9 @@ else
   err "Docker daemon not reachable: Trivy config scan skipped"; ERROR=1
 fi
 
+step "Production guards (mock OIDC out of prod; scripts/check-prod-guards.sh, no Docker needed)"
+if ! "$ROOT/scripts/check-prod-guards.sh"; then err "check-prod-guards.sh falhou"; TOTAL=$((TOTAL + 1)); fi
+
 step "Docker Compose policy check"
 # quality/runner/docker-compose.yml fica FORA desta lista de propósito: o quality runner monta o docker.sock do
 # hospedeiro por desenho (Docker-outside-of-Docker para orquestrar os scanners) e é ferramenta local de desenvolvimento,
@@ -95,7 +100,7 @@ if have docker; then
   for set in "${COMPOSE_SETS[@]}"; do
     args=(); for f in $set; do [ -f "$ROOT/$f" ] && args+=(-f "$ROOT/$f"); done
     [ "${#args[@]}" -gt 0 ] || continue
-    if ! json=$(cd "$ROOT" && docker compose "${args[@]}" config --format json 2>/dev/null); then
+    if ! json=$(cd "$ROOT" && docker compose --profile mock-oidc "${args[@]}" config --format json 2>/dev/null); then
       warn "docker compose config failed for: $set"; ERROR=1; continue
     fi
     jq --arg set "$set" '[.services | to_entries[] | .key as $svc | .value as $s | (

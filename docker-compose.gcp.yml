@@ -21,6 +21,9 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       OLYMPUS_PUBLIC_URL: "${OLYMPUS_PUBLIC_URL:?defina OLYMPUS_PUBLIC_URL no .env (ex. https://olympus.exemplo.com)}"
+      # Produção nunca aceita issuer OIDC http:// (IdP de teste local): fixo em false, ignora o .env.
+      # scripts/check-prod-guards.sh (CI) falha se esta linha sumir.
+      OLYMPUS_SSO_ALLOW_INSECURE_ISSUER: "false"
 
   registry-service:
     environment:

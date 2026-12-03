@@ -21,6 +21,30 @@ x-common-env: &common-env
   DB_USERNAME: ${POSTGRES_USER:-olympus}
   DB_PASSWORD: ${POSTGRES_PASSWORD:-olympus}
 
+# --- Mock OIDC (SOMENTE DESENVOLVIMENTO LOCAL; docs/sso.md#teste-local-com-o-mock-oidc) ---
+# Camadas que impedem o mock de subir fora do ambiente local (todas precisam permitir):
+#   1. Compose profile `mock-oidc`: não sobe com `docker compose up` comum; exige --profile mock-oidc ou COMPOSE_PROFILES.
+#   2. `mock-oidc-guard` (job que termina) recusa se OLYMPUS_ENV != local, se OLYMPUS_MOCK_OIDC_ENABLED != true, se o
+#      perfil Spring é prod ou se o COMPOSE_FILE inclui o override de produção; o `mock-oidc` só inicia depois dele.
+#   3. Porta publicada só em 127.0.0.1; o docker-compose.gcp.yml força OLYMPUS_SSO_ALLOW_INSECURE_ISSUER=false, então
+#      o Olympus de produção nunca aceita um issuer http:// (scripts/check-prod-guards.sh verifica isso no CI).
+# Imagem: build local de docker/mock-oidc (Node, sem dependências npm; usuário não-root `node`, health em GET /isalive).
+# Modos (OLYMPUS_MOCK_OIDC_SESSION_PROVIDER): none = login local pedindo o e-mail; okta / google = o navegador verifica
+# se há sessão ativa no Okta/Google (e, se não houver, vai para o login real) antes de entrar no Olympus. Quem entra:
+# qualquer e-mail do domínio OLYMPUS_MOCK_OIDC_EMAIL_DOMAIN já cadastrado no Olympus, ou o fixo OLYMPUS_MOCK_OIDC_EMAIL. O auth-service destaca no log cada login feito via SSO MOCK (claim olympus_sso_mock).
+# A porta de escuta DENTRO do container é a mesma do host (OLYMPUS_MOCK_OIDC_PORT) para que a URL do issuer seja idêntica
+# para o navegador (via /etc/hosts: 127.0.0.1 mock-oidc) e para o auth-service (alias de rede `mock-oidc`).
+x-mock-oidc: &mock-oidc
+  build:
+    context: ./docker/mock-oidc
+  image: olympus/mock-oidc:local
+  profiles: ["mock-oidc"]
+  networks: [olympus-net]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -62,6 +86,8 @@ services:
       OLYMPUS_ENCRYPTION_KEY: ${OLYMPUS_ENCRYPTION_KEY:-b2x5bXB1cy1kZXYtZW5jcnlwdGlvbi1rZXktMzJiISE=}
       OLYMPUS_JWT_PRIVATE_KEY: ${OLYMPUS_JWT_PRIVATE_KEY:-}
       OLYMPUS_PUBLIC_URL: ${OLYMPUS_PUBLIC_URL:-http://localhost:3000}
+      # SSO: aceitar issuer OIDC http:// SÓ para o mock local (docs/sso.md). Padrão false; o docker-compose.gcp.yml força false.
+      OLYMPUS_SSO_ALLOW_INSECURE_ISSUER: ${OLYMPUS_SSO_ALLOW_INSECURE_ISSUER:-false}
       OLYMPUS_ACCESS_TOKEN_TTL: ${OLYMPUS_ACCESS_TOKEN_TTL:-PT15M}
       OLYMPUS_REFRESH_TOKEN_TTL: ${OLYMPUS_REFRESH_TOKEN_TTL:-P7D}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -165,6 +191,59 @@ services:
     depends_on:
       gateway: { condition: service_healthy }
     networks: [olympus-net]
+
+  # Guarda do mock OIDC: roda e termina (restart "no"); falha = o mock-oidc não inicia. Reaproveita a imagem do mock
+  # só pelo `sh` (o entrypoint é substituído; o servidor NÃO é iniciado aqui). O próprio servidor repete as checagens
+  # de OLYMPUS_ENV / OLYMPUS_MOCK_OIDC_ENABLED / perfil prod ao iniciar.
+  mock-oidc-guard:
+    <<: *mock-oidc
+    restart: "no"
+    environment:
+      OLYMPUS_ENV: ${OLYMPUS_ENV:-}
+      OLYMPUS_MOCK_OIDC_ENABLED: ${OLYMPUS_MOCK_OIDC_ENABLED:-false}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      COMPOSE_FILE: ${COMPOSE_FILE:-}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        fail() { echo "mock-oidc RECUSADO: $$1" >&2; exit 1; }
+        [ "$$OLYMPUS_ENV" = "local" ] || fail "OLYMPUS_ENV='$$OLYMPUS_ENV' (precisa ser exatamente 'local'; o mock é só para desenvolvimento local)."
+        [ "$$OLYMPUS_MOCK_OIDC_ENABLED" = "true" ] || fail "defina OLYMPUS_MOCK_OIDC_ENABLED=true no .env para habilitar o mock."
+        case "$$SPRING_PROFILES_ACTIVE" in *prod*) fail "SPRING_PROFILES_ACTIVE contém 'prod'.";; esac
+        case "$$COMPOSE_FILE" in *gcp*) fail "COMPOSE_FILE inclui o override de produção.";; esac
+        echo "mock-oidc guard OK (OLYMPUS_ENV=local)"
+
+  mock-oidc:
+    <<: *mock-oidc
+    restart: unless-stopped
+    environment:
+      OLYMPUS_ENV: ${OLYMPUS_ENV:-}
+      OLYMPUS_MOCK_OIDC_ENABLED: ${OLYMPUS_MOCK_OIDC_ENABLED:-false}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      OLYMPUS_MOCK_OIDC_PORT: ${OLYMPUS_MOCK_OIDC_PORT:-9099}
+      OLYMPUS_MOCK_OIDC_SESSION_PROVIDER: ${OLYMPUS_MOCK_OIDC_SESSION_PROVIDER:-none}
+      OLYMPUS_MOCK_OIDC_EMAIL: ${OLYMPUS_MOCK_OIDC_EMAIL:-}
+      OLYMPUS_MOCK_OIDC_EMAIL_DOMAIN: ${OLYMPUS_MOCK_OIDC_EMAIL_DOMAIN:-}
+      OLYMPUS_MOCK_OIDC_EMAIL_VERIFIED: ${OLYMPUS_MOCK_OIDC_EMAIL_VERIFIED:-true}
+      OLYMPUS_MOCK_OIDC_SESSION_FALLBACK: ${OLYMPUS_MOCK_OIDC_SESSION_FALLBACK:-confirm}
+      OLYMPUS_MOCK_OIDC_OKTA_URL: ${OLYMPUS_MOCK_OIDC_OKTA_URL:-}
+      OLYMPUS_MOCK_OIDC_OKTA_PROBE_URL: ${OLYMPUS_MOCK_OIDC_OKTA_PROBE_URL:-}
+      OLYMPUS_MOCK_OIDC_OKTA_LOGIN_URL: ${OLYMPUS_MOCK_OIDC_OKTA_LOGIN_URL:-}
+      OLYMPUS_MOCK_OIDC_GOOGLE_HD: ${OLYMPUS_MOCK_OIDC_GOOGLE_HD:-}
+      OLYMPUS_MOCK_OIDC_GOOGLE_PROBE_URL: ${OLYMPUS_MOCK_OIDC_GOOGLE_PROBE_URL:-}
+      OLYMPUS_MOCK_OIDC_GOOGLE_LOGIN_URL: ${OLYMPUS_MOCK_OIDC_GOOGLE_LOGIN_URL:-}
+    ports:
+      # Loopback only: o mock emite token para qualquer usuário; nunca pode ficar acessível na rede local.
+      - "127.0.0.1:${OLYMPUS_MOCK_OIDC_PORT:-9099}:${OLYMPUS_MOCK_OIDC_PORT:-9099}"
+    depends_on:
+      mock-oidc-guard: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:${OLYMPUS_MOCK_OIDC_PORT:-9099}/isalive"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 6
 
 volumes:
   pgdata:

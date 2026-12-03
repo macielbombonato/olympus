@@ -35,9 +35,10 @@ public class SsoFlowService {
     private final SsoLoginService login;
     private final AuthService auth;
     private final SsoUrls urls;
+    private final SsoMockSupport mock;
 
     public SsoFlowService(SsoProviderRepository providers, TenantAccessService tenantAccess, SsoOidcClient oidc,
-            SsoCookieCodec cookies, SsoLoginService login, AuthService auth, SsoUrls urls) {
+            SsoCookieCodec cookies, SsoLoginService login, AuthService auth, SsoUrls urls, SsoMockSupport mock) {
         this.providers = providers;
         this.tenantAccess = tenantAccess;
         this.oidc = oidc;
@@ -45,6 +46,7 @@ public class SsoFlowService {
         this.login = login;
         this.auth = auth;
         this.urls = urls;
+        this.mock = mock;
     }
 
     /** Where to send the browser and the pending-login cookie to set. */
@@ -73,7 +75,10 @@ public class SsoFlowService {
         SsoProvider provider = usable(key);
         ClientRegistration registration = oidc.registration(provider, pending.redirectUri());
         OidcUser user = oidc.exchange(registration, pending.toAuthorizationRequest(), code, state);
-        TokenResponse tokens = login.complete(provider, SsoClaims.from(user), pending.tenantKey(), ip, userAgent);
+        SsoClaims claims = SsoClaims.from(user);
+        mock.requireAllowed(provider, claims);
+        TokenResponse tokens = login.complete(provider, claims, pending.tenantKey(), ip, userAgent);
+        mock.announce(provider, claims);
         return cookies.encodeTicket(tokens.refreshToken());
     }
 

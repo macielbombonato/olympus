@@ -173,6 +173,7 @@ para o `backup-to-gcs.sh` gravar um `pg_dump` criptografado; restaurar:
 | Variável | Obrig. | Segredo | Padrão | Valor sugerido / como gerar |
 | --- | --- | --- | --- | --- |
 | `COMPOSE_FILE` | sim | não | — | `docker-compose.yml:docker-compose.gcp.yml` |
+| `OLYMPUS_ENV` | sim | não | vazio | `production` (já vem no modelo). **Nunca `local`**: é o que impede o mock OIDC de desenvolvimento de subir ([sso.md](sso.md#teste-local-com-o-mock-oidc)) |
 | `SITE_ADDRESS` | sim | não | — | `olympus.exemplo.com` · `34-95-1-2.sslip.io` · `:80` |
 | `OLYMPUS_PUBLIC_URL` | sim | não | `http://localhost:3000` | `https://olympus.exemplo.com` (links de reset **e** CORS do gateway) |
 | `POSTGRES_PASSWORD` | sim | **sim** | `olympus` (recusado em `prod`) | `openssl rand -hex 24` — só vale no 1º boot do volume |

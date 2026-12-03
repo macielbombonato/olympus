@@ -83,7 +83,7 @@ No Heroku as mesmas variáveis viram **Config Vars** de cada app (tabelas por ap
 | `OLYMPUS_JWT_PRIVATE_KEY` | **Sim (prod >= 2 réplicas)** | `AuthProperties`, `SigningKeyProvider`, `PemKeys` | Secret (`olympus-secrets` via `jwt-private-key.pem`) | *(vazio — gera e persiste no banco)* | Conteúdo PEM PKCS#8 gerado via `openssl genpkey` |
 | `OLYMPUS_ENCRYPTION_KEY` | **Sim (prod)** | `AuthProperties`, `CryptoService`, `SecretPolicy` (senhas SMTP, client secrets e cookies do SSO) | Secret (`olympus-secrets`) | Chave dev fixa *(recusada em `prod`)* | Base64 de 32 bytes (`openssl rand -base64 32`) — **guardar fora do cluster!** |
 | `OLYMPUS_PUBLIC_URL` | **Sim (prod)** | `AuthProperties`, links de reset de senha, URIs de redirecionamento do SSO (`SsoUrls`) | ConfigMap (`olympus-config`) | `http://localhost:3000` | `https://olympus.sua-empresa.com` *(sem barra final; HTTPS fixo para SSO)* |
-| `OLYMPUS_SSO_ALLOW_INSECURE_ISSUER` | Opcional | `SsoProperties` (aceita issuer OIDC `http://`) | — *(não definir em produção)* | `false` | `false` |
+| `OLYMPUS_SSO_ALLOW_INSECURE_ISSUER` | Opcional | `SsoProperties` (aceita issuer OIDC `http://`) | — *(não definir em produção; o `docker-compose.gcp.yml` força `false`)* | `false` | `false` |
 | `OLYMPUS_ACCESS_TOKEN_TTL` | Opcional | `AuthProperties`, `JwtService` (ISO-8601) | ConfigMap (opcional) | `PT15M` | `PT15M` |
 | `OLYMPUS_REFRESH_TOKEN_TTL` | Opcional | `AuthProperties`, `RefreshTokenService` | ConfigMap (opcional) | `P7D` | `P7D` |
 | `OLYMPUS_LOGIN_MAX_ATTEMPTS` | Opcional | `LoginSecurityProperties` | ConfigMap (opcional) | `10` | `10` |
@@ -95,6 +95,14 @@ No Heroku as mesmas variáveis viram **Config Vars** de cada app (tabelas por ap
 | `SMTP_PASSWORD` | Opcional | `AuthProperties.Smtp` | Secret (`olympus-secrets`, `optional: true`) | *(vazio)* | `change-me-smtp-password` |
 | `SMTP_FROM` | Opcional | `AuthProperties.Smtp` | ConfigMap | `noreply@olympus.local` | `noreply@sua-empresa.com` |
 | `SMTP_TLS` | Opcional | `AuthProperties.Smtp` | ConfigMap | `true` | `true` |
+
+> **Somente desenvolvimento local (Docker Compose, não existem no K8s/GKE/Heroku):** `OLYMPUS_ENV` (`local` no
+> `.env.example`; `production` no `.env.gcp.example`), `OLYMPUS_MOCK_OIDC_ENABLED` (`false`), `OLYMPUS_MOCK_OIDC_PORT`
+> (`9099`), `OLYMPUS_MOCK_OIDC_SESSION_PROVIDER`, `OLYMPUS_MOCK_OIDC_EMAIL`, `OLYMPUS_MOCK_OIDC_EMAIL_DOMAIN`, `OLYMPUS_MOCK_OIDC_OKTA_URL`,
+> `OLYMPUS_MOCK_OIDC_GOOGLE_HD`, `OLYMPUS_MOCK_OIDC_SESSION_FALLBACK`, `OLYMPUS_MOCK_OIDC_EMAIL_VERIFIED` e
+> `COMPOSE_PROFILES=mock-oidc` controlam o mock OIDC do
+> `docker-compose.yml` e **não** são lidas pelos serviços Java. Detalhes e travas em
+> [`sso.md`](sso.md#teste-local-com-o-mock-oidc). Nenhuma delas deve ser criada em ConfigMap/Secret/Config Vars.
 
 ---
 

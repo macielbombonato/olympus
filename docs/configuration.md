@@ -32,6 +32,7 @@ Todos os serviços seguem configuração estrita via variáveis de ambiente (12-
 | `gateway` | `olympus/gateway` | `8080` / **`8088`** | idem |
 | `frontend` | `olympus/frontend` (nginx sem root, uid 101) | `8080` / **`3000`** | `GET /healthz` |
 | Módulo externo (`<key>-module`) | `olympus/<key>-module` | `8090+` / — *(somente via gateway)* | `/actuator/health/liveness`, `/actuator/health/readiness` |
+| `mock-oidc` *(só dev, profile `mock-oidc`)* | `olympus/mock-oidc:local` (build de `docker/mock-oidc`, Node, não root) | `OLYMPUS_MOCK_OIDC_PORT` (padrão `9099`) dentro **e** no host, só `127.0.0.1` | `GET /isalive` ([sso.md](sso.md#teste-local-com-o-mock-oidc)) |
 | SonarQube (opcional) | `sonarqube:26.11.0.134175-community` | `9000` / **`SONAR_HOST_PORT`** (padrão `9000`) | `/api/system/status` |
 
 Bancos na instância Postgres da plataforma: `olympus_auth`, `olympus_registry`, `olympus_core`. Cada módulo possui seu próprio Postgres isolado em `<key>-private`.
@@ -52,6 +53,17 @@ Bancos na instância Postgres da plataforma: `olympus_auth`, `olympus_registry`,
 | `OLYMPUS_ISSUER` | todos os backends e módulos | `olympus` | Claim `iss` validada nos tokens |
 | `OLYMPUS_CORE_URL` | `auth`, `registry`, `gateway` | `http://core-service:8083` | Publicação de auditoria e proxy |
 | `SPRING_PROFILES_ACTIVE` | todos | — | Use `prod` em ambientes compartilhados/produção |
+| `OLYMPUS_ENV` | `mock-oidc-guard` (Compose) | `local` no `.env.example`; vazio se não definido | Tipo de ambiente. O mock OIDC só inicia com exatamente `local`; `.env.gcp.example` define `production`. Não é lida pelos serviços Java |
+| `OLYMPUS_MOCK_OIDC_ENABLED` | `mock-oidc-guard` | `false` | Segundo portão do mock (além do profile `mock-oidc`): precisa ser `true` |
+| `OLYMPUS_MOCK_OIDC_PORT` | `mock-oidc` | `9099` | Porta do mock no host (`127.0.0.1`) e dentro do container; faz parte do issuer `http://mock-oidc:<porta>/default` |
+| `OLYMPUS_MOCK_OIDC_SESSION_PROVIDER` | `mock-oidc` | `none` | `none` (login local), `okta` ou `google`: o navegador verifica a sessão ativa no provedor real antes de entrar ([sso.md](sso.md#teste-local-com-o-mock-oidc)) |
+| `OLYMPUS_MOCK_OIDC_EMAIL_DOMAIN` | `mock-oidc` | — | Domínio (ex.: `empresa.com`): qualquer pessoa desse domínio já cadastrada no Olympus e com sessão ativa no Okta/Google entra, digitando o e-mail na tela do mock |
+| `OLYMPUS_MOCK_OIDC_EMAIL` | `mock-oidc` | — | E-mail fixo com que o mock entra (em `okta`/`google` defina este ou o domínio; com domínio vira só valor sugerido) |
+| `OLYMPUS_MOCK_OIDC_OKTA_URL` | `mock-oidc` | — | URL https da org Okta (modo `okta`) |
+| `OLYMPUS_MOCK_OIDC_GOOGLE_HD` | `mock-oidc` | — | Domínio Workspace emitido no claim `hd` (vazio = Gmail) |
+| `OLYMPUS_MOCK_OIDC_SESSION_FALLBACK` | `mock-oidc` | `confirm` | `confirm` mostra a confirmação manual na 2ª tentativa; `deny` recusa |
+| `OLYMPUS_MOCK_OIDC_EMAIL_VERIFIED` | `mock-oidc` | `true` | Valor de `email_verified` no token do mock |
+| `COMPOSE_PROFILES` | Compose | — | `mock-oidc` liga o mock sem `--profile` (só dev; ver [sso.md](sso.md#teste-local-com-o-mock-oidc)) |
 
 ---
 
@@ -67,7 +79,7 @@ Bancos na instância Postgres da plataforma: `olympus_auth`, `olympus_registry`,
 | `OLYMPUS_REFRESH_TOKEN_TTL` | `P7D` | Duração ISO-8601 |
 | `OLYMPUS_ENCRYPTION_KEY` | chave dev fixa | Base64 de 32 bytes para AES-256-GCM das senhas SMTP por tenant, dos client secrets de SSO e dos cookies do fluxo SSO (`openssl rand -base64 32`); **obrigatória** em `prod` |
 | `OLYMPUS_PUBLIC_URL` | `http://localhost:3000` | Base usada nos links de redefinição de senha e nas URIs de redirecionamento do SSO (`<url>/api/auth/sso/<chave>/callback`); precisa ser a origem real do navegador ([sso.md](sso.md)) |
-| `OLYMPUS_SSO_ALLOW_INSECURE_ISSUER` | `false` | `true` aceita issuer OIDC `http://` (só desenvolvimento, com IdP de teste local); em produção mantenha `false` |
+| `OLYMPUS_SSO_ALLOW_INSECURE_ISSUER` | `false` | `true` aceita issuer OIDC `http://` (só desenvolvimento, **par do mock OIDC local**: ligue junto com `OLYMPUS_MOCK_OIDC_ENABLED=true`, ver [sso.md](sso.md#teste-local-com-o-mock-oidc)); em produção mantenha `false` — o `docker-compose.gcp.yml` força `false` |
 | `OLYMPUS_LOGIN_MAX_ATTEMPTS` / `WINDOW` | `10` / `PT5M` | Rate limit de tentativas falhas de login, por usuário + IP do cliente. O IP real vem do `X-Forwarded-For` somente de proxies internos (`server.forward-headers-strategy: native`), então o cliente não consegue trocá-lo para burlar o limite |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` | vazio | SMTP global; se vazio, e-mails de reset são gravados no log do `auth-service` |
 

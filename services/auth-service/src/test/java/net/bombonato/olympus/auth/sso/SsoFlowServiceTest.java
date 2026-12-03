@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 
 import net.bombonato.olympus.auth.api.TokenResponse;
 import net.bombonato.olympus.auth.config.AuthProperties;
+import net.bombonato.olympus.auth.config.SsoProperties;
 import net.bombonato.olympus.auth.domain.RecordStatus;
 import net.bombonato.olympus.auth.domain.SsoProvider;
 import net.bombonato.olympus.auth.domain.Tenant;
@@ -46,8 +47,9 @@ class SsoFlowServiceTest {
     private final SsoCookieCodec cookies = new SsoCookieCodec(new CryptoService(AuthProperties.DEV_ENCRYPTION_KEY),
             new ObjectMapper(), Clock.systemUTC());
     private final AuthProperties props = new AuthProperties();
+    private final SsoProperties ssoProps = new SsoProperties();
     private final SsoFlowService flow = new SsoFlowService(providers, base.tenantAccess, oidc, cookies, login, auth,
-            new SsoUrls(props));
+            new SsoUrls(props), new SsoMockSupport(ssoProps));
     private final SsoProvider google = SsoTestFixture.globalProvider("google");
     private final ClientRegistration registration = ClientRegistration
             .withClientRegistration(SsoOidcClientRequestTest.metadata(ClientAuthenticationMethod.NONE))
@@ -124,6 +126,26 @@ class SsoFlowServiceTest {
 
         assertThat(cookies.decodeTicket(ticket)).contains("refresh-raw");
         assertThat(flow.session(ticket, "ip2", "ua2")).isSameAs(tokens);
+    }
+
+    @Test
+    void callbackRefusesAMockTokenUnlessTheDevelopmentSwitchIsOn() {
+        String cookie = startCookie("acme");
+        OidcIdToken idToken = OidcIdToken.withTokenValue("t").subject("sub-1").claim("email", "a@x.com")
+                .claim(SsoClaims.MOCK_CLAIM, "okta").build();
+        when(oidc.exchange(eq(registration), any(), eq("code"), eq("state-1")))
+                .thenReturn(new DefaultOidcUser(List.of(), idToken));
+
+        assertError(() -> flow.callback("google", "code", "state-1", null, cookie, "ip", "ua"), SsoError.NOT_ALLOWED);
+        verify(login, never()).complete(any(), any(), any(), any(), any());
+
+        ssoProps.setAllowInsecureIssuer(true);
+        TokenResponse tokens = new TokenResponse("access", "refresh-raw", "Bearer", 900, null);
+        when(login.complete(eq(google), eq(new SsoClaims("sub-1", "a@x.com", false, null, "okta")), eq("acme"), eq("ip"),
+                eq("ua"))).thenReturn(tokens);
+
+        assertThat(cookies.decodeTicket(flow.callback("google", "code", "state-1", null, cookie, "ip", "ua")))
+                .contains("refresh-raw");
     }
 
     @Test
