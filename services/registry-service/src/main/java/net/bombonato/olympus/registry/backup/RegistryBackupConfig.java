@@ -15,7 +15,7 @@ public class RegistryBackupConfig {
 
     @Bean
     public BackupTables backupTables() {
-        return BackupTables.of(SERVICE, "module", "module_permission");
+        return BackupTables.of(SERVICE, "module", "module_permission", "module_deployment");
     }
 
     /** Restored health columns are stale; re-probe every module right away (in the background). */

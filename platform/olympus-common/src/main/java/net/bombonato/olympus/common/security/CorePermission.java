@@ -26,6 +26,7 @@ public enum CorePermission {
 
     MODULE_LIST("modules", "List registered modules"),
     MODULE_MANAGE("modules", "Register, configure, enable and disable modules"),
+    MODULE_DEPLOY("modules", "Install, update, start, stop and uninstall hosted modules from source", true),
 
     AUDIT_LIST("audit", "Browse the audit trail"),
     CUSTOM_FIELD_MANAGE("users", "Manage custom user fields"),

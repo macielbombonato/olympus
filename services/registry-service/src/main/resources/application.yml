@@ -24,6 +24,10 @@ spring:
     default-property-inclusion: always
     serialization:
       write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: ${OLYMPUS_DEPLOYER_MAX_ZIP_SIZE:128MB}
+      max-request-size: ${OLYMPUS_DEPLOYER_MAX_ZIP_SIZE:128MB}
 
 olympus:
   service-name: registry-service
@@ -34,6 +38,9 @@ olympus:
   registry:
     health-interval: ${OLYMPUS_HEALTH_INTERVAL:PT30S}
     manifest-timeout: ${OLYMPUS_MANIFEST_TIMEOUT:PT5S}
+    deployer-url: ${OLYMPUS_DEPLOYER_URL:}
+    deployer-key: ${OLYMPUS_DEPLOYER_KEY:}
+    deployer-timeout: ${OLYMPUS_DEPLOYER_TIMEOUT:PT60S}
 
 management:
   endpoints:

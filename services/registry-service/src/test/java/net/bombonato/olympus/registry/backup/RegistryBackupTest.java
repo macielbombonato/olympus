@@ -155,7 +155,7 @@ class RegistryBackupTest {
 
         config.registryBackupHooks(health).afterRestore();
 
-        assertThat(tables.tables()).containsExactly("module", "module_permission");
+        assertThat(tables.tables()).containsExactly("module", "module_permission", "module_deployment");
         verify(health, timeout(5_000)).checkAll();
     }
 }

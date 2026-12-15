@@ -54,6 +54,25 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
     }
 
+    # Hosted module deployments (zip source uploads up to 128 MB, long-running control actions).
+    location /api/registry/deployments {
+        proxy_pass ${GATEWAY_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host ${GATEWAY_HOST_HEADER};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+        client_max_body_size 128m;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
     # API (and module UIs) → Spring Cloud Gateway. Modules set their own headers/CSP.
     location /api/ {
         proxy_pass ${GATEWAY_URL};

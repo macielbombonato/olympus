@@ -86,5 +86,87 @@
     "notRespondingDescription": "It did not report ready. It may be starting up or unhealthy.",
     "offlineTitle": "Module offline",
     "offlineDescription": "“{{name}}” is not responding — it may be stopped or restarting. The rest of Olympus keeps working; try again in a moment."
+  },
+  "deploy": {
+    "section": {
+      "title": "Hosted modules",
+      "empty": "No modules installed on this server yet. Use “Install from source” to build and run a module directly inside Olympus."
+    },
+    "status": {
+      "disabledTitle": "Module deployer is not enabled",
+      "disabledHelp": "Start Olympus with docker-compose.deployer.yml and a dedicated OLYMPUS_DEPLOYER_KEY to install and host modules from source.",
+      "unreachableTitle": "Module deployer is unreachable",
+      "unreachableHelp": "Check that the module-deployer container is running and that OLYMPUS_DEPLOYER_KEY matches on both services."
+    },
+    "actions": {
+      "installFromSource": "Install from source",
+      "install": "Install module",
+      "update": "Update",
+      "start": "Start",
+      "stop": "Stop",
+      "logs": "Logs",
+      "registerCatalog": "Register in Olympus",
+      "refreshCatalog": "Refresh manifest",
+      "uninstall": "Uninstall"
+    },
+    "statuses": {
+      "INSTALLING": "Installing",
+      "UPDATING": "Updating",
+      "RUNNING": "Running",
+      "STOPPED": "Stopped",
+      "FAILED": "Failed",
+      "UNKNOWN": "Unknown"
+    },
+    "tabs": {
+      "git": "Git repository (HTTPS)",
+      "zip": "Source archive (.zip)"
+    },
+    "modal": {
+      "installTitle": "Install module from source",
+      "updateTitle": "Update hosted module “{{slug}}”",
+      "securityNote": "Installing a module builds and runs containers on this Olympus host. Only rootuser has MODULE_DEPLOY by default; access tokens are never stored."
+    },
+    "fields": {
+      "slug": "Module slug",
+      "slugHelp": "2–40 lowercase letters, digits and hyphens (used as Compose project name)",
+      "gitUrl": "Git HTTPS URL",
+      "gitUrlHelp": "Public or private HTTPS repository containing a valid module docker-compose.yml",
+      "gitRef": "Branch or tag (optional)",
+      "gitToken": "Git access token (optional)",
+      "tokenTransientHelp": "Used only during this operation and never persisted or logged",
+      "zipFile": "Source .zip archive",
+      "zipFileHelp": "Up to 128 MB, containing docker-compose.yml at the root or inside a single top-level folder",
+      "githubToken": "GitHub Packages token for SDK (optional)",
+      "githubTokenHelp": "Only needed if the module fetches olympus-module-sdk from GitHub Packages instead of the local SDK",
+      "baseUrl": "Internal base URL override (optional)",
+      "baseUrlHelp": "Leave blank to auto-detect from docker-compose.yml (e.g. http://kso-fy27-module:8092)"
+    },
+    "validation": {
+      "slug": "Slug must be 2–40 lowercase letters, digits and hyphens starting with a letter",
+      "gitUrl": "Git URL must start with https://",
+      "zipRequired": "Select a .zip archive containing the module source"
+    },
+    "logs": {
+      "title": "Logs — {{slug}}",
+      "buildTab": "Build & deploy",
+      "runtimeTab": "Containers",
+      "empty": "No logs available yet."
+    },
+    "uninstall": {
+      "title": "Uninstall “{{slug}}”?",
+      "description": "Stops and removes the containers and source folder of “{{slug}}” on this Olympus host.",
+      "unregisterLabel": "Also remove the module from the Olympus catalog (routes, menu and permissions)",
+      "purgeDataLabel": "Also delete Docker volumes (module database & data — irreversible)",
+      "purgeWarning": "This permanently deletes all data stored by “{{slug}}”. Type “{{slug}}” below to confirm:",
+      "confirmInput": "Confirm module slug"
+    },
+    "toast": {
+      "installStarted": "Installation of “{{slug}}” started",
+      "updateStarted": "Update of “{{slug}}” started",
+      "started": "“{{slug}}” started",
+      "stopped": "“{{slug}}” stopped",
+      "synced": "“{{name}}” synchronized in Olympus",
+      "uninstalled": "“{{slug}}” uninstalled"
+    }
   }
 }

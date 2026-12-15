@@ -1,0 +1,54 @@
+# Override OPT-IN para habilitar a instalação e hospedagem de módulos pela interface gráfica do Olympus.
+# Guia completo e modelo de segurança: docs/module-deployer.md
+#
+# Uso local:
+#   docker compose -f docker-compose.yml -f docker-compose.deployer.yml up -d --build
+# Uso na VM GCP:
+#   docker compose -f docker-compose.yml -f docker-compose.gcp.yml -f docker-compose.deployer.yml up -d --build
+#
+# SEGURANÇA (leia antes de ativar):
+#   1. O serviço `module-deployer` monta `/var/run/docker.sock` do hospedeiro para construir e subir containers de
+#      módulos. Por isso ele vive NESTE arquivo separado (opt-in) e NÃO no docker-compose.yml principal.
+#   2. Não publica nenhuma porta no host e fica isolado na rede `olympus-deployer-net`, compartilhada APENAS com o
+#      `registry-service` (nem gateway, nem frontend, nem módulos conseguem alcançá-lo).
+#   3. Exige chave própria `OLYMPUS_DEPLOYER_KEY` (>= 24 caracteres, diferente de OLYMPUS_INTERNAL_KEY).
+#   4. Na API/UI, todas as ações exigem a permissão `MODULE_DEPLOY` (platformLevel=true: somente `rootuser` /
+#      `Root Group` por padrão; demais usuários apenas mediante concessão explícita).
+
+services:
+  registry-service:
+    environment:
+      OLYMPUS_DEPLOYER_URL: http://module-deployer:${OLYMPUS_DEPLOYER_PORT:-8099}
+      OLYMPUS_DEPLOYER_KEY: "${OLYMPUS_DEPLOYER_KEY:?defina OLYMPUS_DEPLOYER_KEY no .env (min 24 caracteres, ex.: openssl rand -hex 32)}"
+    networks:
+      - olympus-net
+      - olympus-deployer-net
+
+  module-deployer:
+    build:
+      context: ./docker/module-deployer
+    image: olympus/module-deployer:latest
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OLYMPUS_DEPLOYER_KEY: "${OLYMPUS_DEPLOYER_KEY:?defina OLYMPUS_DEPLOYER_KEY no .env (min 24 caracteres, ex.: openssl rand -hex 32)}"
+      OLYMPUS_INTERNAL_KEY: ${OLYMPUS_INTERNAL_KEY:-}
+      OLYMPUS_DEPLOYER_PORT: ${OLYMPUS_DEPLOYER_PORT:-8099}
+      OLYMPUS_DEPLOYER_DATA_DIR: /data/modules
+      OLYMPUS_DEPLOYER_SDK_DIR: /olympus-sdk
+      OLYMPUS_DEPLOYER_MAX_ZIP_MB: ${OLYMPUS_DEPLOYER_MAX_ZIP_MB:-100}
+      OLYMPUS_DEPLOYER_ALLOWED_GIT_HOSTS: ${OLYMPUS_DEPLOYER_ALLOWED_GIT_HOSTS:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - hosted_modules:/data/modules
+      - ./platform/olympus-module-sdk:/olympus-sdk:ro
+    networks:
+      - olympus-deployer-net
+
+volumes:
+  hosted_modules:
+
+networks:
+  olympus-deployer-net:
+    name: olympus-deployer-net

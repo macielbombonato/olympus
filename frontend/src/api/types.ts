@@ -456,3 +456,63 @@ export interface SsoProviderRequest {
   tenantId: string | null;
   allowedHostedDomain: string | null;
 }
+
+export type DeploymentSourceType = 'GIT' | 'ZIP';
+export type DeploymentStatus = 'INSTALLING' | 'UPDATING' | 'RUNNING' | 'STOPPED' | 'FAILED' | 'UNKNOWN';
+
+export interface DeployerStatus {
+  enabled: boolean;
+  reachable: boolean;
+  message: string | null;
+}
+
+export interface HostedContainerState {
+  name: string;
+  service: string;
+  state: string;
+  health: string | null;
+}
+
+export interface ModuleDeployment {
+  id: string;
+  slug: string;
+  sourceType: DeploymentSourceType;
+  gitUrl: string | null;
+  gitRef: string | null;
+  archiveName: string | null;
+  baseUrl: string | null;
+  moduleId: string | null;
+  status: DeploymentStatus;
+  lastJobId: string | null;
+  lastError: string | null;
+  containers: HostedContainerState[];
+  createdAt: string | null;
+  updatedAt: string | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+}
+
+export interface GitDeployPayload {
+  slug: string;
+  gitUrl: string;
+  gitRef?: string;
+  gitToken?: string;
+  githubToken?: string;
+  baseUrl?: string;
+}
+
+export interface UpdateDeployPayload {
+  gitRef?: string;
+  gitToken?: string;
+  githubToken?: string;
+  baseUrl?: string;
+}
+
+export interface DeploymentLogs {
+  slug: string;
+  source: 'job' | 'runtime';
+  status: string | null;
+  jobId: string | null;
+  error: string | null;
+  logs: string;
+}

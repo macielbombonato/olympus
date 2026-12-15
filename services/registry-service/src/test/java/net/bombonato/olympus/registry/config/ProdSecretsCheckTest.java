@@ -19,5 +19,23 @@ class ProdSecretsCheckTest {
     @Test
     void acceptsRealSecrets() {
         assertThatCode(() -> ProdSecretsCheck.verify("k3y", "s3cret")).doesNotThrowAnyException();
+        assertThatCode(() -> ProdSecretsCheck.verify("k3y-internal-prod-value", "s3cret",
+                "http://module-deployer:8099", "deployer-dedicated-key-with-32-chars"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsWeakOrSharedDeployerKeyWhenDeployerIsEnabled() {
+        assertThatThrownBy(() -> ProdSecretsCheck.verify("internal-key", "s3cret", "http://module-deployer:8099", ""))
+                .hasMessageContaining("OLYMPUS_DEPLOYER_KEY");
+        assertThatThrownBy(() -> ProdSecretsCheck.verify("internal-key", "s3cret",
+                "http://module-deployer:8099", "short"))
+                .hasMessageContaining("OLYMPUS_DEPLOYER_KEY");
+        assertThatThrownBy(() -> ProdSecretsCheck.verify("internal-key", "s3cret",
+                "http://module-deployer:8099", "please-change-me-12345678901234"))
+                .hasMessageContaining("OLYMPUS_DEPLOYER_KEY");
+        String shared = "same-secret-key-length-more-than-24";
+        assertThatThrownBy(() -> ProdSecretsCheck.verify(shared, "s3cret", "http://module-deployer:8099", shared))
+                .hasMessageContaining("distinct");
     }
 }

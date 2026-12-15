@@ -286,6 +286,7 @@ Cada módulo possui seu próprio diretório `k8s/` (gerado por `new-module.sh`) 
 
 - [**docs/README.md**](docs/README.md) — Índice geral da documentação técnica
 - [**docs/module-authoring.md**](docs/module-authoring.md) — Guia completo de criação, manutenção, migração, troubleshooting e prompt para IA
+- [**docs/module-deployer.md**](docs/module-deployer.md) — Instalação e hospedagem de módulos pela interface gráfica (opt-in `docker-compose.deployer.yml`, segurança em camadas e permissão `MODULE_DEPLOY`)
 - [**docs/sdk.md**](docs/sdk.md) — Guia completo da API do `olympus-module-sdk` com exemplos de código
 - [**docs/api-contract.md**](docs/api-contract.md) — Contratos REST, claims JWT, `problem+json`, paginação e ponte iframe `postMessage`
 - [**docs/configuration.md**](docs/configuration.md) — Referência de portas, perfis e modelos `.env`

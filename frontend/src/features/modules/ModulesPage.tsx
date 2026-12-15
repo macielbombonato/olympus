@@ -23,6 +23,7 @@ import {
   IconApps,
   IconChevronDown,
   IconChevronRight,
+  IconCloudUpload,
   IconDots,
   IconExternalLink,
   IconHeartbeat,
@@ -33,6 +34,7 @@ import {
 } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { deploymentsApi } from '../../api/deployments';
 import { qk } from '../../api/queryClient';
 import { registryApi } from '../../api/registry';
 import type { Module } from '../../api/types';
@@ -47,6 +49,7 @@ import { HealthBadge } from '../../components/StatusBadge';
 import { ModuleIcon } from '../../layout/iconMap';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { EditModuleModal } from './EditModuleModal';
+import { HostedModulesSection } from './HostedModulesSection';
 import { invalidateModuleQueries } from './moduleQueries';
 import { RegisterModuleWizard } from './RegisterModuleWizard';
 
@@ -243,9 +246,18 @@ export function ModulesPage() {
   const { t } = useTranslation(['modules', 'common']);
   const { hasPermission } = useAuth();
   const canManage = hasPermission(P.MODULE_MANAGE);
+  const canDeploy = hasPermission(P.MODULE_DEPLOY);
+  const { data: deployerStatus } = useQuery({
+    queryKey: qk.deployerStatus,
+    queryFn: deploymentsApi.status,
+    enabled: canDeploy,
+    staleTime: 15_000,
+  });
+  const deployerReady = Boolean(deployerStatus?.enabled && deployerStatus.reachable);
   const { data, isLoading, refetch, isFetching } = useQuery({ queryKey: qk.modules, queryFn: registryApi.modules, refetchInterval: 30_000 });
   const [params, setParams] = useSearchParams();
   const [wizardOpen, setWizardOpen] = useState(params.get('register') === '1' && canManage);
+  const [installOpen, setInstallOpen] = useState(false);
   const [editing, setEditing] = useState<Module | null>(null);
   const [search, setSearch] = useState('');
 
@@ -275,6 +287,23 @@ export function ModulesPage() {
                 <IconRefresh size={18} />
               </ActionIcon>
             </Tooltip>
+            {canDeploy && (
+              <Tooltip
+                label={deployerStatus?.enabled ? t('modules:deploy.status.unreachableTitle') : t('modules:deploy.status.disabledTitle')}
+                disabled={deployerReady}
+              >
+                <span>
+                  <Button
+                    variant="light"
+                    leftSection={<IconCloudUpload size={16} />}
+                    disabled={!deployerReady}
+                    onClick={() => setInstallOpen(true)}
+                  >
+                    {t('modules:deploy.actions.installFromSource')}
+                  </Button>
+                </span>
+              </Tooltip>
+            )}
             {canManage && (
               <Button leftSection={<IconPlus size={16} />} onClick={() => setWizardOpen(true)}>
                 {t('modules:list.register')}
@@ -315,6 +344,13 @@ export function ModulesPage() {
             <ModuleCard key={m.id} module={m} canManage={canManage} onEdit={setEditing} />
           ))}
         </SimpleGrid>
+      )}
+      {canDeploy && (
+        <HostedModulesSection
+          installModalOpen={installOpen}
+          onOpenInstall={() => setInstallOpen(true)}
+          onCloseInstall={() => setInstallOpen(false)}
+        />
       )}
       {canManage && <RegisterModuleWizard opened={wizardOpen} onClose={closeWizard} />}
       <EditModuleModal module={editing} onClose={() => setEditing(null)} />

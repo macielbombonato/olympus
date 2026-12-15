@@ -27,15 +27,31 @@ public class ProdSecretsCheck implements BeanFactoryPostProcessor, EnvironmentAw
 
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
-        verify(environment.getProperty("olympus.internal-key"), environment.getProperty("spring.datasource.password"));
+        verify(environment.getProperty("olympus.internal-key"), environment.getProperty("spring.datasource.password"),
+                environment.getProperty("olympus.registry.deployer-url"),
+                environment.getProperty("olympus.registry.deployer-key"));
     }
 
     static void verify(String internalKey, String dbPassword) {
+        verify(internalKey, dbPassword, null, null);
+    }
+
+    static void verify(String internalKey, String dbPassword, String deployerUrl, String deployerKey) {
         if (internalKey == null || internalKey.isBlank() || DEV_INTERNAL_KEY.equals(internalKey)) {
             throw new IllegalStateException("OLYMPUS_INTERNAL_KEY must be set to a non-default value in the prod profile");
         }
         if (dbPassword == null || dbPassword.isBlank() || DEV_DB_PASSWORD.equals(dbPassword)) {
             throw new IllegalStateException("DB_PASSWORD must be set to a non-default value in the prod profile");
+        }
+        if (deployerUrl != null && !deployerUrl.isBlank()) {
+            if (deployerKey == null || deployerKey.isBlank() || deployerKey.length() < 24
+                    || deployerKey.toLowerCase().contains("change-me")) {
+                throw new IllegalStateException(
+                        "OLYMPUS_DEPLOYER_KEY must be set (>= 24 chars, non-default) when OLYMPUS_DEPLOYER_URL is enabled");
+            }
+            if (deployerKey.equals(internalKey)) {
+                throw new IllegalStateException("OLYMPUS_DEPLOYER_KEY must be distinct from OLYMPUS_INTERNAL_KEY");
+            }
         }
     }
 }

@@ -86,5 +86,87 @@
     "notRespondingDescription": "Ele não sinalizou que está pronto. Pode estar iniciando ou com problemas.",
     "offlineTitle": "Módulo fora do ar",
     "offlineDescription": "“{{name}}” não está respondendo — pode estar parado ou reiniciando. O restante do Olympus continua funcionando; tente novamente em instantes."
+  },
+  "deploy": {
+    "section": {
+      "title": "Módulos hospedados",
+      "empty": "Nenhum módulo instalado neste servidor ainda. Use “Instalar do código-fonte” para compilar e executar um módulo diretamente no Olympus."
+    },
+    "status": {
+      "disabledTitle": "Instalador de módulos desabilitado",
+      "disabledHelp": "Suba o Olympus com docker-compose.deployer.yml e uma chave dedicada OLYMPUS_DEPLOYER_KEY para instalar e hospedar módulos a partir do código-fonte.",
+      "unreachableTitle": "Instalador de módulos inacessível",
+      "unreachableHelp": "Verifique se o container module-deployer está em execução e se OLYMPUS_DEPLOYER_KEY é idêntica nos dois serviços."
+    },
+    "actions": {
+      "installFromSource": "Instalar do código-fonte",
+      "install": "Instalar módulo",
+      "update": "Atualizar",
+      "start": "Iniciar",
+      "stop": "Parar",
+      "logs": "Logs",
+      "registerCatalog": "Registrar no Olympus",
+      "refreshCatalog": "Recarregar manifesto",
+      "uninstall": "Desinstalar"
+    },
+    "statuses": {
+      "INSTALLING": "Instalando",
+      "UPDATING": "Atualizando",
+      "RUNNING": "Em execução",
+      "STOPPED": "Parado",
+      "FAILED": "Falhou",
+      "UNKNOWN": "Desconhecido"
+    },
+    "tabs": {
+      "git": "Repositório Git (HTTPS)",
+      "zip": "Arquivo de código (.zip)"
+    },
+    "modal": {
+      "installTitle": "Instalar módulo a partir do código-fonte",
+      "updateTitle": "Atualizar módulo hospedado “{{slug}}”",
+      "securityNote": "Instalar um módulo compila e executa containers neste servidor Olympus. Por padrão, apenas rootuser possui MODULE_DEPLOY; tokens de acesso nunca são armazenados."
+    },
+    "fields": {
+      "slug": "Slug do módulo",
+      "slugHelp": "2 a 40 letras minúsculas, números e hífens (usado como nome do projeto Compose)",
+      "gitUrl": "URL Git HTTPS",
+      "gitUrlHelp": "Repositório HTTPS público ou privado contendo um docker-compose.yml válido do módulo",
+      "gitRef": "Branch ou tag (opcional)",
+      "gitToken": "Token de acesso Git (opcional)",
+      "tokenTransientHelp": "Usado apenas durante esta operação e nunca persistido ou registrado em logs",
+      "zipFile": "Arquivo .zip do código-fonte",
+      "zipFileHelp": "Até 128 MB, contendo docker-compose.yml na raiz ou dentro de uma única pasta",
+      "githubToken": "Token GitHub Packages para o SDK (opcional)",
+      "githubTokenHelp": "Necessário apenas se o módulo baixar olympus-module-sdk do GitHub Packages em vez do SDK local",
+      "baseUrl": "Sobrescrever URL base interna (opcional)",
+      "baseUrlHelp": "Deixe em branco para detectar automaticamente do docker-compose.yml (ex.: http://kso-fy27-module:8092)"
+    },
+    "validation": {
+      "slug": "O slug deve ter 2 a 40 letras minúsculas, números e hífens começando por letra",
+      "gitUrl": "A URL Git deve começar com https://",
+      "zipRequired": "Selecione um arquivo .zip contendo o código-fonte do módulo"
+    },
+    "logs": {
+      "title": "Logs — {{slug}}",
+      "buildTab": "Build e deploy",
+      "runtimeTab": "Containers",
+      "empty": "Nenhum log disponível ainda."
+    },
+    "uninstall": {
+      "title": "Desinstalar “{{slug}}”?",
+      "description": "Para e remove os containers e o código-fonte de “{{slug}}” neste servidor Olympus.",
+      "unregisterLabel": "Remover também o módulo do catálogo do Olympus (rotas, menu e permissões)",
+      "purgeDataLabel": "Apagar também os volumes Docker (banco de dados e arquivos do módulo — irreversível)",
+      "purgeWarning": "Isto apagará permanentemente todos os dados armazenados por “{{slug}}”. Digite “{{slug}}” abaixo para confirmar:",
+      "confirmInput": "Confirmar slug do módulo"
+    },
+    "toast": {
+      "installStarted": "Instalação de “{{slug}}” iniciada",
+      "updateStarted": "Atualização de “{{slug}}” iniciada",
+      "started": "“{{slug}}” iniciado",
+      "stopped": "“{{slug}}” parado",
+      "synced": "“{{name}}” sincronizado no Olympus",
+      "uninstalled": "“{{slug}}” desinstalado"
+    }
   }
 }
